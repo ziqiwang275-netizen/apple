@@ -305,9 +305,9 @@ export class AcademyUI extends Component {
                 }
                 this.openCoopInviteModal(ch.id);
             },
-            '#4c1d95',
-            '#c084fc',
-            '#f3e8ff',
+            isUnlocked ? '#6d28d9' : '#2e273d',
+            isUnlocked ? '#e9d5ff' : '#64748b',
+            isUnlocked ? '#ffffff' : '#cbd5e1',
             20,
         );
 
@@ -569,23 +569,60 @@ export class AcademyUI extends Component {
         drawBox(appBox, '#1c1230', 248, '#c084fc', 3, 18);
         createLabel(`🔍 圣物鉴定室 Lv.${save.appraisalLevel}（定向第${curCh.id}章 · 大红率 ${appRatePct}%）`, appBox, 20, '#e9d5ff', 620, 32, 0, 58, 'center', true);
         createLabel(`待鉴定圣物匣：${unidCnt} 个`, appBox, 21, '#fde047', 600, 30, 0, 18, 'center', true);
-        createButton(
-            unidCnt > 0 ? '✨ 立即鉴定 1 个圣物匣！' : '进秘境开金箱获取未鉴定匣',
-            appBox,
-            400,
-            54,
-            0,
-            -40,
-            () => {
-                const r = SaveManager.inst.appraiseOneChest();
-                this._onToast(r.msg);
-                this.render();
-            },
-            unidCnt > 0 ? '#6b21a8' : '#27272a',
-            '#fde047',
-            '#ffffff',
-            20,
-        );
+        if (unidCnt > 1) {
+            createButton(
+                '✨ 鉴定 1 个',
+                appBox,
+                250,
+                54,
+                -138,
+                -40,
+                () => {
+                    const r = SaveManager.inst.appraiseOneChest();
+                    this._onToast(r.msg);
+                    this.render();
+                },
+                '#6b21a8',
+                '#fde047',
+                '#ffffff',
+                19,
+            );
+            createButton(
+                `⚡ 一键全部鉴定 (${unidCnt}个)`,
+                appBox,
+                290,
+                54,
+                142,
+                -40,
+                () => {
+                    const r = SaveManager.inst.appraiseAllChests();
+                    this._onToast(r.msg);
+                    this.render();
+                },
+                '#b45309',
+                '#fde047',
+                '#ffffff',
+                19,
+            );
+        } else {
+            createButton(
+                unidCnt > 0 ? '✨ 立即鉴定 1 个圣物匣！' : '进秘境开金箱获取未鉴定匣',
+                appBox,
+                400,
+                54,
+                0,
+                -40,
+                () => {
+                    const r = SaveManager.inst.appraiseOneChest();
+                    this._onToast(r.msg);
+                    this.render();
+                },
+                unidCnt > 0 ? '#6b21a8' : '#27272a',
+                '#fde047',
+                '#ffffff',
+                20,
+            );
+        }
 
         // 重复大红【三合一熔炼炉】卡片 -> 创世原初魔核（万能神铸）
         const smeltAvail = SaveManager.inst.getSmeltableBigRedCount();
@@ -693,13 +730,17 @@ export class AcademyUI extends Component {
             },
             {
                 title: `⚗️ 炼金工坊 Lv.${save.alchemyLevel}/5`,
-                desc: 'Lv.2 解锁终极底牌【归途卷轴】合成',
+                desc: save.alchemyLevel >= 5
+                    ? '已满级：解锁全部暗黑魔药与【归途卷轴】终极合成'
+                    : save.alchemyLevel >= 2
+                    ? '已解锁【归途卷轴】· 继续升级强化学院秘术'
+                    : 'Lv.2 解锁终极底牌【归途卷轴】合成',
                 btn: alchCost > 0 ? `升级 ${formatGold(alchCost)}金` : '已满级',
                 cb: () => SaveManager.inst.upgradeFacility('alchemy'),
             },
             {
                 title: `🔍 圣物鉴定室 Lv.${save.appraisalLevel}/5`,
-                desc: '提升鉴定出大红概率与古董鉴定估值',
+                desc: `大红率 ${(4 + (save.appraisalLevel - 1) * 1.5).toFixed(1)}% · 古董鉴定估值 +${(save.appraisalLevel - 1) * 8}%`,
                 btn: appCost > 0 ? `升级 ${formatGold(appCost)}金` : '已满级',
                 cb: () => SaveManager.inst.upgradeFacility('appraisal'),
             },

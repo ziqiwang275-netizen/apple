@@ -946,7 +946,10 @@ export class BattleController extends Component {
                 return;
             }
             const footTy = Math.floor(this._py / DC_TILE);
-            if (this.isPlat(Math.floor(this._px / DC_TILE), footTy)) {
+            const probes = [0, -10, 10, -18, 18];
+            const hitOff = probes.find(dx => this.isPlat(Math.floor((this._px + dx) / DC_TILE), footTy));
+            if (hitOff !== undefined) {
+                if (hitOff !== 0) this._px += hitOff * 0.45;
                 this._py += 4;
                 this._onGround = false;
                 this._vy = Math.max(this._vy, 110);
@@ -2014,7 +2017,7 @@ export class BattleController extends Component {
                 this._extractProgress = Math.max(0, this._extractProgress - dt * 0.35);
             }
         } else {
-            const gateIdx = this._extractGates.findIndex(g => Math.hypot(this._px - g.x, this._py - g.y) < 68);
+            const gateIdx = this._extractGates.findIndex(g => Math.abs(this._px - g.x) < 56 && Math.abs(this._py - g.y) <= 28);
             const nearGate = gateIdx >= 0 ? this._extractGates[gateIdx] : null;
             if (nearGate && !this._gateCharged) {
                 this._extractProgress = 0;
@@ -3607,7 +3610,7 @@ export class BattleController extends Component {
             const arrow = dirs[(Math.round(Math.atan2(bestG.y - this._py, bestG.x - this._px) / (Math.PI / 4)) + 8) % 8];
             const meters = Math.max(1, Math.round(bestD / 24));
             if (!this._gateCharged) {
-                this._extractCompassLabel.string = `🔒 星门休眠 · 野外石碑 ${this._wildRunesLit}/2 或斩1精英唤醒`;
+                this._extractCompassLabel.string = `🔒 星门休眠 · 石碑${this._wildRunesLit}/2 或斩1精英`;
             } else if (this._ambush.active) {
                 const pct = Math.min(100, Math.round((this._extractProgress / this._ambush.duration) * 100));
                 this._extractCompassLabel.string = `🚨 星门伏击战 ${pct}% · 坚守红色法阵圈！`;
@@ -3641,7 +3644,7 @@ export class BattleController extends Component {
             this._bossBarBox.active = false;
         }
 
-        const nearGateBtn = this._extractGates.find(g => Math.hypot(this._px - g.x, this._py - g.y) < 70);
+        const nearGateBtn = this._extractGates.find(g => Math.abs(this._px - g.x) < 58 && Math.abs(this._py - g.y) <= 28);
         const nearCw = this.findNearCrackedWall(98);
         const rune = this.findNearRune(72);
         const obelisk = this.findNearProp('abyss_obelisk', 82);

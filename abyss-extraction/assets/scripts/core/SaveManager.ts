@@ -451,6 +451,38 @@ export class SaveManager {
         };
     }
 
+    // 一键全部鉴定当前所有未鉴定圣物匣
+    public appraiseAllChests(): { ok: boolean; count: number; totalGold: number; redNames: string[]; msg: string } {
+        const total = this.data.warehouse['loot_unid_chest'] || 0;
+        if (total <= 0) return { ok: false, count: 0, totalGold: 0, redNames: [], msg: '仓库里没有未鉴定圣物匣' };
+        const ch = CHAPTERS.find(c => c.id === this.data.selectedChapterId) || CHAPTERS[0];
+        const redChance = 0.04 + (this.data.appraisalLevel - 1) * 0.015;
+        const golds = LOOT_ITEMS.filter(l => !l.isBigRed && !l.isUnidentified && l.chapterId === ch.id && (l.rarity === 'gold' || l.rarity === 'purple'));
+        const fallback = LOOT_ITEMS.find(l => l.chapterId === ch.id) || LOOT_ITEMS[0];
+        const bonus = 1 + (this.data.appraisalLevel - 1) * 0.08;
+        let totalGold = 0;
+        const redNames: string[] = [];
+        this.data.warehouse['loot_unid_chest'] = 0;
+        for (let i = 0; i < total; i++) {
+            if (Math.random() < redChance) {
+                const pickedId = ch.exclusiveBigRedIds[Math.floor(Math.random() * ch.exclusiveBigRedIds.length)];
+                this.data.warehouse[pickedId] = (this.data.warehouse[pickedId] || 0) + 1;
+                if (this.data.codexUnlocked.indexOf(pickedId) === -1) this.data.codexUnlocked.push(pickedId);
+                redNames.push(getLootById(pickedId).name);
+            } else {
+                const item = golds.length > 0 ? golds[Math.floor(Math.random() * golds.length)] : fallback;
+                totalGold += Math.round(item.value * bonus);
+            }
+        }
+        this.data.gold += totalGold;
+        if (this.data.onboardingStep === 4) this.advanceOnboarding(5);
+        this.save();
+        const msg = redNames.length > 0
+            ? `🔴 批量鉴定 ${total} 匣爆出 ${redNames.length} 件大红【${redNames.slice(0, 2).join('、')}${redNames.length > 2 ? '等' : ''}】+ 💰${formatGold(totalGold)}！`
+            : `✨ 一键鉴定 ${total} 个第${ch.id}章圣物匣，共折算 💰 ${formatGold(totalGold)}！`;
+        return { ok: true, count: total, totalGold, redNames, msg };
+    }
+
     // 统计仓库中可参与三合一熔炼的非创世魔核大红总数
     public getSmeltableBigRedCount(): number {
         return LOOT_ITEMS.filter(l => l.isBigRed && l.id !== 'red_genesis_core')

@@ -380,10 +380,8 @@ export function generateDeadCellsBiome(bossName: string, isFirstRun: boolean, ch
                     roomB: D.id,
                 });
             }
-            let st = 0;
             for (let py = D.floorTy - 2; py > U.floorTy; py -= 2) {
-                placePlat(sx + (st % 2 === 0 ? 0 : 1), py, 2);
-                st++;
+                placePlat(sx, py, 3);
             }
         }
     }
@@ -413,8 +411,9 @@ export function generateDeadCellsBiome(bossName: string, isFirstRun: boolean, ch
             const baseTx = 2 + nx * DC_CELL_W;
             const baseTy = 2 + ny * DC_CELL_H;
             sec.tx = baseTx + Math.floor((DC_CELL_W - sec.tw) / 2);
-            sec.ty = baseTy + Math.floor((DC_CELL_H - sec.th) / 2);
-            sec.floorTy = sec.ty + sec.th;
+            // 与父房间地面尽量齐平，确保轰开裂纹暗壁后拥有完整 3 格(120px)净空无阻通行！
+            sec.floorTy = clamp(parent.floorTy, baseTy + sec.th, baseTy + DC_CELL_H - 1);
+            sec.ty = sec.floorTy - sec.th;
             sec.floorY = sec.floorTy * DC_TILE;
             sec.cx = (sec.tx + sec.tw / 2) * DC_TILE;
             sec.cy = (sec.ty + sec.th / 2) * DC_TILE;
@@ -427,9 +426,9 @@ export function generateDeadCellsBiome(bossName: string, isFirstRun: boolean, ch
             const startX = L.tx + L.tw;
             const endX = R.tx;
             const tunFloorTy = Math.min(L.floorTy, R.floorTy);
-            const tunTopTy = Math.max(Math.min(L.ty, R.ty) + 1, tunFloorTy - 3);
-            const tunH = Math.max(2, tunFloorTy - tunTopTy);
-            carveRect(startX - 1, tunTopTy, (endX - startX) + 2, tunH, 0);
+            const tunH = 3;
+            const tunTopTy = Math.max(2, tunFloorTy - tunH);
+            carveRect(startX - 2, tunTopTy, (endX - startX) + 4, tunH, 0);
             corridors.push({ x0: startX - 1, y0: tunTopTy, w: (endX - startX) + 2, h: tunH, aId: L.id, bId: R.id });
             if (L.floorTy > tunFloorTy) {
                 for (let py = L.floorTy - 2; py >= tunFloorTy; py -= 2) placePlat(L.tx + L.tw - 2, py, 2);
@@ -496,16 +495,32 @@ export function generateDeadCellsBiome(bossName: string, isFirstRun: boolean, ch
     });
 
     const safeXInRoom = (rm: BiomeRoom, preferX: number): number => {
-        let x = clamp(preferX, (rm.tx + 1.4) * DC_TILE, (rm.tx + rm.tw - 1.4) * DC_TILE);
-        const bad = () =>
-            runes.some(r => r.roomId === rm.id && Math.abs(r.x - x) < 64) ||
-            extractGates.some(g => g.roomId === rm.id && Math.abs(g.x - x) < 76) ||
-            props.some(p => p.roomId === rm.id && Math.abs(p.x - x) < 62) ||
-            wards.some(w => Math.abs(w.x - x) < 56 && Math.abs(w.y - rm.floorY) < 80);
-        for (let t = 0; t < 10 && bad(); t++) {
-            x = (rm.tx + 1.5 + Math.random() * Math.max(1, rm.tw - 3)) * DC_TILE;
+        const minX = (rm.tx + 1.35) * DC_TILE;
+        const maxX = (rm.tx + rm.tw - 1.35) * DC_TILE;
+        const pref = clamp(preferX, minX, maxX);
+        const minClearance = (candX: number): number => {
+            let minD = 9999;
+            for (const r of runes) if (r.roomId === rm.id) minD = Math.min(minD, Math.abs(r.x - candX) - 68);
+            for (const g of extractGates) if (g.roomId === rm.id) minD = Math.min(minD, Math.abs(g.x - candX) - 82);
+            for (const p of props) if (p.roomId === rm.id && Math.abs(p.y - rm.floorY) < 40) minD = Math.min(minD, Math.abs(p.x - candX) - 68);
+            for (const w of wards) if (Math.abs(w.y - rm.floorY) < 80) minD = Math.min(minD, Math.abs(w.x - candX) - 62);
+            return minD;
+        };
+        if (minClearance(pref) >= 0) return pref;
+        let bestOkX: number | null = null;
+        let bestOkDist = 1e9;
+        let bestAnyX = pref;
+        let bestAnyClear = minClearance(pref);
+        for (let cx = minX; cx <= maxX; cx += 20) {
+            const clr = minClearance(cx);
+            if (clr >= 0) {
+                const dPref = Math.abs(cx - pref);
+                if (dPref < bestOkDist) { bestOkDist = dPref; bestOkX = cx; }
+            } else if (clr > bestAnyClear) {
+                bestAnyClear = clr; bestAnyX = cx;
+            }
         }
-        return x;
+        return bestOkX !== null ? bestOkX : bestAnyX;
     };
 
     const nearStartRm = rooms[startRm.neighbors[0]] || startRm;

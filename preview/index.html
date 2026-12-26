@@ -49,7 +49,7 @@
     #device-shell { width: 100vw; height: 100vh; border-radius: 0; border: none; }
   }
   #toast {
-    position: absolute; bottom: 168px; left: 50%; transform: translateX(-50%) translateY(10px);
+    position: absolute; bottom: 206px; left: 50%; transform: translateX(-50%) translateY(10px);
     z-index: 999; pointer-events: none;
     background: rgba(18, 12, 22, 0.96); border: 2px solid var(--gold);
     color: #fae3a2; font-size: 12px; font-weight: 700;
@@ -58,6 +58,8 @@
     opacity: 0; transition: opacity .22s, transform .22s;
   }
   #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  #toast.modal-top { top: 10px; bottom: auto; transform: translateX(-50%) translateY(-8px); }
+  #toast.modal-top.show { opacity: 1; transform: translateX(-50%) translateY(0); }
   .sticky-modal-head {
     position: sticky; top: -14px; z-index: 12;
     background: #17121f; padding: 6px 0 8px; margin-bottom: 6px;
@@ -189,10 +191,15 @@
     border-color: #625a70; box-shadow: 2px 3px 0 #050308; color: #9a94a8;
   }
   .btn-coop-side {
-    cursor: pointer; border: 2px solid #d6b2ff;
-    background: linear-gradient(180deg, #68309c 0%, #39145c 100%);
-    color: #f6ebff; border-radius: 14px; padding: 11px 6px; text-align: center;
-    box-shadow: 0 0 18px rgba(139,92,246,0.42), 3px 4px 0 #050308;
+    cursor: pointer; border: 2px solid #e2c6ff;
+    background: linear-gradient(180deg, #7c3aed 0%, #4c1d95 100%);
+    color: #ffffff; border-radius: 14px; padding: 11px 6px; text-align: center;
+    text-shadow: 0 1px 3px rgba(0,0,0,0.88);
+    box-shadow: 0 0 18px rgba(139,92,246,0.48), 3px 4px 0 #050308;
+  }
+  .btn-coop-side.locked {
+    background: linear-gradient(180deg, #3c3450 0%, #241e33 100%);
+    border-color: #8b7fa6; color: #f1f5f9; opacity: 0.92; box-shadow: 2px 3px 0 #050308;
   }
   .academy-body::-webkit-scrollbar { width: 4px; }
   .academy-body::-webkit-scrollbar-thumb { background: #4a3752; border-radius: 4px; }
@@ -326,9 +333,10 @@
   #minimap-canvas { width: 108px; height: 68px; display: block; margin: 0 auto; border-radius: 5px; background: #07050b; }
   #extract-compass {
     position: absolute; left: 8px; top: 144px; z-index: 16;
-    max-width: 224px; padding: 4px 8px; border-radius: 8px; cursor: pointer;
+    max-width: 244px; padding: 4px 8px; border-radius: 8px; cursor: pointer;
     background: rgba(8, 42, 32, 0.92); border: 1.5px solid #34d399;
-    color: #a7f3d0; font-size: 10px; font-weight: 900;
+    color: #a7f3d0; font-size: 9.5px; font-weight: 900;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     pointer-events: auto; box-shadow: 2px 2px 0 #050308;
     transition: transform .12s, border-color .15s;
   }
@@ -456,7 +464,7 @@
   .tarot-card:active { transform: scale(0.96); }
   .tarot-ribbon {
     width: 100%; font-size: 9px; font-weight: 900; padding: 2px 3px; border-radius: 5px;
-    color: #09060f; letter-spacing: 0.4px; margin-bottom: 7px;
+    color: #ffffff; text-shadow: 0 1px 3px rgba(0,0,0,0.92); letter-spacing: 0.4px; margin-bottom: 7px;
   }
   .tarot-art {
     width: 66px; height: 66px; border-radius: 50%; margin-bottom: 7px;
@@ -479,11 +487,18 @@
   .grid-wrap.safe { border-color: var(--emerald); background: #0c2119; }
   .grid-cell { position: absolute; border: 1px solid rgba(231,216,185,0.14); border-radius: 4px; }
   .bag-item {
-    position: absolute; border-radius: 6px; cursor: grab;
+    position: absolute; border-radius: 6px; cursor: grab; overflow: hidden; padding-bottom: 9px;
     display: flex; flex-direction: column; align-items: center; justify-content: center;
     font-weight: 800; border: 2px solid #94a3b8; background: #292138;
     touch-action: none; user-select: none; -webkit-user-select: none;
     transition: transform .08s, box-shadow .12s;
+  }
+  .bag-item-price {
+    position: absolute; bottom: 0; left: 0; right: 0;
+    padding: 0 1px; border-radius: 0 0 4px 4px; text-align: center;
+    background: rgba(9, 6, 16, 0.86); color: #fef08a;
+    font-size: 7px; font-weight: 900; line-height: 1.2; letter-spacing: -0.35px;
+    white-space: nowrap; overflow: hidden; pointer-events: none;
   }
   .bag-item:active { cursor: grabbing; }
   .bag-item.selected { border-color: #fff !important; box-shadow: 0 0 12px rgba(255,255,255,0.65); z-index: 3; }
@@ -527,7 +542,7 @@
   .ground-chip.bigred { background: #4f0a1c; box-shadow: 0 0 10px rgba(230,46,73,0.45) inset; }
   .ground-chip.dragging { opacity: 0.3; }
   #ground-loot-pill {
-    position: absolute; left: 50%; bottom: 208px; transform: translateX(-50%); z-index: 18;
+    position: absolute; left: 50%; bottom: 162px; transform: translateX(-50%); z-index: 18;
     display: none; pointer-events: auto; cursor: pointer; white-space: nowrap;
     padding: 5px 12px; border-radius: 999px;
     background: rgba(28, 18, 44, 0.94); border: 2px solid #fbbf24;
@@ -1164,10 +1179,19 @@ const getChapterLootByRarity = (chId, rarity) => {
   return (fallback[fallback.length - 1] || LOOT_ITEMS[0]).id;
 };
 const fmtGold = v => v >= 10000 ? (v / 10000).toFixed(1) + '万' : v.toLocaleString();
+const fmtCellGold = (v, narrow) => {
+  if (!narrow) return fmtGold(v);
+  if (v >= 10000) return `${v >= 100000 ? Math.round(v / 10000) : (v / 10000).toFixed(1).replace(/\.0$/, '')}万`;
+  if (v >= 1000) return `${(v / 1000).toFixed(v >= 10000 ? 0 : 1).replace(/\.0$/, '')}k`;
+  return String(v);
+};
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
 let toastTimer = null;
 function showToast(msg) {
   const el = document.getElementById('toast');
+  const modalOpen = !!document.getElementById('modal-layer')?.classList.contains('open');
+  el.classList.toggle('modal-top', modalOpen);
   el.textContent = msg; el.classList.add('show');
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
@@ -1557,11 +1581,13 @@ function openModal(html, isRed=false, modalType='') {
   currentModalType = modalType;
   const layer = document.getElementById('modal-layer'), box = document.getElementById('modal-content');
   box.className = 'modal-box' + (isRed ? ' red-border' : ''); box.innerHTML = html; layer.classList.add('open');
+  document.getElementById('toast')?.classList.add('modal-top');
 }
 function closeModal() {
   if (typeof cancelBagDrag === 'function') cancelBagDrag();
   currentModalType = '';
   document.getElementById('modal-layer').classList.remove('open');
+  document.getElementById('toast')?.classList.remove('modal-top');
   if (B && !B.ended) B.invuln = Math.max(B.invuln, 0.85);
 }
 let lobbyRaf = null;
@@ -1826,7 +1852,7 @@ function renderLobbyHTML() {
             <div style="font-size:17px;font-weight:900;letter-spacing:1px">${unlocked ? '⚔️ 开始探索' : `🔒 通关第${ch.id-1}章解锁`}</div>
             <div style="font-size:10px;opacity:0.92;margin-top:2px">${unlocked ? (cleared ? (ticket===0 ? '✅已征服本章 · 0门票自由摸红' : `✅已征服 · 门票 ${fmtGold(ticket)}金`) : (ticket===0 ? `0门票入秘境 · 征服试炼 ${doneTrials}/3 解锁下章` : `门票 ${fmtGold(ticket)}金 · 征服试炼 ${doneTrials}/3 解锁下章`)) : '完成上一章 3 项征服试炼解锁'}</div>
           </div>
-          <div class="btn-coop-side ${unlocked?'':'btn disabled'}" onclick="openCoopModal(${ch.id})">
+          <div class="btn-coop-side ${unlocked?'':'locked'}" onclick="openCoopModal(${ch.id})">
             <div style="font-size:14px;font-weight:900">👥 双人开黑</div>
             <div style="font-size:10px;color:#e9d5ff;margin-top:3px">大红爆率 +15%</div>
           </div>
@@ -2010,7 +2036,10 @@ function renderWarehouseHTML() {
       <div style="font-size:15px;font-weight:900;color:#e9d5ff">🔍 圣物鉴定室 Lv.${SAVE.appraisalLevel}</div>
       <div style="font-size:11px;color:#6ee7b7;margin-top:3px">📍 定向鉴定池：第 ${curCh.id} 章【${curCh.name}】专属掉落</div>
       <div style="font-size:12px;color:#f7d277;margin:4px 0 8px">待鉴定圣物匣：<b>${unid} 个</b>（出本章大红概率 ${appRatePct}%）</div>
-      <div class="btn ${unid>0?'coop':'disabled'}" onclick="doAppraise()">${unid>0?'✨ 立即鉴定 1 个圣物匣！':'去秘境开启圣匣获取'}</div>
+      <div style="display:grid;grid-template-columns:${unid>1?'1fr 1fr':'1fr'};gap:7px">
+        <div class="btn ${unid>0?'coop':'disabled'}" onclick="doAppraise()">${unid>0?'✨ 鉴定 1 个圣物匣':'去秘境开启圣匣获取'}</div>
+        ${unid>1?`<div class="btn primary" style="font-size:12px;padding:9px 8px" onclick="doAppraiseAll()">⚡ 一键全部鉴定 (${unid}个)</div>`:''}
+      </div>
     </div>
     <div class="card mythic" style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px">
       <div style="display:flex;align-items:center;gap:8px">
@@ -2051,7 +2080,7 @@ function openSmeltModal(keepSelection = false) {
     const id = smeltSelection[i];
     if (!id) return `<div style="height:64px;border-radius:10px;border:1.5px dashed #6b5336;background:#120a18;display:flex;align-items:center;justify-content:center;font-size:11px;color:#787285">投入槽 ${i+1}</div>`;
     const c = byLoot(id);
-    return `<div style="height:64px;border-radius:10px;border:2px solid #ff3b4e;background:#3a0a1a;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;padding:2px" onclick="removeSmeltSlot(${i})">${spriteIconHTML(c.id, c.icon, 32, '#ff3352')}<div style="font-size:9px;color:#fecdd3;font-weight:800;white-space:nowrap;overflow:hidden;max-width:100%">${c.name.slice(0,5)}</div></div>`;
+    return `<div style="min-height:72px;border-radius:10px;border:2px solid #ff3b4e;background:#3a0a1a;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;padding:4px 3px;gap:2px" onclick="removeSmeltSlot(${i})">${spriteIconHTML(c.id, c.icon, 30, '#ff3352')}<div style="font-size:9px;line-height:1.15;color:#fecdd3;font-weight:800;text-align:center;word-break:break-word;max-width:100%">${c.name}</div></div>`;
   }).join('');
   openModal(`
     <h3 style="text-align:center;color:#fde047;margin-bottom:4px">🔥 大红圣物三合一熔炼炉</h3>
@@ -2127,6 +2156,40 @@ function doAppraise(){
   if (SAVE.onboardingStep === 4) { const ob = advanceOnboarding(5); if (ob.rewardMsg) showToast(ob.rewardMsg); }
   persist(); renderAcademy();
 }
+function doAppraiseAll(){
+  const total = SAVE.warehouse['loot_unid_chest'] || 0;
+  if (total <= 0) return;
+  const ch = byChapter(SAVE.selectedChapterId);
+  const redRate = 0.04 + (SAVE.appraisalLevel - 1) * 0.015;
+  const gs = getChapterRegularLoots(ch.id).filter(l => l.rarity === 'gold' || l.rarity === 'purple');
+  const fallbackPool = gs.length > 0 ? gs : getChapterRegularLoots(ch.id);
+  let goldGain = 0;
+  const redNames = [];
+  SAVE.warehouse['loot_unid_chest'] = 0;
+  for (let i = 0; i < total; i++) {
+    if (Math.random() < redRate) {
+      const rid = ch.exclusiveBigRedIds[Math.floor(Math.random() * ch.exclusiveBigRedIds.length)];
+      const p = byLoot(rid);
+      SAVE.warehouse[p.id] = (SAVE.warehouse[p.id] || 0) + 1;
+      if (!SAVE.codexUnlocked.includes(p.id)) SAVE.codexUnlocked.push(p.id);
+      redNames.push(p.name);
+    } else {
+      const p = fallbackPool[Math.floor(Math.random() * fallbackPool.length)];
+      goldGain += Math.round(p.value * (1 + (SAVE.appraisalLevel - 1) * 0.08));
+    }
+  }
+  SAVE.gold += goldGain;
+  if (SAVE.onboardingStep === 4) { const ob = advanceOnboarding(5); if (ob.rewardMsg) showToast(ob.rewardMsg); }
+  persist();
+  if (redNames.length > 0) {
+    SFX.bigRed();
+    showToast(`🔴 批量鉴定 ${total} 匣爆出 ${redNames.length} 件大红【${redNames.slice(0,2).join('、')}${redNames.length>2?'等':''}】+ 💰${fmtGold(goldGain)}！`);
+  } else {
+    SFX.loot();
+    showToast(`✨ 一键鉴定 ${total} 个第${ch.id}章圣物匣，共折算 💰 ${fmtGold(goldGain)}！`);
+  }
+  renderAcademy();
+}
 
 function renderAlchemyHTML() {
   const bsz=getBagDims(), ssz=getSafeDims();
@@ -2153,8 +2216,8 @@ function renderAlchemyHTML() {
       <div style="font-size:11px;color:#a69b8d">${nextBag?`下阶升级至 ${nextBag.cols}×${nextBag.rows} (${nextBag.cols*nextBag.rows}格)`:'已满级 42 格深渊行囊！'}</div></div>
       <div class="btn ${nextBag?'primary':'disabled'}" style="padding:7px 10px;font-size:11px" onclick="upBag()">${nextBag?fmtGold(nextBag.costGold)+'金':'已满级'}</div>
     </div>
-    <div class="card" style="display:flex;justify-content:space-between;align-items:center;padding:10px"><div><div style="font-size:13px;font-weight:800">⚗️ 炼金工坊 Lv.${SAVE.alchemyLevel}/5</div><div style="font-size:11px;color:#a69b8d">Lv.2 解锁【归途卷轴】</div></div><div class="btn ${alchCost?'primary':'disabled'}" style="padding:7px 10px;font-size:11px" onclick="upFac('alchemy')">${alchCost?fmtGold(alchCost)+'金':'已满级'}</div></div>
-    <div class="card" style="display:flex;justify-content:space-between;align-items:center;padding:10px"><div><div style="font-size:13px;font-weight:800">🔍 圣物鉴定室 Lv.${SAVE.appraisalLevel}/5</div><div style="font-size:11px;color:#a69b8d">提高盲盒大红概率</div></div><div class="btn ${appCost?'primary':'disabled'}" style="padding:7px 10px;font-size:11px" onclick="upFac('appraisal')">${appCost?fmtGold(appCost)+'金':'已满级'}</div></div>
+    <div class="card" style="display:flex;justify-content:space-between;align-items:center;padding:10px"><div><div style="font-size:13px;font-weight:800">⚗️ 炼金工坊 Lv.${SAVE.alchemyLevel}/5</div><div style="font-size:11px;color:#a69b8d">${SAVE.alchemyLevel>=5?'已满级：解锁全部暗黑魔药与【归途卷轴】合成':SAVE.alchemyLevel>=2?'已解锁【归途卷轴】· 继续升级强化学院秘术':'Lv.2 解锁【归途卷轴】合成'}</div></div><div class="btn ${alchCost?'primary':'disabled'}" style="padding:7px 10px;font-size:11px" onclick="upFac('alchemy')">${alchCost?fmtGold(alchCost)+'金':'已满级'}</div></div>
+    <div class="card" style="display:flex;justify-content:space-between;align-items:center;padding:10px"><div><div style="font-size:13px;font-weight:800">🔍 圣物鉴定室 Lv.${SAVE.appraisalLevel}/5</div><div style="font-size:11px;color:#a69b8d">大红率 ${(4+(SAVE.appraisalLevel-1)*1.5).toFixed(1)}% · 古董估值 +${(SAVE.appraisalLevel-1)*8}%</div></div><div class="btn ${appCost?'primary':'disabled'}" style="padding:7px 10px;font-size:11px" onclick="upFac('appraisal')">${appCost?fmtGold(appCost)+'金':'已满级'}</div></div>
   `;
 }
 function buyCons(id){const c=byCons(id);if(SAVE.alchemyLevel<c.alchemyReqLv){showToast(`需炼金工坊Lv.${c.alchemyReqLv}`);return;}if(SAVE.gold<c.costGold){showToast('金币不足');return;}SAVE.gold-=c.costGold;SAVE.consumables[id]=(SAVE.consumables[id]||0)+1;if(id==='item_escape'&&!SAVE.equippedConsumables.includes(id)){SAVE.equippedConsumables[2]=id;showToast(`合成【${c.name}】x1 并自动装备至3号快捷槽！`);}else showToast(`合成【${c.name}】x1`);persist();renderAcademy();}
@@ -2546,10 +2609,8 @@ function generateDeadCellsBiome() {
       } else {
         B.shaftDrops.push({ x: (sx + 1.5) * TILE, y: U.floorTy * TILE });
       }
-      let st = 0;
       for (let py = D.floorTy - 2; py > U.floorTy; py -= 2) {
-        placePlat(sx + (st % 2 === 0 ? 0 : 1), py, 2);
-        st++;
+        placePlat(sx, py, 3);
       }
     }
   }
@@ -2579,8 +2640,10 @@ function generateDeadCellsBiome() {
       sec.role = 'secret'; sec.hidden = true; sec.tw = 6; sec.th = 5;
       const baseTx = 2 + nx * CELL_W, baseTy = 2 + ny * CELL_H;
       sec.tx = baseTx + Math.floor((CELL_W - sec.tw) / 2);
-      sec.ty = baseTy + Math.floor((CELL_H - sec.th) / 2);
-      sec.floorTy = sec.ty + sec.th; sec.floorY = sec.floorTy * TILE;
+      // 与父房间地面尽量齐平，确保轰开裂纹暗壁后拥有完整 3 格(120px)净空无阻通行！
+      sec.floorTy = clamp(parent.floorTy, baseTy + sec.th, baseTy + CELL_H - 1);
+      sec.ty = sec.floorTy - sec.th;
+      sec.floorY = sec.floorTy * TILE;
       sec.cx = (sec.tx + sec.tw / 2) * TILE; sec.cy = (sec.ty + sec.th / 2) * TILE;
       sec.name = '秘隐暗室'; sec.ledges = [];
       carveRect(sec.tx, sec.ty, sec.tw, sec.th, 0);
@@ -2591,9 +2654,9 @@ function generateDeadCellsBiome() {
       const R = parent.gx < sec.gx ? sec : parent;
       const startX = L.tx + L.tw, endX = R.tx;
       const tunFloorTy = Math.min(L.floorTy, R.floorTy);
-      const tunTopTy = Math.max(Math.min(L.ty, R.ty) + 1, tunFloorTy - 3);
-      const tunH = Math.max(2, tunFloorTy - tunTopTy);
-      carveRect(startX - 1, tunTopTy, (endX - startX) + 2, tunH, 0);
+      const tunH = 3;
+      const tunTopTy = Math.max(2, tunFloorTy - tunH);
+      carveRect(startX - 2, tunTopTy, (endX - startX) + 4, tunH, 0);
       B.corridors.push({ x0: startX - 1, y0: tunTopTy, w: (endX - startX) + 2, h: tunH, aId: L.id, bId: R.id });
       if (L.floorTy > tunFloorTy) { for (let py = L.floorTy - 2; py >= tunFloorTy; py -= 2) placePlat(L.tx + L.tw - 2, py, 2); }
       if (R.floorTy > tunFloorTy) { for (let py = R.floorTy - 2; py >= tunFloorTy; py -= 2) placePlat(R.tx, py, 2); }
@@ -2661,16 +2724,30 @@ function generateDeadCellsBiome() {
 
   // 5. 在各房间填充丰富的交互点（首局必红宝箱、古神密藏双金箱、猩红血祭坛×2、星象祭坛×2、秘境符石×3、深层月光泉、陷阱与巡逻魔怪）
   const safeXInRoom = (rm, preferX) => {
-    let x = clamp(preferX, (rm.tx + 1.4) * TILE, (rm.tx + rm.tw - 1.4) * TILE);
-    const bad = () =>
-      B.runes.some(r => r.roomId === rm.id && Math.abs(r.x - x) < 64) ||
-      B.extractGates.some(g => g.roomId === rm.id && Math.abs(g.x - x) < 76) ||
-      B.props.some(p => p.roomId === rm.id && Math.abs(p.x - x) < 62) ||
-      B.wards.some(w => Math.abs(w.x - x) < 56 && Math.abs(w.y - rm.floorY) < 80);
-    for (let t = 0; t < 10 && bad(); t++) {
-      x = (rm.tx + 1.5 + Math.random() * Math.max(1, rm.tw - 3)) * TILE;
+    const minX = (rm.tx + 1.35) * TILE;
+    const maxX = (rm.tx + rm.tw - 1.35) * TILE;
+    const pref = clamp(preferX, minX, maxX);
+    const minClearance = candX => {
+      let minD = 9999;
+      for (const r of B.runes) if (r.roomId === rm.id) minD = Math.min(minD, Math.abs(r.x - candX) - 68);
+      for (const g of B.extractGates) if (g.roomId === rm.id) minD = Math.min(minD, Math.abs(g.x - candX) - 82);
+      for (const p of B.props) if (p.roomId === rm.id && Math.abs(p.y - rm.floorY) < 40) minD = Math.min(minD, Math.abs(p.x - candX) - 68);
+      for (const w of B.wards) if (Math.abs(w.y - rm.floorY) < 80) minD = Math.min(minD, Math.abs(w.x - candX) - 62);
+      return minD;
+    };
+    if (minClearance(pref) >= 0) return pref;
+    let bestOkX = null, bestOkDist = 1e9;
+    let bestAnyX = pref, bestAnyClear = minClearance(pref);
+    for (let cx = minX; cx <= maxX; cx += 20) {
+      const clr = minClearance(cx);
+      if (clr >= 0) {
+        const dPref = Math.abs(cx - pref);
+        if (dPref < bestOkDist) { bestOkDist = dPref; bestOkX = cx; }
+      } else if (clr > bestAnyClear) {
+        bestAnyClear = clr; bestAnyX = cx;
+      }
     }
-    return x;
+    return bestOkX !== null ? bestOkX : bestAnyX;
   };
 
   // 第 1 个紧邻起点的普通房间放首局必出本章大红金箱
@@ -2976,7 +3053,7 @@ function showThreeChoiceUI(opts, canRef, canAll) {
   pendingChoices = opts;
   openModal(`
     <h3 style="text-align:center;color:#f7d277;margin-bottom:2px">✨ 秘法觉醒 · 三选一 ✨</h3>
-    <div style="text-align:center;font-size:10px;color:#a69b8d;margin-bottom:6px">点击任意一张秘法卡牌立即生效</div>
+    <div style="text-align:center;font-size:11px;color:#e2d9f3;font-weight:700;margin-bottom:6px">点击任意一张秘法卡牌立即生效</div>
     <div class="tarot-grid">
       ${opts.map((o,i) => {
         const spr = o.weaponId && SPRITE_MANIFEST[o.weaponId] ? SPRITE_MANIFEST[o.weaponId] : null;
@@ -2990,8 +3067,8 @@ function showThreeChoiceUI(opts, canRef, canAll) {
       }).join('')}
     </div>
     <div style="display:grid;grid-template-columns:1fr 1.15fr;gap:8px;margin-top:4px">
-      <div class="btn ${canRef?'':'disabled'}" onclick="${canRef?'refreshChoices()':''}">🔄 刷新卡牌</div>
-      <div class="btn ${canAll?'coop':'disabled'}" onclick="${canAll?'takeAllChoices()':''}">🌟 我全都要！(激励)</div>
+      <div class="btn ${canRef?'':'disabled'}" onclick="${canRef?'refreshChoices()':''}">${canRef?'🔄 刷新卡牌 (1/1)':'🔄 已用完 (0/1)'}</div>
+      <div class="btn ${canAll?'coop':'disabled'}" onclick="${canAll?'takeAllChoices()':''}">${canAll?'🌟 我全都要！(1/1)':'🌟 本局已全拿 (0/1)'}</div>
     </div>
   `);
 }
@@ -3273,8 +3350,8 @@ function batchSmartReplaceGround() {
     SFX.loot();
     refreshBattleHud();
     showToast(`⚡ 一键智能换装：换入 ${count} 件，净增估值 +💰${fmtGold(gain)}！`);
+    if (currentModalType === 'bag') renderBagModal();
     if (bigRedPicked) onPickupBigRed(bigRedPicked);
-    else if (currentModalType === 'bag') renderBagModal();
   } else {
     showToast('当前背包估值已优于脚下全部战利品！');
   }
@@ -3282,11 +3359,30 @@ function batchSmartReplaceGround() {
 
 function packBigRedsNow() {
   if (!B) return;
+  let groundRedCount = 0;
+  let bigRedPicked = null;
+  const nearReds = getNearbyGroundLoots().filter(gl => byLoot(gl.lootId).isBigRed);
+  for (const gl of nearReds) {
+    const idx = B.loots.findIndex(x => x.id === gl.id);
+    if (idx < 0) continue;
+    const plan = B.bag.findBestReplacement(gl.lootId);
+    if (!plan) continue;
+    const res = B.bag.placeGroundLootAt(gl.lootId, plan.inSafe, plan.x, plan.y, plan.w, plan.h, false);
+    if (!res.ok || !res.added) continue;
+    B.loots.splice(idx, 1);
+    res.droppedLootIds.forEach((did, k) => dropLoot(B.px + (k - 0.5) * 24, B.py, did, { noAuto: true }));
+    groundRedCount++;
+    bigRedPicked = res.added;
+  }
   const r = B.bag.packBigRedsToSafeBox();
-  if (r.moved > 0) SFX.levelUp();
-  showToast(r.msg);
+  if (groundRedCount > 0 || r.moved > 0) SFX.levelUp();
+  const msg = groundRedCount > 0
+    ? `🔴 已将脚下 ${groundRedCount} 件大红吸入并护入安全魔匣！${r.moved > 0 ? `（另保护包内 ${r.moved} 件）` : ''}`
+    : r.msg;
+  showToast(msg);
   refreshBattleHud();
   if (currentModalType === 'bag') renderBagModal();
+  if (bigRedPicked) onPickupBigRed(bigRedPicked);
 }
 
 function openBagModal() {
@@ -3327,11 +3423,11 @@ function renderBagModal() {
     }
     const items = bag.items.filter(i => i.inSafeBox === inSafe).map(it => {
       const cfg = byLoot(it.lootId), col = RARITY_COLORS[cfg.rarity];
-      const iconSz = Math.max(18, Math.min(it.w, it.h) * cell - 16);
+      const iconSz = Math.max(16, Math.min(it.w, it.h) * cell - 16);
       const iconHtml = SPRITE_MANIFEST[cfg.id]
         ? spriteIconHTML(cfg.id, cfg.icon, iconSz, cfg.isBigRed ? '#ff3352' : '')
-        : `<div style="font-size:${it.w >= 2 ? 16 : 13}px">${cfg.icon}</div>`;
-      return `<div class="bag-item ${it.uid === bagSelUid ? 'selected' : ''} ${cfg.isBigRed ? 'bigred' : ''}" data-uid="${it.uid}" style="left:${it.x * cell + 2}px;top:${it.y * cell + 2}px;width:${it.w * cell - 4}px;height:${it.h * cell - 4}px;border-color:${col}" onpointerdown="startBagDrag(event,'bag','${it.uid}')">${iconHtml}<div style="font-size:8px;color:#f7d277;margin-top:1px;line-height:1">${fmtGold(cfg.value)}</div></div>`;
+        : `<div style="font-size:${Math.min(it.w, it.h) >= 2 ? 15 : 12}px;line-height:1">${cfg.icon}</div>`;
+      return `<div class="bag-item ${it.uid === bagSelUid ? 'selected' : ''} ${cfg.isBigRed ? 'bigred' : ''}" data-uid="${it.uid}" style="left:${it.x * cell + 2}px;top:${it.y * cell + 2}px;width:${it.w * cell - 4}px;height:${it.h * cell - 4}px;border-color:${col}" onpointerdown="startBagDrag(event,'bag','${it.uid}')">${iconHtml}<div class="bag-item-price">${fmtCellGold(cfg.value, it.w === 1 && cell < 36)}</div></div>`;
     }).join('');
     return `<div id="${inSafe ? 'bag-grid-safe' : 'bag-grid-main'}" class="grid-wrap ${inSafe ? 'safe' : ''}" data-safe="${inSafe ? '1' : '0'}" data-cell="${cell}" style="width:${cols * cell}px;height:${rows * cell}px">${cells}${items}<div id="${inSafe ? 'preview-safe' : 'preview-main'}" class="grid-preview-box" style="display:none"></div></div>`;
   };
@@ -3360,7 +3456,7 @@ function renderBagModal() {
       <div style="font-size:10px;color:#d6ccbe;margin:3px 0 6px">${cfg.desc}</div>
       <div style="display:flex;gap:5px;flex-wrap:wrap">
         <div class="btn emerald" style="flex:1;padding:6px 5px;font-size:11px" onclick="showToast(B.bag.toggleSafe('${sel.uid}').msg);renderBagModal()">${sel.inSafeBox ? '移出魔匣' : '🔒 塞入魔匣'}</div>
-        ${sel.w !== sel.h ? `<div class="btn" style="padding:6px 8px;font-size:11px;border-color:#60a5fa;color:#bae6fd" onclick="showToast(B.bag.rotateItem('${sel.uid}').msg);renderBagModal()">🔄 旋转</div>` : ''}
+        <div class="btn ${sel.w !== sel.h ? '' : 'disabled'}" style="padding:6px 8px;font-size:11px;border-color:${sel.w !== sel.h ? '#60a5fa' : '#475569'};color:${sel.w !== sel.h ? '#bae6fd' : '#94a3b8'}" onclick="${sel.w !== sel.h ? `showToast(B.bag.rotateItem('${sel.uid}').msg);renderBagModal()` : `showToast('正方形占格物品无需旋转')`}">🔄 旋转</div>
         <div class="btn" style="padding:6px 9px;font-size:11px;border-color:#fbbf24;color:#fef08a" onclick="dropBagItemToGround('${sel.uid}')">📤 丢到地面</div>
         ${cfg.isBigRed ? `<div class="btn ${matchWid ? 'crimson' : 'disabled'}" style="flex:1.5;padding:6px 5px;font-size:11px" onclick="bagTryFuse('${sel.uid}','${matchWid || ''}')">${!matchWid ? '需装备对应武器' : isConf ? '⚠️ 再次点击确认觉醒！' : '🔥 局内融合'}</div>` : ''}
       </div>`;
@@ -3383,6 +3479,13 @@ function renderBagModal() {
   const chProgBag = getChapterProgress(B.ch.id);
   const projGold = chProgBag.goldAccum + nonRedBagVal + (B.bonusGold || 0);
   const goalPct = B.ch.conquestGoldGoal > 0 ? Math.min(100, Math.round((projGold / B.ch.conquestGoldGoal) * 100)) : 100;
+  const nearGroundRedCount = nearLoots.filter(gl => byLoot(gl.lootId).isBigRed).length;
+  const redActionCount = vb.unprotectedRedCount + nearGroundRedCount;
+  const fuseReadyItem = bag.items.find(it => {
+    const c = byLoot(it.lootId);
+    return c.isBigRed && c.fuseWeaponId && (c.fuseWeaponId === 'ALL' ? eqIds.length > 0 : eqIds.includes(c.fuseWeaponId));
+  });
+  const fuseReadyWid = fuseReadyItem ? (byLoot(fuseReadyItem.lootId).fuseWeaponId === 'ALL' ? eqIds[0] : byLoot(fuseReadyItem.lootId).fuseWeaponId) : '';
   const hasProfitableGround = nearLoots.some(gl => {
     const p = bag.findBestReplacement(gl.lootId);
     return p && (p.direct || p.netGain > 0 || byLoot(gl.lootId).isBigRed);
@@ -3394,10 +3497,14 @@ function renderBagModal() {
       <div class="btn crimson" style="padding:3px 9px;font-size:11px;flex-shrink:0" onclick="closeModal();B.paused=false;refreshBattleHud()">✖</div>
     </div>
     <div style="display:flex;gap:5px;margin-bottom:5px">
-      <div class="btn ${vb.unprotectedRedCount > 0 ? 'crimson' : ''}" style="flex:1.15;padding:5px 4px;font-size:10px;white-space:nowrap;${vb.unprotectedRedCount > 0 ? 'border-color:#fde047;color:#fff' : 'color:#fda4af'}" onclick="packBigRedsNow()">🔴大红入匣${vb.unprotectedRedCount > 0 ? `(${vb.unprotectedRedCount})` : ''}</div>
+      <div class="btn ${redActionCount > 0 ? 'crimson' : ''}" style="flex:1.15;padding:5px 4px;font-size:10px;white-space:nowrap;${redActionCount > 0 ? 'border-color:#fde047;color:#fff' : 'color:#fda4af'}" onclick="packBigRedsNow()">🔴大红入匣${redActionCount > 0 ? `(${redActionCount})` : ''}</div>
       <div class="btn ${hasProfitableGround ? 'emerald' : 'disabled'}" style="flex:1.15;padding:5px 4px;font-size:10px;white-space:nowrap" onclick="${hasProfitableGround ? 'batchSmartReplaceGround()' : `showToast('脚下暂无更高价值的战利品可替换')`}">⚡智能换高价</div>
       <div class="btn" style="flex:0.85;padding:5px 4px;font-size:10px;white-space:nowrap" onclick="showToast(B.bag.autoSortAll()?'✨ 安全魔匣与背包已按价值紧凑排序':'背包已是最优排布');renderBagModal()">✨排序</div>
     </div>
+    ${fuseReadyItem ? `<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:5px;padding:5px 8px;border-radius:8px;background:linear-gradient(90deg,#540b1d,#2b0a18);border:1.5px solid #ff4d6d">
+      <div style="font-size:10px;font-weight:900;color:#fecdd3">🔥 可局内融合：【${byLoot(fuseReadyItem.lootId).name}】→ 神话觉醒</div>
+      <div class="btn crimson" style="padding:3px 8px;font-size:10px;flex-shrink:0;border-color:#fde047" onclick="bagSelUid='${fuseReadyItem.uid}';bagSelGroundId=null;bagTryFuse('${fuseReadyItem.uid}','${fuseReadyWid}')">${bagConfirmFuseUid===fuseReadyItem.uid?'⚠️确认吞噬':'🔥立即融合'}</div>
+    </div>` : ''}
     <div style="display:grid;grid-template-columns:1fr 1fr 1.15fr;gap:4px;margin-bottom:5px;background:#161124;border:1px solid #3c2f59;border-radius:8px;padding:5px 6px;font-size:9.5px">
       <div><span style="color:#6ee7b7;font-weight:800">🔒 魔匣保底</span><div style="color:#fef08a;font-weight:900">💰${fmtGold(vb.safeVal)} <span style="color:#94a3b8;font-weight:600">(${vb.usedSafe}/${vb.capSafe})</span></div></div>
       <div><span style="color:#fca5a5;font-weight:800">⚠️ 阵亡风险</span><div style="color:#fde68a;font-weight:900">💰${fmtGold(vb.riskVal)} <span style="color:#94a3b8;font-weight:600">(${vb.usedMain}/${vb.capMain})</span></div></div>
@@ -3832,8 +3939,10 @@ function tryDropThrough() {
   B.dropTimer = 0.24;
   if (B.onGround) {
     const footTy = Math.floor(B.py / TILE);
-    const tx = Math.floor(B.px / TILE);
-    if (isPlat(tx, footTy) || isPlat(Math.floor((B.px - 10)/TILE), footTy) || isPlat(Math.floor((B.px + 10)/TILE), footTy)) {
+    const probes = [0, -10, 10, -18, 18];
+    const hitOff = probes.find(dx => isPlat(Math.floor((B.px + dx) / TILE), footTy));
+    if (hitOff !== undefined) {
+      if (hitOff !== 0) B.px += hitOff * 0.45;
       B.py += 4; B.onGround = false; B.vy = Math.max(B.vy, 110);
     }
   } else {
@@ -5299,7 +5408,7 @@ function stepBattle(dt) {
       B.extractProg = Math.max(0, B.extractProg - dt * 0.35);
     }
   } else {
-    const nearGate = B.extractGates.find(g => Math.hypot(B.px - g.x, B.py - g.y) < 68);
+    const nearGate = B.extractGates.find(g => Math.abs(B.px - g.x) < 56 && Math.abs(B.py - g.y) <= 28);
     if (nearGate && !B.gateCharged) {
       B.extractProg = 0;
       if (B.gateHintCd <= 0) {
@@ -5475,7 +5584,7 @@ function refreshBattleHud() {
     const meters = Math.max(1, Math.round(bestD / 24));
     if (!B.gateCharged) {
       compEl.style.borderColor = '#94a3b8'; compEl.style.color = '#cbd5e1';
-      compEl.textContent = `🔒 星门休眠 · 野外石碑 ${B.wildRunesLit||0}/2 或斩1精英唤醒`;
+      compEl.textContent = `🔒 星门休眠 · 石碑${B.wildRunesLit||0}/2 或斩1精英`;
     } else if (B.ambush && B.ambush.active) {
       const pct = Math.min(100, Math.round(B.extractProg / B.ambush.duration * 100));
       compEl.style.borderColor = '#ff3352'; compEl.style.color = '#fecdd3';
@@ -5511,7 +5620,7 @@ function refreshBattleHud() {
   }
 
   const ctxBtn = document.getElementById('btn-context');
-  const nearGateBtn = B.extractGates.find(g => Math.hypot(B.px - g.x, B.py - g.y) < 70);
+  const nearGateBtn = B.extractGates.find(g => Math.abs(B.px - g.x) < 58 && Math.abs(B.py - g.y) <= 28);
   const tgt = getContextTarget();
   if (tgt && tgt.kind === 'cracked_wall') { ctxBtn.className = 'act-circle ward'; ctxBtn.innerHTML = '💥<br>击碎暗壁<br><span style="font-size:8px">(E/翻滚)</span>'; }
   else if (tgt && tgt.kind === 'blood_seal') { ctxBtn.className = 'act-circle blood'; ctxBtn.innerHTML = `🔑<br>破除血印<br><span style="font-size:8px">${B.bossSealsBroken}/${B.bossSealsTotal}</span>`; }
@@ -6509,8 +6618,9 @@ function drawDungeonMapToCanvas(cvs, isFull) {
     ctx.lineWidth = isFull ? 1.5 : 1;
     ctx.strokeRect(rx, ry, rw, rh);
   }
-  // 全图 3 处撤离点（脉冲翡翠信标，大地图中即便未探明也显示微弱翡翠撤离信标方便规划撤离路线！）
+  // 全图 3 处撤离点（脉冲翡翠信标，大地图标签自动防碰撞排布！）
   const dot = isFull ? 4.5 : 2.6;
+  const fullLabels = [];
   for (const g of B.extractGates) {
     const vis = B.rooms[g.roomId]?.visited;
     if (!vis && !isFull) continue;
@@ -6521,10 +6631,7 @@ function drawDungeonMapToCanvas(cvs, isFull) {
     ctx.beginPath(); ctx.arc(gx, gy, dot + (isFull ? 3 : 1.6), 0, Math.PI * 2); ctx.stroke();
     ctx.fillStyle = '#6ee7b7';
     ctx.beginPath(); ctx.arc(gx, gy, dot * 0.75, 0, Math.PI * 2); ctx.fill();
-    if (isFull) {
-      ctx.fillStyle = '#a7f3d0'; ctx.font = 'bold 9px sans-serif'; ctx.textAlign = 'center';
-      ctx.fillText(g.name, gx, gy - dot - 4);
-    }
+    if (isFull) fullLabels.push({ x: gx, y: gy - dot - 5, text: g.name.replace('撤离点', '星门'), col: '#a7f3d0', pri: 3 });
     ctx.restore();
   }
   // 传送石碑 (青色菱形)
@@ -6543,14 +6650,14 @@ function drawDungeonMapToCanvas(cvs, isFull) {
       const bx = mx(pr.x), by = my(pr.y - 16), s = isFull ? 5.2 : 3.0;
       ctx.fillStyle = '#fb923c'; ctx.strokeStyle = '#fde047'; ctx.lineWidth = 1.2;
       ctx.beginPath(); ctx.moveTo(bx, by - s); ctx.lineTo(bx + s, by); ctx.lineTo(bx, by + s); ctx.lineTo(bx - s, by); ctx.closePath(); ctx.fill(); ctx.stroke();
-      if (isFull) { ctx.fillStyle = '#fdba74'; ctx.font = 'bold 8px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('🔑血印', bx, by - s - 3); }
+      if (isFull) fullLabels.push({ x: bx, y: by - s - 4, text: '🔑血印', col: '#fdba74', pri: 2 });
       continue;
     }
     if (pr.kind === 'trial_monolith') {
       if (!rm?.visited && !isFull) continue;
       const tx = mx(pr.x), ty = my(pr.y - 16), s = isFull ? 4.4 : 2.6;
       ctx.fillStyle = '#f43f5e'; ctx.fillRect(tx - s, ty - s, s * 2, s * 2);
-      if (isFull) { ctx.fillStyle = '#fda4af'; ctx.font = 'bold 8px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('⚔试炼', tx, ty - s - 3); }
+      if (isFull) fullLabels.push({ x: tx, y: ty - s - 4, text: '⚔试炼', col: '#fda4af', pri: 2 });
       continue;
     }
     const alchReveal = B.bloodlineKey === 'greed_fortune' && (pr.kind === 'golden_reliquary' || pr.kind === 'cursed_reliquary') && rm && !rm.hidden && rm.neighbors.some(nid => B.rooms[nid]?.visited);
@@ -6583,8 +6690,7 @@ function drawDungeonMapToCanvas(cvs, isFull) {
     ctx.moveTo(lx, ly - sz); ctx.lineTo(lx + sz, ly); ctx.lineTo(lx, ly + sz); ctx.lineTo(lx - sz, ly);
     ctx.closePath(); ctx.fill(); ctx.stroke();
     if (isFull && (c.isBigRed || c.rarity === 'gold')) {
-      ctx.fillStyle = col; ctx.font = 'bold 8px sans-serif'; ctx.textAlign = 'center';
-      ctx.fillText(c.isBigRed ? '🔴大红' : '💰金宝', lx, ly - sz - 3);
+      fullLabels.push({ x: lx, y: ly - sz - 4, text: c.isBigRed ? '🔴大红' : '💰金宝', col, pri: c.isBigRed ? 4 : 1 });
     }
     ctx.restore();
   }
@@ -6597,6 +6703,33 @@ function drawDungeonMapToCanvas(cvs, isFull) {
   // 队友 & 玩家位置
   if (B.ally) { ctx.fillStyle = '#38bdf8'; ctx.beginPath(); ctx.arc(mx(B.ally.x), my(B.ally.y - 20), isFull ? 3.5 : 2, 0, Math.PI*2); ctx.fill(); }
   ctx.fillStyle = '#4ade80'; ctx.beginPath(); ctx.arc(mx(B.px), my(B.py - 20), isFull ? 5 : 2.8, 0, Math.PI*2); ctx.fill();
+
+  // 全图标签统一防遮挡绘制（带半透明底框，自动错行避让已绘制标签）
+  if (isFull && fullLabels.length > 0) {
+    fullLabels.sort((a, b) => b.pri - a.pri);
+    const placed = [];
+    ctx.save();
+    ctx.font = 'bold 8.5px sans-serif';
+    ctx.textAlign = 'center';
+    for (const lb of fullLabels) {
+      const tw = ctx.measureText(lb.text).width + 6;
+      const th = 12;
+      let cx = clamp(lb.x, tw / 2 + 4, W - tw / 2 - 4);
+      let cy = clamp(lb.y, th + 2, H - 4);
+      const overlaps = (x, y) => placed.some(p => Math.abs(x - p.x) < (tw + p.w) * 0.5 + 2 && Math.abs(y - p.y) < th + 1);
+      const offsets = [0, -13, 14, -26, 27, -39];
+      for (const dy of offsets) {
+        const ty = clamp(lb.y + dy, th + 2, H - 4);
+        if (!overlaps(cx, ty)) { cy = ty; break; }
+      }
+      placed.push({ x: cx, y: cy, w: tw });
+      ctx.fillStyle = 'rgba(8, 5, 14, 0.84)';
+      ctx.fillRect(cx - tw / 2, cy - th + 2, tw, th);
+      ctx.fillStyle = lb.col;
+      ctx.fillText(lb.text, cx, cy);
+    }
+    ctx.restore();
+  }
 }
 function drawMiniMap() { drawDungeonMapToCanvas(document.getElementById('minimap-canvas'), false); }
 
