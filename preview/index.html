@@ -1347,7 +1347,7 @@ class GridBag {
   }
   tryAdd(lootId) {
     const cfg = byLoot(lootId);
-    if (cfg.isBigRed) { const s = this.findSlot(true,cfg.w,cfg.h); if(s){const it={uid:'i'+this.seq++,lootId,...s,inSafeBox:true};this.items.push(it);return it;} }
+    if (cfg.isBigRed || cfg.isUnidentified) { const s = this.findSlot(true,cfg.w,cfg.h); if(s){const it={uid:'i'+this.seq++,lootId,...s,inSafeBox:true};this.items.push(it);return it;} }
     let m = this.findSlot(false,cfg.w,cfg.h);
     if (!m && this.autoSort()) { m = this.findSlot(false,cfg.w,cfg.h); }
     if (m) { const it={uid:'i'+this.seq++,lootId,...m,inSafeBox:false}; this.items.push(it); return it; }
@@ -1490,22 +1490,78 @@ class GridBag {
     return true;
   }
   autoSortAll() {
-    const snapshot = this.items.map(it => ({...it}));
-    const cmp = (a, b) => (byLoot(b.lootId).isBigRed ? 1 : 0) - (byLoot(a.lootId).isBigRed ? 1 : 0) || b.w * b.h - a.w * a.h || byLoot(b.lootId).value - byLoot(a.lootId).value;
-    const safe = this.items.filter(i => i.inSafeBox).sort(cmp);
-    const main = this.items.filter(i => !i.inSafeBox).sort(cmp);
+    const snapshot = this.items.map(it => ({ ...it }));
+    const prevSafeIds = new Set(snapshot.filter(i => i.inSafeBox).map(i => i.uid));
+    const prevSafeVal = snapshot.filter(i => i.inSafeBox).reduce((s, i) => s + byLoot(i.lootId).value, 0);
+    const tierOf = c => (c.isBigRed ? 3 : c.isUnidentified ? 2 : 1);
+    const safeCmp = (a, b) => {
+      const ca = byLoot(a.lootId), cb = byLoot(b.lootId);
+      return tierOf(cb) - tierOf(ca) || cb.value - ca.value || (b.w * b.h) - (a.w * a.h);
+    };
+    const packCmp = (a, b) => {
+      const ca = byLoot(a.lootId), cb = byLoot(b.lootId);
+      return (b.w * b.h) - (a.w * a.h) || tierOf(cb) - tierOf(ca) || cb.value - ca.value;
+    };
+    const mainCap = this.mainCols * this.mainRows;
+    const ordered = snapshot.map(it => ({ ...it })).sort(safeCmp);
+
+    // 价值晋升排序：优先将大红 -> 未鉴定匣 -> 高价古董装入安全魔匣，其余无损紧凑排入探险背包！
+    this.items = [];
+    const chosenSafe = [];
+    const remaining = [];
+    for (const it of ordered) {
+      const slot = this.findSlot(true, it.w, it.h);
+      if (slot) {
+        const placed = { ...it, ...slot, inSafeBox: true };
+        this.items.push(placed);
+        chosenSafe.push(placed);
+      } else {
+        remaining.push(it);
+      }
+    }
+
+    let globalOk = false;
+    while (true) {
+      this.items = chosenSafe.map(x => ({ ...x }));
+      const remArea = remaining.reduce((s, it) => s + it.w * it.h, 0);
+      let fitAll = remArea <= mainCap;
+      if (fitAll) {
+        const toPack = remaining.slice().sort(packCmp);
+        for (const it of toPack) {
+          const ms = this.findSlot(false, it.w, it.h);
+          if (!ms) { fitAll = false; break; }
+          this.items.push({ ...it, ...ms, inSafeBox: false });
+        }
+      }
+      if (fitAll) { globalOk = true; break; }
+      if (chosenSafe.length === 0) break;
+      remaining.push(chosenSafe.pop());
+    }
+
+    if (globalOk) {
+      const promoted = this.items.filter(i => i.inSafeBox && !prevSafeIds.has(i.uid)).length;
+      const newSafeVal = this.items.filter(i => i.inSafeBox).reduce((s, i) => s + byLoot(i.lootId).value, 0);
+      const msg = (promoted > 0 || newSafeVal > prevSafeVal)
+        ? `✨ 价值晋升排序：已优先护入 ${Math.max(1, promoted)} 件贵重宝物进魔匣（保底 💰${fmtGold(newSafeVal)}）！`
+        : `✨ 安全魔匣与背包已按价值紧凑排序（保底 💰${fmtGold(newSafeVal)}）`;
+      return { ok: true, promoted, safeVal: newSafeVal, msg };
+    }
+
+    // 极端满格碎片兜底：退回双区各自紧凑排序，确保零丢件
+    const safe = snapshot.filter(i => i.inSafeBox).sort(packCmp);
+    const main = snapshot.filter(i => !i.inSafeBox).sort(packCmp);
     this.items = [];
     for (const it of safe) {
       const s = this.findSlot(true, it.w, it.h);
-      if (!s) { this.items = snapshot; return false; }
-      this.items.push({...it, ...s, inSafeBox: true});
+      if (!s) { this.items = snapshot; return { ok: false, promoted: 0, safeVal: prevSafeVal, msg: '背包已是最优排布' }; }
+      this.items.push({ ...it, ...s, inSafeBox: true });
     }
     for (const it of main) {
       const s = this.findSlot(false, it.w, it.h);
-      if (!s) { this.items = snapshot; return false; }
-      this.items.push({...it, ...s, inSafeBox: false});
+      if (!s) { this.items = snapshot; return { ok: false, promoted: 0, safeVal: prevSafeVal, msg: '背包已是最优排布' }; }
+      this.items.push({ ...it, ...s, inSafeBox: false });
     }
-    return true;
+    return { ok: true, promoted: 0, safeVal: prevSafeVal, msg: '✨ 安全魔匣与背包已按价值紧凑排序' };
   }
   packBigRedsToSafeBox() {
     const unprotectedReds = this.items
@@ -3478,19 +3534,19 @@ function renderBagModal() {
       const iconHtml = SPRITE_MANIFEST[cfg.id]
         ? spriteIconHTML(cfg.id, cfg.icon, iconSz, cfg.isBigRed ? '#ff3352' : '')
         : `<div style="font-size:${Math.min(it.w, it.h) >= 2 ? 15 : 12}px;line-height:1">${cfg.icon}</div>`;
-      return `<div class="bag-item ${it.uid === bagSelUid ? 'selected' : ''} ${cfg.isBigRed ? 'bigred' : ''}" data-uid="${it.uid}" style="left:${it.x * cell + 2}px;top:${it.y * cell + 2}px;width:${it.w * cell - 4}px;height:${it.h * cell - 4}px;border-color:${col}" onpointerdown="startBagDrag(event,'bag','${it.uid}')">${iconHtml}<div class="bag-item-price">${fmtCellGold(cfg.value, it.w === 1 && cell < 36)}</div></div>`;
+      return `<div class="bag-item ${it.uid === bagSelUid ? 'selected' : ''} ${cfg.isBigRed ? 'bigred' : ''}" data-uid="${it.uid}" style="left:${it.x * cell + 2}px;top:${it.y * cell + 2}px;width:${it.w * cell - 4}px;height:${it.h * cell - 4}px;border-color:${col}" onclick="selectBagItem('${it.uid}')" onpointerdown="startBagDrag(event,'bag','${it.uid}')">${iconHtml}<div class="bag-item-price">${fmtCellGold(cfg.value, it.w === 1 && cell < 36)}</div></div>`;
     }).join('');
     return `<div id="${inSafe ? 'bag-grid-safe' : 'bag-grid-main'}" class="grid-wrap ${inSafe ? 'safe' : ''}" data-safe="${inSafe ? '1' : '0'}" data-cell="${cell}" style="width:${cols * cell}px;height:${rows * cell}px">${cells}${items}<div id="${inSafe ? 'preview-safe' : 'preview-main'}" class="grid-preview-box" style="display:none"></div></div>`;
   };
 
-  // 附近地面战利品托盘（可拖入背包直接替换，也可将背包物品拖到此区丢到地面）
+  // 附近地面战利品托盘（支持单击选中后一键拾取/替换，也支持按住拖拽直入背包或拖出丢地）
   const groundHtml = nearLoots.length > 0
     ? `<div class="ground-chips">${nearLoots.map(gl => {
         const cfg = byLoot(gl.lootId), col = RARITY_COLORS[cfg.rarity];
         const iconHtml = SPRITE_MANIFEST[cfg.id]
           ? spriteIconHTML(cfg.id, cfg.icon, 26, cfg.isBigRed ? '#ff3352' : '')
           : `<div style="font-size:16px">${cfg.icon}</div>`;
-        return `<div class="ground-chip ${gl.id === bagSelGroundId ? 'selected' : ''} ${cfg.isBigRed ? 'bigred' : ''}" data-gid="${gl.id}" style="border-color:${col}" onpointerdown="startBagDrag(event,'ground','${gl.id}')">
+        return `<div class="ground-chip ${gl.id === bagSelGroundId ? 'selected' : ''} ${cfg.isBigRed ? 'bigred' : ''}" data-gid="${gl.id}" style="border-color:${col};cursor:pointer" onclick="selectGroundChip(${gl.id})" onpointerdown="startBagDrag(event,'ground','${gl.id}')">
           ${iconHtml}
           <div style="font-size:9px;font-weight:800;color:${col};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:74px">${cfg.name}</div>
           <div style="font-size:8px;color:#f7d277">💰${fmtGold(cfg.value)} · ${cfg.w}×${cfg.h}</div>
@@ -3550,7 +3606,7 @@ function renderBagModal() {
     <div style="display:flex;gap:5px;margin-bottom:5px">
       <div class="btn ${redActionCount > 0 ? 'crimson' : ''}" style="flex:1.15;padding:5px 4px;font-size:10px;white-space:nowrap;${redActionCount > 0 ? 'border-color:#fde047;color:#fff' : 'color:#fda4af'}" onclick="packBigRedsNow()">🔴大红入匣${redActionCount > 0 ? `(${redActionCount})` : ''}</div>
       <div class="btn ${hasProfitableGround ? 'emerald' : 'disabled'}" style="flex:1.15;padding:5px 4px;font-size:10px;white-space:nowrap" onclick="${hasProfitableGround ? 'batchSmartReplaceGround()' : `showToast('脚下暂无更高价值的战利品可替换')`}">⚡智能换高价</div>
-      <div class="btn" style="flex:0.85;padding:5px 4px;font-size:10px;white-space:nowrap" onclick="showToast(B.bag.autoSortAll()?'✨ 安全魔匣与背包已按价值紧凑排序':'背包已是最优排布');renderBagModal()">✨排序</div>
+      <div class="btn" style="flex:0.95;padding:5px 4px;font-size:10px;white-space:nowrap;border-color:#60a5fa;color:#e0f2fe" onclick="const sr=B.bag.autoSortAll();SFX.loot();showToast(sr.msg);refreshBattleHud();renderBagModal()">✨价值排序</div>
     </div>
     ${fuseReadyItem ? `<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:5px;padding:5px 8px;border-radius:8px;background:linear-gradient(90deg,#540b1d,#2b0a18);border:1.5px solid #ff4d6d">
       <div style="font-size:10px;font-weight:900;color:#fecdd3">🔥 可局内融合：【${byLoot(fuseReadyItem.lootId).name}】→ 神话觉醒</div>
@@ -3570,7 +3626,7 @@ function renderBagModal() {
     ${renderGrid(false, bag.mainCols, bag.mainRows, mcell)}
     <div id="bag-ground-tray" class="ground-tray">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:2px">
-        <span style="font-size:10px;color:#fde047;font-weight:900">📍 附近地面战利品 (${nearLoots.length}件) · 拖入替换 / 拖出丢地</span>
+        <span style="font-size:10px;color:#fde047;font-weight:900">📍 附近地面战利品 (${nearLoots.length}件) · 点击选中拾取/替换，或拖拽入包</span>
         ${farCount > 0 ? `<span style="font-size:9px;color:#7dd3fc;cursor:pointer;text-decoration:underline" onclick="openDungeonMapModal(false)">别处还有${farCount}件→</span>` : ''}
       </div>
       ${groundHtml}
@@ -3579,10 +3635,26 @@ function renderBagModal() {
   `, false, 'bag');
 }
 
+let bagJustDragged = false;
+function selectBagItem(uid) {
+  if (bagJustDragged) { bagJustDragged = false; return; }
+  if (!B || currentModalType !== 'bag') return;
+  if (bagSelUid === uid && bagSelGroundId === null) return;
+  bagSelUid = uid; bagSelGroundId = null; bagConfirmFuseUid = null;
+  renderBagModal();
+}
+function selectGroundChip(gid) {
+  if (bagJustDragged) { bagJustDragged = false; return; }
+  if (!B || currentModalType !== 'bag') return;
+  const numId = Number(gid);
+  if (bagSelGroundId === numId && bagSelUid === null) return;
+  bagSelGroundId = numId; bagSelUid = null; bagConfirmFuseUid = null;
+  renderBagModal();
+}
+
 function startBagDrag(e, kind, idStr) {
   if (!B || currentModalType !== 'bag') return;
   if (e.button !== undefined && e.button !== 0) return;
-  e.preventDefault();
   cancelBagDrag();
   let lootId, w, h, uid = null, groundId = null;
   if (kind === 'bag') {
@@ -3695,7 +3767,7 @@ function onBagDragMove(e) {
   if (!bagDrag) return;
   bagDrag.curX = e.clientX; bagDrag.curY = e.clientY;
   if (!bagDrag.active) {
-    if (Math.hypot(e.clientX - bagDrag.startX, e.clientY - bagDrag.startY) < 6) return;
+    if (Math.hypot(e.clientX - bagDrag.startX, e.clientY - bagDrag.startY) < 10) return;
     bagDrag.active = true;
     if (bagDrag.srcEl) bagDrag.srcEl.classList.add('dragging');
     const ghost = document.createElement('div');
@@ -3721,6 +3793,8 @@ function onBagDragEnd() {
     renderBagModal();
     return;
   }
+  bagJustDragged = true;
+  setTimeout(() => { bagJustDragged = false; }, 60);
   if (!d.target) { renderBagModal(); return; }
   if (d.target.type === 'ground' && d.kind === 'bag') {
     dropBagItemToGround(d.uid);

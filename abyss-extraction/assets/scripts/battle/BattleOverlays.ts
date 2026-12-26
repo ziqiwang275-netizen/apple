@@ -323,11 +323,11 @@ export class BattleOverlays {
                     render();
                 }
             }, '#0f766e', '#5eead4', '#ecfdf5', 15);
-            createButton('✨排序', contentRoot, 74, 36, 230, 496, () => {
-                bag.autoSortAll();
-                onToast('✨ 安全魔匣与背包已按价值紧凑排序');
+            createButton('✨价值排序', contentRoot, 92, 36, 224, 496, () => {
+                const sr = bag.autoSortAll();
+                onToast(sr.msg);
                 render();
-            }, '#1e293b', '#60a5fa', '#e0f2fe', 15);
+            }, '#1e293b', '#60a5fa', '#e0f2fe', 14);
             createButton('✖', contentRoot, 44, 36, 294, 496, () => {
                 modal.destroy();
                 onClose();
@@ -507,7 +507,7 @@ export class BattleOverlays {
             const groundBox = createUINode('GroundTray', contentRoot, 610, 114, 0, groundTrayCenterY);
             drawBox(groundBox, '#120d1d', 240, '#a17a3b', 2, 12);
             createLabel(
-                `📍 附近地面战利品 (${nearbyGroundLoots.length}件) · 拖入背包替换 / 拖出丢地不消失`,
+                `📍 附近地面战利品 (${nearbyGroundLoots.length}件) · 点击选中拾取/替换，或拖拽入包`,
                 groundBox,
                 16,
                 '#fde047',
@@ -709,12 +709,16 @@ export class BattleOverlays {
                 const rCol = RARITY_COLORS[cfg.rarity];
                 createLabel(`📍地面 [${RARITY_NAMES[cfg.rarity]}] ${cfg.name} (${cfg.w}×${cfg.h})`, detailBox, 22, rCol, 410, 32, -85, 58, 'left', true);
                 createLabel(`💰 ${formatGold(cfg.value)}`, detailBox, 22, '#fde047', 160, 32, 205, 58, 'right', true);
-                createLabel(`${cfg.desc} · 按住上方地面卡片可直接拖入背包格子替换！`, detailBox, 16, '#d4d4d8', 575, 38, 0, 18, 'left');
+                const plan = bag.findBestReplacement(selGround.lootId);
+                const gainTag = plan
+                    ? (plan.direct ? ` (+💰${formatGold(cfg.value)})` : plan.netGain >= 0 ? ` (+💰${formatGold(plan.netGain)})` : ` (-💰${formatGold(-plan.netGain)})`)
+                    : '';
+                createLabel(`${cfg.desc} · 点击下方按钮一键拾取/替换，或按住拖拽入包！`, detailBox, 16, '#d4d4d8', 575, 38, 0, 18, 'left');
 
                 createButton('📥 拾取入包', detailBox, 250, 48, -145, -46, () => {
                     const added = bag.tryAddLoot(selGround.lootId);
                     if (!added) {
-                        onToast('背包已满！请拖入背包格子或点右侧「替换低价品」');
+                        onToast('背包已满！请拖入背包格子或点右侧「一键替换」');
                         return;
                     }
                     const gIdx = nearbyGroundLoots.findIndex(x => x.id === selGround.id);
@@ -731,7 +735,7 @@ export class BattleOverlays {
                     render();
                 }, '#064e3b', '#34d399', '#ecfdf5', 18);
 
-                createButton('🔄 替换低价品', detailBox, 250, 48, 145, -46, () => {
+                createButton(`🔄 一键替换${gainTag}`, detailBox, 250, 48, 145, -46, () => {
                     let best: { inSafe: boolean; x: number; y: number; w: number; h: number; val: number } | null = null;
                     const scan = (inSafe: boolean, w: number, h: number) => {
                         const cols = inSafe ? bag.safeCols : bag.mainCols;

@@ -68,10 +68,10 @@ export class GridBag {
         return null;
     }
 
-    /** 尝试将战利品放入背包（如果是大红，优先尝试塞进安全魔匣，放不下再放主背包） */
+    /** 尝试将战利品放入背包（大红或未鉴定圣物匣优先塞进安全魔匣，放不下再放主背包） */
     public tryAddLoot(lootId: string, preferSafeBox = false): BagItemInstance | null {
         const cfg: LootConfig = getLootById(lootId);
-        if (preferSafeBox || cfg.isBigRed) {
+        if (preferSafeBox || cfg.isBigRed || cfg.isUnidentified) {
             const safeSlot = this.findSlot(true, cfg.w, cfg.h);
             if (safeSlot) {
                 const inst: BagItemInstance = {
@@ -105,7 +105,7 @@ export class GridBag {
             return inst;
         }
         // 如果主背包满了，顺便看看安全魔匣有没有空位
-        if (!preferSafeBox && !cfg.isBigRed) {
+        if (!preferSafeBox && !cfg.isBigRed && !cfg.isUnidentified) {
             const safeSlot = this.findSlot(true, cfg.w, cfg.h);
             if (safeSlot) {
                 const inst: BagItemInstance = {
@@ -346,28 +346,82 @@ export class GridBag {
         return true;
     }
 
-    /** 一键整理全部（安全魔匣 + 主背包双区按稀缺度与价值紧凑排序） */
-    public autoSortAll(): boolean {
+    /** 一键价值晋升排序（优先将大红 -> 未鉴定匣 -> 高价古董护入安全魔匣，其余无损紧凑排入主背包！） */
+    public autoSortAll(): { ok: boolean; promoted: number; safeVal: number; msg: string } {
         const snapshot = this.items.map(it => ({ ...it }));
-        const cmp = (a: BagItemInstance, b: BagItemInstance) => {
+        const prevSafeIds = new Set(snapshot.filter(i => i.inSafeBox).map(i => i.uid));
+        const prevSafeVal = snapshot.filter(i => i.inSafeBox).reduce((s, i) => s + getLootById(i.lootId).value, 0);
+        const tierOf = (c: LootConfig) => (c.isBigRed ? 3 : c.isUnidentified ? 2 : 1);
+        const safeCmp = (a: BagItemInstance, b: BagItemInstance) => {
             const ca = getLootById(a.lootId);
             const cb = getLootById(b.lootId);
-            return (cb.isBigRed ? 1 : 0) - (ca.isBigRed ? 1 : 0) || b.w * b.h - a.w * a.h || cb.value - ca.value;
+            return tierOf(cb) - tierOf(ca) || cb.value - ca.value || (b.w * b.h) - (a.w * a.h);
         };
-        const safeItems = this.items.filter(i => i.inSafeBox).sort(cmp);
-        const mainItems = this.items.filter(i => !i.inSafeBox).sort(cmp);
+        const packCmp = (a: BagItemInstance, b: BagItemInstance) => {
+            const ca = getLootById(a.lootId);
+            const cb = getLootById(b.lootId);
+            return (b.w * b.h) - (a.w * a.h) || tierOf(cb) - tierOf(ca) || cb.value - ca.value;
+        };
+        const mainCap = this.mainCols * this.mainRows;
+        const ordered = snapshot.map(it => ({ ...it })).sort(safeCmp);
+
+        this.items = [];
+        const chosenSafe: BagItemInstance[] = [];
+        const remaining: BagItemInstance[] = [];
+        for (const it of ordered) {
+            const slot = this.findSlot(true, it.w, it.h);
+            if (slot) {
+                const placed: BagItemInstance = { ...it, ...slot, inSafeBox: true };
+                this.items.push(placed);
+                chosenSafe.push(placed);
+            } else {
+                remaining.push(it);
+            }
+        }
+
+        let globalOk = false;
+        while (true) {
+            this.items = chosenSafe.map(x => ({ ...x }));
+            const remArea = remaining.reduce((s, it) => s + it.w * it.h, 0);
+            let fitAll = remArea <= mainCap;
+            if (fitAll) {
+                const toPack = remaining.slice().sort(packCmp);
+                for (const it of toPack) {
+                    const ms = this.findSlot(false, it.w, it.h);
+                    if (!ms) { fitAll = false; break; }
+                    this.items.push({ ...it, ...ms, inSafeBox: false });
+                }
+            }
+            if (fitAll) { globalOk = true; break; }
+            if (chosenSafe.length === 0) break;
+            const popped = chosenSafe.pop();
+            if (popped) remaining.push(popped);
+        }
+
+        if (globalOk) {
+            const promoted = this.items.filter(i => i.inSafeBox && !prevSafeIds.has(i.uid)).length;
+            const newSafeVal = this.items.filter(i => i.inSafeBox).reduce((s, i) => s + getLootById(i.lootId).value, 0);
+            const msg = (promoted > 0 || newSafeVal > prevSafeVal)
+                ? `✨ 价值晋升排序：已优先护入 ${Math.max(1, promoted)} 件贵重宝物进魔匣！`
+                : '✨ 安全魔匣与背包已按价值紧凑排序！';
+            return { ok: true, promoted, safeVal: newSafeVal, msg };
+        }
+
+        // 极端满格碎片兜底：退回双区各自紧凑排序，确保零丢件
+        const safeItems = snapshot.filter(i => i.inSafeBox).sort(packCmp);
+        const mainItems = snapshot.filter(i => !i.inSafeBox).sort(packCmp);
         this.items = [];
         for (const it of safeItems) {
             const slot = this.findSlot(true, it.w, it.h);
-            if (!slot) { this.items = snapshot; return false; }
+            if (!slot) { this.items = snapshot; return { ok: false, promoted: 0, safeVal: prevSafeVal, msg: '背包已是最优排布' }; }
             this.items.push({ ...it, ...slot, inSafeBox: true });
         }
         for (const it of mainItems) {
             const slot = this.findSlot(false, it.w, it.h);
-            if (!slot) { this.items = snapshot; return false; }
+            if (!slot) { this.items = snapshot; return { ok: false, promoted: 0, safeVal: prevSafeVal, msg: '背包已是最优排布' }; }
             this.items.push({ ...it, ...slot, inSafeBox: false });
         }
-        return true;
+        return { ok: true, promoted: 0, safeVal: prevSafeVal, msg: '✨ 安全魔匣与背包已按价值紧凑排序' };
     }
 
     /** 一键将主背包中的大红优先塞入安全魔匣（自动腾挪非大红低价品至主背包，绝不吞道具） */
