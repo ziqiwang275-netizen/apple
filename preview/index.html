@@ -1035,8 +1035,8 @@ const LOOT_ITEMS = [
   { id:'loot_sovereign_goblet', name:'魔皇绯红爵', rarity:'blue', w:1, h:2, value:72000, chapterId:12, desc:'【第12章专属】永夜魔皇猩红玉爵', icon:'🍷' },
   { id:'loot_night_harp', name:'暗夜圣骨琴', rarity:'purple', w:2, h:2, value:225000, chapterId:12, desc:'【第12章专属】血月挽歌魔城竖琴', icon:'🎵' },
   { id:'loot_night_scepter', name:'原初永夜权杖', rarity:'gold', w:2, h:2, value:550000, chapterId:12, desc:'【第12章专属】统御万魔终焉王杖', icon:'🔱' },
-  // 通用秘境未鉴定匣（在圣物鉴定室严格按当前选中章节的专属掉落池鉴定）
-  { id:'loot_unid_chest', name:'未鉴定圣物匣', rarity:'purple', w:2, h:2, value:10000, chapterId:0, desc:'带回魔法学院鉴定，严格产出当前选中章节的专属宝物！', isUnidentified:true, icon:'🎁' },
+  // 章节绑定未鉴定匣（在圣物鉴定室严格按产出章节独立开池，绝不跨章掉出其他关卡大红！）
+  { id:'loot_unid_chest', name:'未鉴定圣物匣', rarity:'purple', w:2, h:2, value:10000, chapterId:0, desc:'带回魔法学院鉴定，严格绑定产出关卡，仅可开出该关专属古董与本关独占大红！', isUnidentified:true, icon:'🎁' },
   // 10 大顶级暗黑神话【大红】（严格单章独占！）
   { id:'red_tree_heart', name:'生命古树之心', rarity:'red', w:2, h:2, value:95000, chapterId:1, desc:'【第1章独占大红】融合/神铸[精灵月神弓]', isBigRed:true, fuseWeaponId:'bow_elf', carryEffect:'携带缓慢回血', icon:'💚' },
   { id:'red_forbidden_tome', name:'禁咒魔导书', rarity:'red', w:1, h:3, value:130000, chapterId:2, desc:'【第2章独占大红】融合/神铸[秘法奥术杖]', isBigRed:true, fuseWeaponId:'staff_arcane', carryEffect:'恶魔低语吸引怪物', icon:'📕' },
@@ -1172,6 +1172,11 @@ const byLoot = id => LOOT_ITEMS.find(l => l.id === id) || LOOT_ITEMS[0];
 const byChapter = id => CHAPTERS.find(c => c.id === id) || CHAPTERS[0];
 const byCons = id => CONSUMABLES.find(c => c.id === id) || CONSUMABLES[0];
 const getChapterRegularLoots = chId => LOOT_ITEMS.filter(l => !l.isBigRed && !l.isUnidentified && l.chapterId === chId);
+const getChapterExclusiveBigReds = chId => {
+  const ch = byChapter(chId);
+  const strict = LOOT_ITEMS.filter(l => l.isBigRed && l.chapterId === ch.id && ch.exclusiveBigRedIds.includes(l.id));
+  return strict.length > 0 ? strict : LOOT_ITEMS.filter(l => l.isBigRed && l.chapterId === ch.id);
+};
 const getChapterLootByRarity = (chId, rarity) => {
   const pool = getChapterRegularLoots(chId).filter(l => l.rarity === rarity);
   if (pool.length > 0) return pool[Math.floor(Math.random() * pool.length)].id;
@@ -1210,6 +1215,7 @@ function defaultSave() {
     mainWeaponId: 'sword_dragon',
     subWeaponPool: ['shield_holy', 'staff_arcane', 'bow_elf', 'whip_crimson', 'tome_necro'],
     warehouse: {},
+    unidByChapter: {},
     consumables: { item_heal: 3, item_smoke: 2, item_ward: 2, item_escape: 0 },
     equippedConsumables: ['item_heal', 'item_smoke', 'item_ward'],
     codexUnlocked: [], activeTitleId: '',
@@ -1241,10 +1247,33 @@ let SAVE = (() => {
     if (parsed && parsed.onboardingStep === undefined && (s.totalExtractions > 0 || !s.isFirstRun)) {
       s.onboardingStep = 6;
     }
+    // 严格绑定未鉴定圣物匣来源章节：兼容旧存档，旧通用匣迁移至不超过已解锁上限的当前章（绝不归入未解锁高章）
+    if (!s.unidByChapter || typeof s.unidByChapter !== 'object') s.unidByChapter = {};
+    const rawUnid = s.warehouse['loot_unid_chest'] || 0;
+    const sumByCh = Object.values(s.unidByChapter).reduce((a, b) => a + Math.max(0, Number(b) || 0), 0);
+    if (sumByCh === 0 && rawUnid > 0) {
+      const safeCh = Math.max(1, Math.min(s.selectedChapterId || 1, s.unlockedChapterMax || 1));
+      s.unidByChapter[safeCh] = rawUnid;
+    }
+    s.warehouse['loot_unid_chest'] = Object.values(s.unidByChapter).reduce((a, b) => a + Math.max(0, Number(b) || 0), 0);
     return s;
   }
   catch { return defaultSave(); }
 })();
+function getUnidTotal() {
+  if (!SAVE.unidByChapter) SAVE.unidByChapter = {};
+  const tot = Object.values(SAVE.unidByChapter).reduce((a, b) => a + Math.max(0, Number(b) || 0), 0);
+  SAVE.warehouse['loot_unid_chest'] = tot;
+  return tot;
+}
+function addUnidChest(chId, delta = 1) {
+  if (!SAVE.unidByChapter) SAVE.unidByChapter = {};
+  const cid = Math.max(1, Math.min(CHAPTERS.length, Number(chId) || 1));
+  const next = Math.max(0, (SAVE.unidByChapter[cid] || 0) + delta);
+  if (next > 0) SAVE.unidByChapter[cid] = next;
+  else delete SAVE.unidByChapter[cid];
+  return getUnidTotal();
+}
 function persist() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(SAVE)); } catch {} }
 function getBagDims() { const t = BAG_TIERS[Math.min(BAG_TIERS.length - 1, Math.max(0, (SAVE.bagLevel || 1) - 1))]; return { cols: t.cols, rows: t.rows, lv: t.lv, name: t.name }; }
 function getSafeDims() { const t = SAFEBOX_TIERS[Math.min(SAFEBOX_TIERS.length - 1, Math.max(0, (SAVE.safeBoxLevel || 1) - 1))]; return { cols: t.cols, rows: t.rows, lv: t.lv }; }
@@ -1775,8 +1804,8 @@ function renderLobbyOnboardingHTML() {
 function renderLobbyHTML() {
   const ch = byChapter(SAVE.selectedChapterId), mainW = byWeapon(SAVE.mainWeaponId), gf = SAVE.weaponGodForge[mainW.id] || 0;
   const unlocked = ch.id <= SAVE.unlockedChapterMax, cleared = SAVE.clearedChapters.includes(ch.id);
-  const firstRedName = byLoot(ch.exclusiveBigRedIds[0]).name;
-  const unidCnt = SAVE.warehouse['loot_unid_chest'] || 0;
+  const exclRedNames = getChapterExclusiveBigReds(ch.id).map(r => r.name).join(' / ');
+  const unidCnt = getUnidTotal();
   const redTotal = LOOT_ITEMS.filter(l => l.isBigRed).reduce((s, l) => s + (SAVE.warehouse[l.id] || 0), 0);
   const ticket = nightmareMode ? ch.ticketCost * 2 : ch.ticketCost;
   const chProg = getChapterProgress(ch.id);
@@ -1800,7 +1829,7 @@ function renderLobbyHTML() {
           <button class="ch-arrow-sm" onclick="shiftChapter(1)">▶</button>
         </div>
         <div class="lobby-meta-tags">
-          <span class="meta-chip red">🔴 独占：${firstRedName}</span>
+          <span class="meta-chip red">🔴 本关专属：${exclRedNames}</span>
           <span class="meta-chip" style="color:#f7d277">👹 ${ch.bossName}</span>
           <span class="meta-chip diff ${nightmareMode?'nm':''}" onclick="toggleNightmare()">
             ${nightmareMode?'🔥 噩梦×1.45':'🌑 普通难度'}
@@ -2027,19 +2056,34 @@ function doStripForge(wid){
 }
 
 function renderWarehouseHTML() {
-  const unid=SAVE.warehouse['loot_unid_chest']||0, reds=LOOT_ITEMS.filter(l=>l.isBigRed&&(SAVE.warehouse[l.id]||0)>0);
-  const curCh = byChapter(SAVE.selectedChapterId);
+  const unid = getUnidTotal(), reds = LOOT_ITEMS.filter(l => l.isBigRed && (SAVE.warehouse[l.id] || 0) > 0);
   const appRatePct = (4 + (SAVE.appraisalLevel - 1) * 1.5).toFixed(1);
   const smeltAvail = getSmeltableBigRedCount(), coreCnt = SAVE.warehouse['red_genesis_core'] || 0;
+  const chChests = CHAPTERS
+    .map(ch => ({ ch, cnt: SAVE.unidByChapter[ch.id] || 0 }))
+    .filter(x => x.cnt > 0 && x.ch.id <= SAVE.unlockedChapterMax);
+  const chestRowsHtml = chChests.length === 0
+    ? `<div style="font-size:11px;color:#a69b8d;padding:6px 4px">暂无待鉴定圣物匣 · 每关产出的圣物匣严格绑定本关池，绝不跨章掉出其他关卡大红！</div>`
+    : chChests.map(({ ch, cnt }) => {
+        const redNames = getChapterExclusiveBigReds(ch.id).map(r => r.name).join(' / ');
+        return `<div style="background:#170f28;border:1.5px solid ${ch.accentHex};border-radius:10px;padding:7px 9px;margin-top:6px;text-align:left">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
+            <div style="font-size:12px;font-weight:900;color:${ch.accentHex}">第 ${ch.id} 章 · ${ch.name} 圣物匣</div>
+            <div style="font-size:12px;font-weight:900;color:#fde047">×${cnt}</div>
+          </div>
+          <div style="font-size:10px;color:#fda4af;margin:2px 0 6px">🔴 仅产本关专属大红：<b>${redNames}</b></div>
+          <div style="display:grid;grid-template-columns:${cnt>1?'1fr 1fr':'1fr'};gap:6px">
+            <div class="btn coop" style="padding:6px 6px;font-size:11px" onclick="doAppraise(${ch.id})">✨ 鉴定 1 个</div>
+            ${cnt>1?`<div class="btn primary" style="padding:6px 6px;font-size:11px" onclick="doAppraiseAll(${ch.id})">⚡ 全部鉴定 (${cnt}个)</div>`:''}
+          </div>
+        </div>`;
+      }).join('');
   return `
     <div class="card" style="border-color:var(--purple);text-align:center">
       <div style="font-size:15px;font-weight:900;color:#e9d5ff">🔍 圣物鉴定室 Lv.${SAVE.appraisalLevel}</div>
-      <div style="font-size:11px;color:#6ee7b7;margin-top:3px">📍 定向鉴定池：第 ${curCh.id} 章【${curCh.name}】专属掉落</div>
-      <div style="font-size:12px;color:#f7d277;margin:4px 0 8px">待鉴定圣物匣：<b>${unid} 个</b>（出本章大红概率 ${appRatePct}%）</div>
-      <div style="display:grid;grid-template-columns:${unid>1?'1fr 1fr':'1fr'};gap:7px">
-        <div class="btn ${unid>0?'coop':'disabled'}" onclick="doAppraise()">${unid>0?'✨ 鉴定 1 个圣物匣':'去秘境开启圣匣获取'}</div>
-        ${unid>1?`<div class="btn primary" style="font-size:12px;padding:9px 8px" onclick="doAppraiseAll()">⚡ 一键全部鉴定 (${unid}个)</div>`:''}
-      </div>
+      <div style="font-size:10.5px;color:#6ee7b7;margin-top:3px">🔒 严格按来源关卡独立鉴定（大红率 ${appRatePct}% · 绝不跨关产出）</div>
+      <div style="font-size:12px;color:#f7d277;margin:4px 0 2px">待鉴定圣物匣总计：<b>${unid} 个</b></div>
+      ${chestRowsHtml}
     </div>
     <div class="card mythic" style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px">
       <div style="display:flex;align-items:center;gap:8px">
@@ -2139,37 +2183,44 @@ function doSmeltBigReds() {
   });
 }
 function sellRed(id){if((SAVE.warehouse[id]||0)<=0)return;const c=byLoot(id);SAVE.warehouse[id]--;SAVE.gold+=c.value;persist();SFX.loot();showToast(`出售【${c.name}】得 💰 ${fmtGold(c.value)}`);renderAcademy();}
-function doAppraise(){
-  if((SAVE.warehouse['loot_unid_chest']||0)<=0)return; SAVE.warehouse['loot_unid_chest']--;
-  const ch = byChapter(SAVE.selectedChapterId);
+function doAppraise(chId){
+  const cid = Number(chId) || Math.min(SAVE.selectedChapterId, SAVE.unlockedChapterMax);
+  if (cid > SAVE.unlockedChapterMax) { showToast('尚未解锁该章节，无法鉴定！'); return; }
+  if ((SAVE.unidByChapter[cid] || 0) <= 0) { showToast(`仓库暂无第${cid}章未鉴定圣物匣`); return; }
+  addUnidChest(cid, -1);
+  const ch = byChapter(cid);
   const redRate = 0.04 + (SAVE.appraisalLevel - 1) * 0.015;
-  if(Math.random() < redRate){
-    const rid = ch.exclusiveBigRedIds[Math.floor(Math.random()*ch.exclusiveBigRedIds.length)];
-    const p = byLoot(rid);
-    SAVE.warehouse[p.id]=(SAVE.warehouse[p.id]||0)+1; if(!SAVE.codexUnlocked.includes(p.id))SAVE.codexUnlocked.push(p.id);
-    SFX.bigRed(); showToast(`🔴 红光炸裂！鉴定出第${ch.id}章独占大红【${p.name}】！`);
+  const exclReds = getChapterExclusiveBigReds(ch.id);
+  if (Math.random() < redRate && exclReds.length > 0) {
+    const p = exclReds[Math.floor(Math.random() * exclReds.length)];
+    SAVE.warehouse[p.id] = (SAVE.warehouse[p.id] || 0) + 1;
+    if (!SAVE.codexUnlocked.includes(p.id)) SAVE.codexUnlocked.push(p.id);
+    SFX.bigRed(); showToast(`🔴 红光炸裂！鉴定出第${ch.id}章专属大红【${p.name}】！`);
   } else {
-    const gs = getChapterRegularLoots(ch.id).filter(l=>l.rarity==='gold'||l.rarity==='purple');
-    const p = gs[Math.floor(Math.random()*gs.length)] || getChapterRegularLoots(ch.id)[0];
-    const gain=Math.round(p.value*(1+(SAVE.appraisalLevel-1)*0.08)); SAVE.gold+=gain; SFX.loot(); showToast(`鉴定出第${ch.id}章【${p.name}】，折算 💰 ${fmtGold(gain)}！`);
+    const gs = getChapterRegularLoots(ch.id).filter(l => l.rarity === 'gold' || l.rarity === 'purple');
+    const p = gs[Math.floor(Math.random() * gs.length)] || getChapterRegularLoots(ch.id)[0];
+    const gain = Math.round(p.value * (1 + (SAVE.appraisalLevel - 1) * 0.08)); SAVE.gold += gain; SFX.loot();
+    showToast(`鉴定出第${ch.id}章【${p.name}】，折算 💰 ${fmtGold(gain)}！`);
   }
   if (SAVE.onboardingStep === 4) { const ob = advanceOnboarding(5); if (ob.rewardMsg) showToast(ob.rewardMsg); }
   persist(); renderAcademy();
 }
-function doAppraiseAll(){
-  const total = SAVE.warehouse['loot_unid_chest'] || 0;
+function doAppraiseAll(chId){
+  const cid = Number(chId) || Math.min(SAVE.selectedChapterId, SAVE.unlockedChapterMax);
+  if (cid > SAVE.unlockedChapterMax) { showToast('尚未解锁该章节，无法鉴定！'); return; }
+  const total = SAVE.unidByChapter[cid] || 0;
   if (total <= 0) return;
-  const ch = byChapter(SAVE.selectedChapterId);
+  const ch = byChapter(cid);
   const redRate = 0.04 + (SAVE.appraisalLevel - 1) * 0.015;
+  const exclReds = getChapterExclusiveBigReds(ch.id);
   const gs = getChapterRegularLoots(ch.id).filter(l => l.rarity === 'gold' || l.rarity === 'purple');
   const fallbackPool = gs.length > 0 ? gs : getChapterRegularLoots(ch.id);
   let goldGain = 0;
   const redNames = [];
-  SAVE.warehouse['loot_unid_chest'] = 0;
+  addUnidChest(cid, -total);
   for (let i = 0; i < total; i++) {
-    if (Math.random() < redRate) {
-      const rid = ch.exclusiveBigRedIds[Math.floor(Math.random() * ch.exclusiveBigRedIds.length)];
-      const p = byLoot(rid);
+    if (Math.random() < redRate && exclReds.length > 0) {
+      const p = exclReds[Math.floor(Math.random() * exclReds.length)];
       SAVE.warehouse[p.id] = (SAVE.warehouse[p.id] || 0) + 1;
       if (!SAVE.codexUnlocked.includes(p.id)) SAVE.codexUnlocked.push(p.id);
       redNames.push(p.name);
@@ -2183,10 +2234,10 @@ function doAppraiseAll(){
   persist();
   if (redNames.length > 0) {
     SFX.bigRed();
-    showToast(`🔴 批量鉴定 ${total} 匣爆出 ${redNames.length} 件大红【${redNames.slice(0,2).join('、')}${redNames.length>2?'等':''}】+ 💰${fmtGold(goldGain)}！`);
+    showToast(`🔴 批量鉴定第${ch.id}章 ${total} 匣爆出 ${redNames.length} 件本关专属大红【${redNames.slice(0,2).join('、')}${redNames.length>2?'等':''}】+ 💰${fmtGold(goldGain)}！`);
   } else {
     SFX.loot();
-    showToast(`✨ 一键鉴定 ${total} 个第${ch.id}章圣物匣，共折算 💰 ${fmtGold(goldGain)}！`);
+    showToast(`✨ 一键鉴定第${ch.id}章 ${total} 个圣物匣，共折算 💰 ${fmtGold(goldGain)}！`);
   }
   renderAcademy();
 }
@@ -2260,7 +2311,7 @@ function openCodexModal(){
       <div style="font-size:10.5px;font-weight:900;color:#f7d277;margin-bottom:5px">🎖️ 图鉴收集里程碑 · 永久小加成 & 专属称号</div>
       <div style="display:flex;flex-direction:column;gap:5px">${msHTML}</div>
     </div>
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px">${reds.map(r=>{const lit=SAVE.codexUnlocked.includes(r.id);const chName=byChapter(r.chapterId).name;const imgStyle=lit?'filter:drop-shadow(0 0 8px #ff3352)':'filter:brightness(0.18) saturate(0.2);opacity:0.65';return `<div style="padding:8px;border-radius:10px;text-align:center;background:${lit?'#3d0919':'#191822'};border:1.5px solid ${lit?'#e62e49':'#363447'}"><div style="margin-bottom:3px"><img src="${SPRITE_MANIFEST[r.id]}" style="width:44px;height:44px;object-fit:contain;${imgStyle}"/></div><div style="font-size:12px;font-weight:800;color:${lit?'#ff8ca0':'#6e6a78'}">${r.name}</div><div style="font-size:9px;color:#a69b8d;margin-top:1px">📍 第${r.chapterId}章 · ${chName}</div><div style="font-size:10px;color:${lit?'#f7d277':'#52525b'};margin-top:1px">${lit?fmtGold(r.value):'未带出'}</div></div>`;}).join('')}</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px">${reds.map(r=>{const lit=SAVE.codexUnlocked.includes(r.id);const chName=byChapter(r.chapterId).name;const imgStyle=lit?'filter:drop-shadow(0 0 8px #ff3352)':'filter:brightness(0.18) saturate(0.2);opacity:0.65';return `<div style="padding:8px;border-radius:10px;text-align:center;background:${lit?'#3d0919':'#191822'};border:1.5px solid ${lit?'#e62e49':'#363447'}"><div style="margin-bottom:3px"><img src="${SPRITE_MANIFEST[r.id]}" style="width:44px;height:44px;object-fit:contain;${imgStyle}"/></div><div style="font-size:12px;font-weight:800;color:${lit?'#ff8ca0':'#6e6a78'}">${r.name}</div><div style="font-size:9px;color:#fda4af;margin-top:1px">🔒 仅第${r.chapterId}章掉落 · ${chName}</div><div style="font-size:10px;color:${lit?'#f7d277':'#52525b'};margin-top:1px">${lit?fmtGold(r.value):'未带出'}</div></div>`;}).join('')}</div>
     <div class="btn" style="margin-top:10px" onclick="closeModal()">关闭</div>`);
 }
 function openBloodlineModal(){
@@ -4490,7 +4541,10 @@ function damageEnemy(e, dmg, col, srcType = '', srcX = undefined) {
   }
 }
 
-function pickChapterBigRed() { const l = B.ch.exclusiveBigRedIds; return l[Math.floor(Math.random()*l.length)]; }
+function pickChapterBigRed() {
+  const pool = getChapterExclusiveBigReds(B.ch.id);
+  return pool[Math.floor(Math.random() * pool.length)].id;
+}
 function rollRegularLoot(hi, coffin = false, depth = 3) {
   const r = Math.random();
   if (depth >= 6) {
@@ -5644,7 +5698,7 @@ function finishBattle(success, reason) {
     const val = c.value;
     totalVal += val;
     if (c.isBigRed) { SAVE.warehouse[it.lootId]=(SAVE.warehouse[it.lootId]||0)+1; reds++; if(!SAVE.codexUnlocked.includes(it.lootId))SAVE.codexUnlocked.push(it.lootId); }
-    else if (c.isUnidentified) { SAVE.warehouse[it.lootId]=(SAVE.warehouse[it.lootId]||0)+1; unids++; }
+    else if (c.isUnidentified) { addUnidChest(B.ch.id, 1); unids++; }
     else soldGold += val;
   });
   const newMilestone = CODEX_MILESTONES.find(m => prevCodexCnt < m.count && SAVE.codexUnlocked.length >= m.count) || null;
@@ -5680,7 +5734,7 @@ function finishBattle(success, reason) {
       <div>${reason}</div>
       <div style="color:#f7d277">💰 古董变现：<b>+${fmtGold(soldGold)} 金币</b></div>
       <div style="color:#ff8ca0">🔴 带出顶级大红：<b>${reds} 个</b>（可去圣物熔炉永久神铸！）</div>
-      <div style="color:#c084fc">🎁 带出未鉴定匣：<b>${unids} 个</b></div>
+      <div style="color:#c084fc">🎁 带出第${B.ch.id}章未鉴定匣：<b>${unids} 个</b></div>
       <div style="margin-top:6px;padding:6px 8px;border-radius:8px;background:#140f21;border:1px solid #4c2d73;font-size:11.5px;line-height:1.6">
         <div style="color:#fde047;font-weight:900">⚔️ 第${B.ch.id}章征服试炼 (${doneTrialsAfter}/3 · 3项全满解锁下章)</div>
         <div style="color:${chProg.goldAccum>=B.ch.conquestGoldGoal?'#6ee7b7':'#f1eadc'}">${chProg.goldAccum>=B.ch.conquestGoldGoal?'✅':'💰'} 累计古董变现(不含大红)：${fmtGold(Math.min(chProg.goldAccum,B.ch.conquestGoldGoal))} / ${fmtGold(B.ch.conquestGoldGoal)}</div>
@@ -5700,7 +5754,7 @@ function finishBattle(success, reason) {
 }
 function doAdRescue() {
   const lost=(window._lostCache||[]).sort((a,b)=>byLoot(b.lootId).value-byLoot(a.lootId).value);
-  if(lost.length>0){ const p=byLoot(lost[0].lootId); if(p.isBigRed||p.isUnidentified){SAVE.warehouse[p.id]=(SAVE.warehouse[p.id]||0)+1;if(p.isBigRed&&!SAVE.codexUnlocked.includes(p.id))SAVE.codexUnlocked.push(p.id);}else SAVE.gold+=p.value; persist(); showToast(`✨ 圣光抢救成功！保住了【${p.name}】！`); }
+  if(lost.length>0){ const p=byLoot(lost[0].lootId); if(p.isBigRed){SAVE.warehouse[p.id]=(SAVE.warehouse[p.id]||0)+1;if(!SAVE.codexUnlocked.includes(p.id))SAVE.codexUnlocked.push(p.id);}else if(p.isUnidentified){addUnidChest(B.ch.id, 1);}else SAVE.gold+=p.value; persist(); showToast(`✨ 圣光抢救成功！保住了【${p.name}】！`); }
   closeModal(); B=null; showAcademy();
 }
 

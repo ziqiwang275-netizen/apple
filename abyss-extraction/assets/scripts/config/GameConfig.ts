@@ -745,8 +745,8 @@ export const LOOT_ITEMS: LootConfig[] = [
     { id: 'loot_night_harp', name: '暗夜圣骨琴', rarity: 'purple', w: 2, h: 2, value: 225000, chapterId: 12, desc: '【第12章专属】奏响血月挽歌的魔城古竖琴', iconText: '琴' },
     { id: 'loot_night_scepter', name: '原初永夜权杖', rarity: 'gold', w: 2, h: 2, value: 550000, chapterId: 12, desc: '【第12章专属】统御暗夜万魔的终焉王杖', iconText: '皇' },
 
-    // 通用秘境未鉴定匣（在圣物鉴定室严格按当前选中章节的专属掉落池鉴定）
-    { id: 'loot_unid_chest', name: '未鉴定圣物匣', rarity: 'purple', w: 2, h: 2, value: 10000, chapterId: 0, desc: '带回魔法学院鉴定，严格产出当前选中章节的专属宝物！', isUnidentified: true, iconText: '匣' },
+    // 章节绑定未鉴定匣（在圣物鉴定室严格按产出章节独立开池，绝不跨章掉出其他关卡大红！）
+    { id: 'loot_unid_chest', name: '未鉴定圣物匣', rarity: 'purple', w: 2, h: 2, value: 10000, chapterId: 0, desc: '带回魔法学院鉴定，严格绑定产出关卡，仅可开出该关专属古董与本关独占大红！', isUnidentified: true, iconText: '匣' },
 
     // 顶级暗黑神话【大红】（严格单章独占！）
     {
@@ -1155,6 +1155,12 @@ export function getConsumableById(id: string): ConsumableConfig {
 
 export function getChapterRegularLoots(chapterId: number): LootConfig[] {
     return LOOT_ITEMS.filter(l => !l.isBigRed && !l.isUnidentified && l.chapterId === chapterId);
+}
+
+export function getChapterExclusiveBigReds(chapterId: number): LootConfig[] {
+    const ch = getChapterById(chapterId);
+    const strict = LOOT_ITEMS.filter(l => l.isBigRed && l.chapterId === ch.id && ch.exclusiveBigRedIds.indexOf(l.id) !== -1);
+    return strict.length > 0 ? strict : LOOT_ITEMS.filter(l => l.isBigRed && l.chapterId === ch.id);
 }
 
 export function getWeaponLevelMult(lv: number): number {

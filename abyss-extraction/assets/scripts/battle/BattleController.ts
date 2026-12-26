@@ -21,6 +21,7 @@ import {
     WeaponConfig,
     WeaponSynergyConfig,
     getChapterById,
+    getChapterExclusiveBigReds,
     getChapterLootByRarity,
     getChapterVariant,
     getConsumableById,
@@ -3094,8 +3095,8 @@ export class BattleController extends Component {
     }
 
     private pickChapterBigRed(): string {
-        const list = this._chapter.exclusiveBigRedIds;
-        return list[Math.floor(Math.random() * list.length)];
+        const pool = getChapterExclusiveBigReds(this._chapter.id);
+        return pool[Math.floor(Math.random() * pool.length)].id;
     }
 
     private rollRegularLoot(high: boolean, coffin = false, depth = 3): string {
@@ -3682,7 +3683,7 @@ export class BattleController extends Component {
                 redCount += 1;
                 if (save.codexUnlocked.indexOf(it.lootId) === -1) save.codexUnlocked.push(it.lootId);
             } else if (c.isUnidentified) {
-                save.warehouse[it.lootId] = (save.warehouse[it.lootId] || 0) + 1;
+                SaveManager.inst.addUnidChest(this._chapter.id, 1);
                 unidCount += 1;
             } else {
                 soldGold += c.value;
@@ -3697,7 +3698,7 @@ export class BattleController extends Component {
             reason,
             `💰 古董变现：+${formatGold(soldGold)} 金币`,
             `🔴 带出顶级大红：${redCount} 个（可去圣物熔炉永久神铸）`,
-            `🎁 带出未鉴定圣物匣：${unidCount} 个`,
+            `🎁 带出第${this._chapter.id}章未鉴定圣物匣：${unidCount} 个`,
         ];
 
         const newMs = SaveManager.inst.getCodexBonuses().unlocked.find(m => prevCodexCnt < m.count && save.codexUnlocked.length >= m.count);
@@ -3750,9 +3751,11 @@ export class BattleController extends Component {
                 lost.sort((a, b) => getLootById(b.lootId).value - getLootById(a.lootId).value);
                 if (lost.length > 0) {
                     const top = getLootById(lost[0].lootId);
-                    if (top.isBigRed || top.isUnidentified) {
+                    if (top.isBigRed) {
                         save.warehouse[top.id] = (save.warehouse[top.id] || 0) + 1;
-                        if (top.isBigRed && save.codexUnlocked.indexOf(top.id) === -1) save.codexUnlocked.push(top.id);
+                        if (save.codexUnlocked.indexOf(top.id) === -1) save.codexUnlocked.push(top.id);
+                    } else if (top.isUnidentified) {
+                        SaveManager.inst.addUnidChest(this._chapter.id, 1);
                     } else {
                         save.gold += top.value;
                     }

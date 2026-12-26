@@ -15,6 +15,7 @@ import {
     SMELT_BIG_RED_GOLD,
     WEAPONS,
     getChapterById,
+    getChapterExclusiveBigReds,
     getLootById,
     getWeaponById,
     getWeaponUpgradeCost,
@@ -158,10 +159,10 @@ export class AcademyUI extends Component {
             this.render();
         }, '#1e162e', ch.accentHex, '#fde047', 22);
 
-        const firstRed = getLootById(ch.exclusiveBigRedIds[0]);
+        const exclRedNames = getChapterExclusiveBigReds(ch.id).map(r => r.name).join(' / ');
         const chProg = SaveManager.inst.getChapterProgress(ch.id);
         const doneTrials = (chProg.goldAccum >= ch.conquestGoldGoal ? 1 : 0) + (chProg.bossKilled ? 1 : 0) + (chProg.extracts >= ch.conquestExtractGoal ? 1 : 0);
-        createLabel(`🔴 掉：${firstRed.name}   |   👹 ${ch.bossName}`, this._root, 19, '#ff8095', 560, 28, 0, 386, 'center', true);
+        createLabel(`🔴 专属：${exclRedNames}   |   👹 ${ch.bossName}`, this._root, 18, '#ff8095', 620, 28, 0, 386, 'center', true);
         if (isUnlocked && !isCleared) {
             createLabel(
                 `⚔️征服(${doneTrials}/3)：💰古董${formatGold(Math.min(chProg.goldAccum, ch.conquestGoldGoal))}/${formatGold(ch.conquestGoldGoal)}  👹领主${chProg.bossKilled ? '✅' : '0/1'}  🌌撤离${Math.min(chProg.extracts, ch.conquestExtractGoal)}/${ch.conquestExtractGoal}`,
@@ -560,67 +561,89 @@ export class AcademyUI extends Component {
     // ==================== 3. 仓库与圣物鉴定室 ====================
     private renderWarehouse(): void {
         const save = SaveManager.inst.data;
-        const unidCnt = save.warehouse['loot_unid_chest'] || 0;
 
-        // 圣物鉴定室卡片
-        const curCh = CHAPTERS.find(c => c.id === save.selectedChapterId) || CHAPTERS[0];
+        // 圣物鉴定室卡片（严格按来源章节独立鉴定，绝不跨章开红！）
+        const totalUnid = SaveManager.inst.getUnidTotal();
+        const chChests = CHAPTERS
+            .map(c => ({ ch: c, cnt: (save.unidByChapter && save.unidByChapter[c.id]) || 0 }))
+            .filter(x => x.cnt > 0 && x.ch.id <= save.unlockedChapterMax);
+        const activeEntry = chChests.find(x => x.ch.id === save.selectedChapterId) || chChests[0] || null;
         const appRatePct = (4 + (save.appraisalLevel - 1) * 1.5).toFixed(1);
         const appBox = createUINode('AppraisalBox', this._root, 650, 178, 0, 430);
         drawBox(appBox, '#1c1230', 248, '#c084fc', 3, 18);
-        createLabel(`🔍 圣物鉴定室 Lv.${save.appraisalLevel}（定向第${curCh.id}章 · 大红率 ${appRatePct}%）`, appBox, 20, '#e9d5ff', 620, 32, 0, 58, 'center', true);
-        createLabel(`待鉴定圣物匣：${unidCnt} 个`, appBox, 21, '#fde047', 600, 30, 0, 18, 'center', true);
-        if (unidCnt > 1) {
-            createButton(
-                '✨ 鉴定 1 个',
-                appBox,
-                250,
-                54,
-                -138,
-                -40,
-                () => {
-                    const r = SaveManager.inst.appraiseOneChest();
-                    this._onToast(r.msg);
-                    this.render();
-                },
-                '#6b21a8',
-                '#fde047',
-                '#ffffff',
-                19,
-            );
-            createButton(
-                `⚡ 一键全部鉴定 (${unidCnt}个)`,
-                appBox,
-                290,
-                54,
-                142,
-                -40,
-                () => {
-                    const r = SaveManager.inst.appraiseAllChests();
-                    this._onToast(r.msg);
-                    this.render();
-                },
-                '#b45309',
-                '#fde047',
-                '#ffffff',
-                19,
-            );
+        if (activeEntry) {
+            const exclNames = getChapterExclusiveBigReds(activeEntry.ch.id).map(r => r.name).join(' / ');
+            createLabel(`🔍 圣物鉴定室 Lv.${save.appraisalLevel}（严格第${activeEntry.ch.id}章匣 · 红率 ${appRatePct}%）`, appBox, 19, '#e9d5ff', 620, 30, 0, 58, 'center', true);
+            createLabel(`第${activeEntry.ch.id}章圣物匣：${activeEntry.cnt} 个（仅产：${exclNames}）`, appBox, 18, '#fde047', 620, 28, 0, 18, 'center', true);
+            if (activeEntry.cnt > 1) {
+                createButton(
+                    '✨ 鉴定 1 个',
+                    appBox,
+                    250,
+                    54,
+                    -138,
+                    -40,
+                    () => {
+                        const r = SaveManager.inst.appraiseOneChest(activeEntry.ch.id);
+                        this._onToast(r.msg);
+                        this.render();
+                    },
+                    '#6b21a8',
+                    '#fde047',
+                    '#ffffff',
+                    19,
+                );
+                createButton(
+                    `⚡ 全部鉴定 (${activeEntry.cnt}个)`,
+                    appBox,
+                    290,
+                    54,
+                    142,
+                    -40,
+                    () => {
+                        const r = SaveManager.inst.appraiseAllChests(activeEntry.ch.id);
+                        this._onToast(r.msg);
+                        this.render();
+                    },
+                    '#b45309',
+                    '#fde047',
+                    '#ffffff',
+                    19,
+                );
+            } else {
+                createButton(
+                    `✨ 鉴定 1 个第${activeEntry.ch.id}章圣物匣！`,
+                    appBox,
+                    420,
+                    54,
+                    0,
+                    -40,
+                    () => {
+                        const r = SaveManager.inst.appraiseOneChest(activeEntry.ch.id);
+                        this._onToast(r.msg);
+                        this.render();
+                    },
+                    '#6b21a8',
+                    '#fde047',
+                    '#ffffff',
+                    20,
+                );
+            }
         } else {
+            createLabel(`🔍 圣物鉴定室 Lv.${save.appraisalLevel}（严格绑定来源章节 · 红率 ${appRatePct}%）`, appBox, 19, '#e9d5ff', 620, 30, 0, 58, 'center', true);
+            createLabel(`待鉴定圣物匣总计：${totalUnid} 个（每关圣匣仅产本关专属大红）`, appBox, 18, '#fde047', 620, 28, 0, 18, 'center', true);
             createButton(
-                unidCnt > 0 ? '✨ 立即鉴定 1 个圣物匣！' : '进秘境开金箱获取未鉴定匣',
+                '前往各章节秘境开启圣匣获取',
                 appBox,
                 400,
                 54,
                 0,
                 -40,
-                () => {
-                    const r = SaveManager.inst.appraiseOneChest();
-                    this._onToast(r.msg);
-                    this.render();
-                },
-                unidCnt > 0 ? '#6b21a8' : '#27272a',
-                '#fde047',
-                '#ffffff',
-                20,
+                () => this._onToast('请进秘境获取该章圣物匣，每关圣匣严格锁定本关专属大红！'),
+                '#27272a',
+                '#52525b',
+                '#cbd5e1',
+                19,
             );
         }
 
@@ -971,7 +994,7 @@ export class AcademyUI extends Component {
             drawBox(box, lit ? '#3b0a1a' : '#18181b', 240, lit ? '#ff3b4e' : '#3f3f46', 2, 10);
             SpriteLoader.createSpriteNode(r.id, box, 42, 42, -110, 0, lit ? Color.WHITE : new Color(45, 45, 55, 190));
             createLabel(r.name, box, 15, lit ? '#ff8095' : '#71717a', 200, 22, 30, 10, 'left', true);
-            createLabel(lit ? `第${r.chapterId}章 · ${formatGold(r.value)}` : `📍 第${r.chapterId}章产出`, box, 12, lit ? '#fde047' : '#52525b', 200, 18, 30, -13, 'left');
+            createLabel(lit ? `🔒 仅第${r.chapterId}章 · ${formatGold(r.value)}` : `🔒 仅第${r.chapterId}章掉落`, box, 12, lit ? '#fde047' : '#fda4af', 200, 18, 30, -13, 'left');
         });
 
         createButton('关闭展馆', panel, 240, 56, 0, -456, () => modal.destroy(), '#334155', '#fbbf24', '#ffffff', 20);
