@@ -1,0 +1,21 @@
+# Cocos Creator 3.x generated & local cache directories
+abyss-extraction/library/
+abyss-extraction/temp/
+abyss-extraction/local/
+abyss-extraction/profiles/
+abyss-extraction/build/
+abyss-extraction/.creator/
+
+# Dependencies & logs
+node_modules/
+*.log
+npm-debug.log*
+
+# OS & editor junk
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.swp
+*~
