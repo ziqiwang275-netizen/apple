@@ -1,0 +1,1375 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>月光林廊 · 七件交互反馈 V2</title>
+<style>
+*{box-sizing:border-box}
+:root{--paper:#fff4dc;--brown:#522e26;--ochre:#98633a;--line:#a36b3d55;--gold:#ffda8e;--wine:#552832;--serif:"STSong","Songti SC",SimSun,serif;color-scheme:light}
+body{margin:0;min-height:100svh;background:radial-gradient(ellipse at 35% 12%,#fffaf1,#f0e2c8);color:var(--brown);font:15px/1.6 "Source Han Sans SC","Microsoft YaHei",sans-serif}
+h1,h2,p,figure{margin:0}
+h1,h2,.kicker{font-family:var(--serif);letter-spacing:.055em}
+main{width:min(960px,100%);margin:auto;display:grid;grid-template-columns:minmax(350px,420px) minmax(300px,1fr);gap:clamp(24px,4vw,58px);align-items:start;padding:clamp(16px,3vh,40px) 28px}
+button,input{font:inherit;color:inherit;touch-action:manipulation}
+button{cursor:pointer;border:1px solid transparent;background:none;min-width:0;min-height:38px;padding:5px 6px;font-weight:600;line-height:1.28}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid #e4a855;outline-offset:-2px}
+button:hover{border-color:#c99660}
+button:disabled{opacity:.38;cursor:default}
+[hidden]{display:none!important}
+figure{height:clamp(620px,94svh,868px);position:relative;isolation:isolate;background:#101b2a;color:var(--paper);overflow:hidden;border-radius:12px;outline:1px solid #a87845;box-shadow:0 0 0 4px #201628,0 16px 34px #41171444}
+#stage{display:block;width:100%;height:100%;position:absolute;inset:0;z-index:-2}
+figure::before{content:"";position:absolute;inset:0;background:linear-gradient(#0a0c1ae8,transparent 38%,transparent 65%,#070e20bd 76%,#080f1e 98%);pointer-events:none;z-index:-1}
+header,.row,.line,.tools,footer,.track{display:flex;align-items:center;gap:6px}
+header,.line,footer{justify-content:space-between}
+header{padding:11px 13px 7px}
+h1{font-size:20px;color:#ffebbf;display:flex;align-items:center;gap:7px}
+h1 svg{width:22px;height:24px}
+header small{font:12px Georgia,serif;letter-spacing:.07em;color:#eec888}
+nav{display:grid;grid-template-columns:repeat(4,1fr);gap:2px;margin:0 10px;padding:3px;border-block:1px solid #b991636e;background:#11162aca}
+nav button{font-size:14px;color:#efdcc0;border-radius:3px}
+figure button[aria-pressed=true]{background:linear-gradient(#7a3930,#512332);color:#ffdda1;border-color:#dbab65}
+#state{padding:7px 13px 0;display:flex;align-items:center;gap:10px;font-size:13px;line-height:1.5;justify-content:space-between;text-shadow:0 2px 3px #060515}
+#phase{color:#ffe9a9;font-weight:bold}
+#stats{color:#d0ecf9;font-variant-numeric:tabular-nums;white-space:nowrap}
+.playback{position:absolute;inset:auto 0 0;padding:5px 11px max(12px,env(safe-area-inset-bottom));font-size:13px;background:linear-gradient(transparent,#060d1cc9 23%)}
+#result{text-align:center;color:#ffe7ab;letter-spacing:.02em;min-height:24px;line-height:1.45;text-shadow:0 1px 4px #000;font-size:13px}
+#cases{display:flex;padding:4px 0 7px;gap:4px}
+#cases button,.tools button{font-size:13px;flex:1;white-space:nowrap;border:1px solid #d3af7a55;border-radius:4px;background-color:#211b2cbd;padding:4px 2px}
+#cases button[aria-pressed=true],.tools button[aria-pressed=true]{border-color:#d7a76d}
+.track{font:12px/1.3 ui-monospace,Consolas,monospace;font-variant-numeric:tabular-nums;white-space:nowrap}
+input{height:25px;min-width:0;flex:1;accent-color:#f2be73;margin:0;cursor:pointer}
+.tools{gap:4px;margin-top:4px}
+.tools #play{color:#341d22;background:linear-gradient(#ffe3a0,#e3a85c);border-color:#fff0bd}
+.tools button{min-height:39px}
+aside{padding-top:14px}
+.kicker{font-size:14px;color:var(--ochre);font-weight:bold}
+h2{font-size:32px;margin:5px 0}
+.badge{font-size:13px;color:#703526;border-block:1px solid var(--line);padding:4px 0;white-space:nowrap}
+#info{font-size:15px;color:#614338;min-height:3.2em}
+#readout{margin:18px 0 9px}
+#readout small,footer,.muted{font-size:13px;color:#815d46}
+#marks{border-block:1px solid #b2845a}
+#marks button{width:100%;display:flex;gap:12px;align-items:center;min-height:41px;text-align:left;font-size:14px;line-height:1.45;border-bottom:1px solid var(--line);padding:8px}
+#marks button:last-child{border-bottom:0}
+#marks button.current{background:#ab63211e;color:#8a3922}
+#marks span{flex:none;color:#985b34;font:600 13px/1.3 ui-monospace,Consolas,monospace}
+#marks button.current::after{content:"";margin-left:auto;margin-right:4px;border:4px solid #953e29;transform:rotate(45deg)}
+#bounds{font-size:14px;margin:16px 0 9px;line-height:1.7}
+footer{border-top:1px solid var(--line);margin-top:22px;padding-top:12px;flex-wrap:wrap}
+a{color:#793c25;text-underline-offset:4px}
+@media(max-width:760px){
+ html{scrollbar-width:none}
+ html::-webkit-scrollbar{display:none}
+ main{display:block;padding:0;max-width:490px}
+ figure{height:100vh;height:100svh;min-height:550px;max-height:932px;border-radius:0;outline:0;box-shadow:none}
+ aside{padding:20px 16px 26px}
+ h2{font-size:26px}
+ header{padding-top:max(5px,env(safe-area-inset-top));padding-bottom:4px}
+ h1{font-size:clamp(16px,5vw,20px);letter-spacing:.02em;gap:4px;white-space:nowrap}
+ h1 svg{width:18px;height:21px}
+ header small{font-size:11px;letter-spacing:.02em;white-space:nowrap}
+ nav button{min-height:35px}
+ .tools,#cases{gap:3px}
+}
+@media(max-width:357px){
+ header{padding-inline:9px}header small{letter-spacing:0}
+ .playback{padding-inline:7px}#stats,#phase,#cases button,.tools button,#result{font-size:12px}
+ nav{margin-inline:7px}nav button{font-size:13px}
+}
+@media(max-height:675px){
+ .playback{padding-bottom:max(5px,env(safe-area-inset-bottom))}
+ #result{min-height:20px}#cases{padding-block:2px 3px}
+ .tools button,#cases button{min-height:34px}.tools{margin-top:2px}
+}
+
+#reference{color:#a9e3ec;border-color:#78969c77;background:#102e40;letter-spacing:.035em}
+#reference[aria-pressed=true]{background:#184358;color:#d4f7ff;border-color:#7fcacf}
+#version{font-family:var(--serif);font-weight:bold;letter-spacing:.03em}
+figure.before #version{color:#a9f2ff}
+#marks button.current::after{flex-shrink:0}
+#state{gap:4px}
+#stats{letter-spacing:-.01em}
+nav button{padding-inline:2px}
+@media(max-height:549px) and (max-width:760px){
+ figure{min-height:480px}nav button{min-height:30px}header{padding-bottom:2px}
+ #state{padding-top:3px}#result{min-height:19px}
+}
+@media(max-width:310px){
+ nav button{font-size:12px;padding-inline:0}
+ #state{padding-inline:7px}#phase,#stats,#result{font-size:11px}
+ h1{font-size:15px}#version{font-size:10px}#cases button,.tools button{font-size:11px}
+}
+</style></head>
+<body><main>
+<figure aria-label="月光林廊竖屏物件动画">
+<canvas id="stage" width="360" height="640" aria-label="第一章独立演示，角色按脚本靠近场景物件"></canvas>
+<header><h1><svg viewBox="0 0 24 26" fill="none" stroke="#f0bc6d" stroke-width="1.5" aria-hidden="true"><path d="M12 1L5 11 12 24 19 11Z M1 10Q10 13 12 24 Q14 13 23 10"/><path d="M12 6L10 11 12 15 14 11Z" fill="#ffe8a1"/></svg>月光林廊 · 交互反馈</h1><small id="version">独立样稿 V2</small></header>
+<nav aria-label="选择交互物件"><button>黄金圣匣</button><button>诅咒圣匣</button><button>月光泉</button><button>传送石碑</button><button>深渊血印</button><button>试炼碑</button><button>归途星门</button><button id="reference" aria-pressed="false" title="在同一帧切换已有表现与本次提案">看现版</button></nav>
+<div id="state"><output id="phase"></output><span id="stats"></span></div>
+<div class="playback">
+<div id="result"></div>
+<div id="cases" role="group" aria-label="演示情形"></div>
+<div class="track"><time>0.00 s</time><input type="range" aria-label="回放进度" min="0" max="300" step="1" value="0"><span id="total"></span></div>
+<div class="tools"><button id="play">暂停</button><button id="prev">上一帧</button><button id="next">下一帧</button><button id="slow" aria-pressed="false">半速</button><button id="zoom" aria-pressed="false">细看</button><button id="range" aria-pressed="false">范围</button></div>
+</div>
+</figure>
+<aside>
+<div class="kicker">第一章　/　v0.0.11　/　独立审阅</div>
+<div class="line"><h2></h2><span class="badge" id="kind"></span></div>
+<p id="info"></p>
+<div class="line" id="readout"><strong>动作节点</strong><small>点按定位 · 每帧 1/60 秒</small></div>
+<div id="marks"></div>
+<p id="bounds"></p>
+<p class="muted" id="context"></p>
+<footer><span>走位和掉落分支按脚本选取。按“看现版”对照同一帧的原有画法。两版共用回放时钟，省略震屏、敌人和完整战斗界面。</span><a href="ch01-props-v1.html">前组五件样稿 ↗</a></footer>
+</aside>
+</main>
+<script>
+'use strict';
+const $=s=>document.querySelector(s), stage=$('#stage'), c=stage.getContext('2d');
+const {PI,cos,sin,min,max,abs}=Math, clamp=t=>max(0,min(1,t)), ease=u=>clamp(u)**2*(3-2*clamp(u));
+const sprites={}, getSprite=id=>sprites[id];
+// 只取现有角色拆件及跑跳姿态，不加载战斗逻辑、存档或输入系统。
+function createHeroMotion(c) {
+  const {sin,cos,PI,hypot,atan2,min,max,abs}=Math, TAU=PI*2, D=PI/180;
+  const clamp=x=>min(1,max(0,x)), mix=(a,b,f)=>a+(b-a)*f, smooth=x=>x*x*(3-2*x);
+  const ramp=(t,a,b)=>smooth(clamp((t-a)/(b-a)));
+  const pulse=(t,a,b,d)=>ramp(t,a,b)*(1-ramp(t,b,d));
+  const vec=(x,y)=>({x,y}), add=(p,x,y)=>vec(p.x+x,p.y+y);
+  const polar=(p,r,a)=>add(p,r*cos(a),r*sin(a));
+  const turn=(p,x,y,a)=>add(p,x*cos(a)-y*sin(a),x*sin(a)+y*cos(a));
+  const origin=vec(0,0);
+  const scale=.14;
+  function path(d,fill,line,width=1){
+    const p=typeof d==='string'?new Path2D(d):d;
+    if(fill){c.fillStyle=fill;c.fill(p)}
+    if(line){c.strokeStyle=line;c.lineWidth=width;c.stroke(p)}
+  }
+  function ellipse(x,y,w,h,fill){
+    c.fillStyle=fill;c.beginPath();c.ellipse(x,y,w,h,0,0,TAU);c.fill()
+  }
+  function glow(x,y,r,col){
+    const g=c.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,col);g.addColorStop(1,'transparent');ellipse(x,y,r,r,g)
+  }
+  function gradient(x,y,u,v,...colors){
+    const g=c.createLinearGradient(x,y,u,v);colors.forEach((k,i)=>g.addColorStop(i/(colors.length-1),k));return g
+  }
+  function at(p,a=0,s=1,sy=s){c.save();c.translate(p.x,p.y);c.rotate(a);c.scale(s,sy)}
+  function end(){c.restore()}
+  // 拆件图集。末四项为原尺寸下的枢轴和宽高，远腿暗色已烘焙。
+  const atlas={
+    sword:[0,0,158,318,138,448,272,548],
+    bow:[161,0,78,310,82,268,134,535],
+    arrow:[242,0,35,251,30,421,60,432],
+    head:[280,0,253,206,237,323,436,356],
+    coat:[0,321,110,116,94,130,190,200],
+    thigh:[113,321,59,82,51,31,102,142],
+    thighFar:[175,321,59,82,51,31,102,142],
+    cape:[237,321,185,80,304,14,319,138],
+    sleeve:[425,321,70,78,69,41,121,134],
+    boot:[0,440,78,75,45,43,134,129],
+    bootFar:[81,440,78,75,45,43,134,129],
+    open:[162,440,88,64,62,52,152,110],
+    bottle:[253,440,37,61,32,21,63,106],
+    tail:[293,440,181,57,300,13,312,98],
+    cuff:[477,440,55,56,40,35,95,96],
+    fist:[0,518,66,49,63,42,114,85],
+    scarf:[69,518,91,45,77,36,157,77],
+    belt:[163,518,103,41,85,33,177,71],
+  };
+  const rig={};
+  for(const name of Object.keys(atlas)){
+    rig[name]=(point,a=0,s=1,sy=s,shade=0)=>{
+      const [u,v,w,h,x,y,dw,dh]=atlas[shade?name+'Far':name];
+      at(point,a,s,sy);
+      c.drawImage(getSprite('hero_v2_v4'),u,v,w,h,-x,-y,dw,dh);end();
+    };
+  }
+  // 肩肘与膝踝按二维侧面投影解算。
+  function ik(start,tip,len1,len2,side){
+    const x=tip.x-start.x,y=tip.y-start.y,l=max(.01,hypot(x,y));
+    const proj=(l*l+len1*len1-len2*len2)/(2*l), bend=Math.sqrt(max(0,len1*len1-proj*proj));
+    return turn(start,l>len1+len2||l<abs(len1-len2)?l*len1/(len1+len2):proj,side*bend,atan2(y,x))
+  }
+  function leg(hip,foot,back){
+    const ankle=turn(foot,0,-73,foot.angle), k=ik(hip,ankle,71,51,-1);
+    const a=atan2(k.y-hip.y,k.x-hip.x), b=atan2(ankle.y-k.y,ankle.x-k.x);
+    at(k,b-PI/2);
+    path('M-34 -12Q-45 16 -26 60L25 60L35 -14Z',gradient(-35,0,33,0,'#311627','#5b3048','#261121'),'#271324',4);end();
+    rig.thigh(hip,a-1.73,.97,(hypot(k.x-hip.x,k.y-hip.y)+21)/100);
+    rig.boot(ankle,foot.angle,.95);
+    if(back){at(ankle,foot.angle);ellipse(0,-7,28,13,'#2d102419');end()}
+  }
+  function arm(shoulder,hand,side,e=ik(shoulder,hand,77,64,side)){
+    const a=atan2(e.y-shoulder.y,e.x-shoulder.x),b=atan2(hand.y-e.y,hand.x-e.x);
+    at(e,b-PI/2);
+    path('M-22 3Q-22 -20 0 -20Q22 -20 22 3L20 53H-20Z',gradient(-23,0,22,0,'#542c32','#b97667','#713948'),'#2c1424',3);end();
+    rig.sleeve(shoulder,a-2.07,.82,(hypot(e.x-shoulder.x,e.y-shoulder.y)+14)/91);
+    rig.cuff(polar(e,hypot(hand.x-e.x,hand.y-e.y)*.42,b),b-1.03,.74);
+    return b
+  }
+  function hand(p,a){rig.fist(p,a,.56)}
+  // 跑动仅用侧身的髋距。落地从后跟过渡到前掌，接地点与台面同速后移。
+  // 离地后以踝点和靴子的角度描出提跟、过膝和送腿，首尾衔接接地速度。
+  const runPeriod=.60,runSpeed=855,contact=.36;
+  function runHeight(f){return 160-13*cos(TAU*(2*f-.30))}
+  function support(f){
+    const r=-.12*(1-ramp(f,0,.075))+.30*ramp(f,.24,.4);
+    const edge=r<0 ? -32 : 72;
+    return [69-f*runPeriod*runSpeed+edge*(1-cos(r))+72*sin(r),
+      -72*cos(r)-edge*sin(r),r];
+  }
+  const flightKeys=[
+    [contact,...support(contact)],
+    [.43,-110,-114,.71],[.515,-110,-138,1.06],[.58,-78,-132,.81],
+    [.66,-22,-118,.36],[.74,32,-109,.09],[.82,85,-103,-.06],
+    [.90,96,-95,-.16],[1,...support(0)]
+  ];
+  function swingFoot(f){
+    if(f<=contact)return support(f);
+    let i=1;while(i<flightKeys.length-1&&f>flightKeys[i][0])i++;
+    const a=flightKeys[i-1],b=flightKeys[i],delta=b[0]-a[0],u=(f-a[0])/delta;
+    const left=flightKeys[i-2]||[contact-.002,...support(contact-.002)];
+    const right=flightKeys[i+1]||[1.002,...support(.002)];
+    return [1,2,3].map(j=>{
+      const m=i===1?(a[j]-left[j])/(a[0]-left[0]):(b[j]-left[j])/(b[0]-left[0]);
+      const n=i===flightKeys.length-1?(right[j]-b[j])/(right[0]-b[0]):(right[j]-a[j])/(right[0]-a[0]);
+      return mix(a[j],b[j],smooth(u))+delta*u*(1-u)*((1-u)*m-u*n)
+    })
+  }
+  function runLeg(f,h){
+    const [x,y,angle]=swingFoot(f),ankle=vec(x*168/(runSpeed*scale),h+y);
+    const hip=vec(4*cos(TAU*f),0);
+    const knee=ik(hip,ankle,68,63,-1);
+    // 收腿过支撑脚时提靴，膝盖仍沿原轨迹前送，避免踝点过近使解算突然翻转。
+    ankle.y-=12*pulse(f,.55,.685,.855);
+    return {ankle,knee,hip,angle}
+  }
+  function drawRunnerLeg({hip,knee,ankle,angle},distant){
+    const shade=distant ? .48 : 0;
+    const a=atan2(knee.y-hip.y,knee.x-hip.x),b=atan2(ankle.y-knee.y,ankle.x-knee.x);
+    at(knee,b-PI/2);
+    path('M-33 -5Q-38 23 -26 66H26L33 -5Z',gradient(-33,0,29,0,'#2d1628','#5b3045','#311126'),'#231121',4);
+    ellipse(0,0,33,29,'#3b1b30');end();
+    rig.thigh(hip,a-1.71,.95,.92,shade);
+    rig.boot(ankle,angle,.94,.94,shade)
+  }
+  function pump(shoulder,swing){
+    // 摆臂与同侧的脚反相，前送时屈肘，后摆时拳头不穿过腰带。
+    const elbow=polar(shoulder,77,1.82+1.12*swing);
+    return polar(elbow,64,.23+1.21*swing)
+  }
+  function pose(id,t){
+    const phase=t*TAU/2.8,breath=cos(phase);
+    let x=0,height=168+4*breath,air=0,lean=.025,look=-.035,spin=0,tuck=0,wind=0,ground=0;
+    let near={x:-88,y:0,angle:0},far={x:91,y:0,angle:0};
+    let front=vec(-27,-7),back=vec(92,-35),sword,bow;
+    if(id===0){
+      sword={p:vec(136+3*sin(phase),-65-3*breath),a:(-48+2*sin(phase))*D};
+      look-=.025*breath
+    }
+    if(id===1){
+      const f=t/runPeriod%1,swing=cos(TAU*(f+.04));
+      height=runHeight(f);wind=1;
+      lean=.225+.021*cos(TAU*(2*f-.24));look=-.125-.021*cos(TAU*(2*f-.39));
+      near=runLeg(f,height);far=runLeg((f+.5)%1,height);
+      front=pump(turn(origin,-24,-85,lean),swing);
+      back=pump(turn(origin,36,-87,lean),-swing);
+      ground=runSpeed*t
+    }
+    if(sword){front=polar(sword.p,-23,sword.a);back=polar(sword.p,23,sword.a)}
+    return {x,height,air,lean,look,spin,tuck,wind,near,far,front,back,sword,bow,ground}
+  }
+  function character(id,t,q){
+    const {x,height,lean,look,spin,tuck,near,far,front,back,sword,bow,wind}=q;
+    const clothTime=t;
+    const wobble=sin(clothTime*TAU/(id===0?2.8:.6));
+    const body=(x,y)=>turn(origin,x,y,lean);
+    const neck=body(0,-130);
+    const mid=vec(97*tuck,-61*tuck);
+    at(vec(x+mid.x,-height),spin);
+    c.translate(-mid.x,-mid.y);
+    const shoulder=body(-24,-85),other=body(36,-87);
+    const tail=body(-29,-123);
+    const drag=-spin+.27*sin(spin);
+    rig.tail(tail,-.15+.27*wind+.12*wobble+.17*tuck+drag,.73);
+    rig.cape(tail,-.49+.46*wind+.088*sin(clothTime*TAU/(id===0?2.8:.6)-.9)+.13*tuck+drag,.78);
+    const bAngle=arm(other,back,1);
+    if(!sword&&!bow)hand(back,bAngle);
+    if(near.ankle){
+      drawRunnerLeg(far,true);drawRunnerLeg(near,false)
+    }else{
+      leg(vec(36,-2),{...far,y:far.y+height},true);
+      leg(vec(-35,-1),{...near,y:near.y+height},false);
+    }
+    rig.coat(body(0,-25),lean,1.01);
+    rig.belt(body(0,-30),lean+.05,.92);
+    rig.bottle(body(-60,-34),lean+.23+wind*.29+.09*wobble,.82);
+    // 剑从远肩上方绕出，固定在帽檐后面，避免挥动时前后层突然切换。
+    if(sword){rig.sword(sword.p,sword.a+PI/2,.99);hand(back,sword.a+.41)}
+    rig.head(neck,lean+look,.79);
+    rig.scarf(neck,lean,.995);
+      const a=arm(shoulder,front,1);
+      hand(front,sword?sword.a+.7:a)
+    end()
+  }
+  return {hero(id,t){at(origin,0,scale);character(id,t,pose(id,t));end()}}
+}
+const actors=createHeroMotion(c);
+function path(d,fill,edge,width=1){
+ const p=new Path2D(d);
+ if(fill){c.fillStyle=fill;c.fill(p)}
+ if(edge){c.strokeStyle=edge;c.lineWidth=width;c.stroke(p)}
+}
+function oval(x,y,w,h,color,border,lw=1){
+ c.beginPath();c.ellipse(x,y,w,h,0,0,PI*2);if(color){c.fillStyle=color;c.fill()}
+ if(border){c.strokeStyle=border;c.lineWidth=lw;c.stroke()}
+}
+function halo(x,y,r,color){
+ const g=c.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,color);g.addColorStop(1,"transparent");oval(x,y,r,r,g)
+}
+function grad(y1,y2,...colors){
+ const g=c.createLinearGradient(0,y1,0,y2);colors.forEach((a,i)=>g.addColorStop(i/(colors.length-1),a));return g
+}
+
+function at(x,y,angle=0){
+ c.save();c.translate(x,y);if(angle)c.rotate(angle)
+}
+function end(){c.restore()}
+function line(d,color,weight=1){path(d,null,color,weight)}
+function glint(x,y,r,hue='#fff3bd'){
+ at(x,y);c.scale(r,r);
+ path('M0 -1.3L.21 -.23L1 0L.21 .2L0 1.3L-.2 .2L-1 0L-.2 -.24Z',hue);end()
+}
+const tile=40;
+// 以物件底部的地面中心为 (0,0)，沿用月光林廊图集。
+const stamp=(...a)=>c.drawImage(sprites.ch01_environment,...a);
+function bricks(x,y,w,h){
+ c.save();c.beginPath();c.rect(x,y,w,h);c.clip();
+ c.fillStyle='#0a1829';c.fillRect(x,y,w,h);
+ for(let j=0;j<h;j+=tile)for(let i=j%80?-40:0;i<w;i+=tile*2)
+   stamp(513,578,102,45,x+i,y+j,80.4,tile+.3);
+ c.restore()
+}
+function platform(x,y,n){
+ for(let i=0;i<n;i++)stamp(i===0?1113:i===n-1?1415:1205,480,80,46,x+i*tile,y-4.77,tile+.3,24.38)
+}
+function background(w,h,t,cam){
+ const dx=sin(cam/370+.6),dy=.3,now=t;
+    const cx=w*.5, cy=h*.56-100-8*dy;
+    const span=Math.max(w+110,500);
+    c.save();
+    c.fillStyle='#0d2638'; c.fillRect(0,0,w,h);
+    // 雾林从画面两侧延伸，中央留出原画的月牙和桥。各层独立随镜头偏移。
+    stamp(499,118,123,190,cx-span/2-8*dx,cy-214,span,496);
+    stamp(4,4,362,486,cx-139-14*dx,cy-171-5*dy,252,338);
+    stamp(742,111,234,199,cx-262-26*dx,cy-186-14*dy,482,377);
+    const shade=c.createLinearGradient(0,cy-210,0,cy+240);
+    shade.addColorStop(0,'#081828'); shade.addColorStop(.25,'rgba(8,27,42,.08)');
+    shade.addColorStop(.46,'rgba(24,68,87,.04)'); shade.addColorStop(.70,'rgba(10,33,51,.32)');
+    shade.addColorStop(1,'#0a1c2d'); c.fillStyle=shade; c.fillRect(0,0,w,h);
+    const rim=c.createRadialGradient(cx,cy,65,cx,cy,Math.max(w*.67,255));
+    rim.addColorStop(0,'transparent'); rim.addColorStop(1,'rgba(3,13,27,.72)');
+    c.fillStyle=rim; c.fillRect(0,0,w,h);
+
+    c.fillStyle='#d2ffff';
+    for(let i=0;i<26;i++) {
+      const x=(i*137.1+now*3+w)%w+6*Math.sin(now*.6+i);
+      const y=cy+173-(i*83+now*7)%336;
+      c.globalAlpha=.28+.24*Math.sin(i*11+now*1.7);
+      c.fillRect(x,y,1.4,1.4);
+    }
+    c.restore();
+  }
+
+
+function terrace(y,width,height){
+ const span=Math.ceil(width/80)*80+80;
+ at(0,y);
+ bricks(-span,0,2*span,height);
+ for(let j=-span;j<span;j+=tile){
+  const index=Math.abs(j/40)%3;
+  stamp([1186,1315,1240][index],387,80,77,j,-7.8,40.4,40);
+ }
+ c.fillStyle=grad(3,height,'#0f1a3109','#030b19ce','#030b19f5');
+ c.fillRect(-span,4,2*span,height);
+ end()
+}
+function foreground(w,h){
+ c.save();c.globalAlpha=.62;
+ stamp(1266,244,236,65,-4,h-134,w+8,134);c.restore()
+}
+function caption(text,x,y,col='#ffedbe',font=11){
+ c.save();c.font='bold '+font+'px "Microsoft YaHei",sans-serif';c.textAlign='center';
+ c.strokeStyle='#091322';c.lineWidth=3.2;c.strokeText(text,x,y);c.fillStyle=col;c.fillText(text,x,y);c.restore()
+}
+function hunter(s){
+ at(s.x,0);
+ oval(0,0,18,2.6,'#08192fa6');
+ c.scale(s.facing,1);actors.hero(s.moving?1:0,s.moving?s.walk:s.t);end()
+}
+function drawRangeBar(p){
+ c.fillStyle='#0c0812';c.fillRect(-22,-68,44,5);
+ c.fillStyle='#3ec98e';c.fillRect(-22,-68,44*p,5)
+}
+function choice(w,h){
+ // 只检验真实弹层时机与遮光顺序。遮罩之上没有场景粒子，也不代选奖励。
+ c.fillStyle='#050917a6';c.fillRect(0,0,w,h);
+ at(w/2,h*.48);
+ c.fillStyle='#140f21f5';c.fillRect(-117,-54,234,105);
+ c.strokeStyle='#a17a4d';c.lineWidth=1;c.strokeRect(-116.5,-53.5,233,104);
+ caption('三选一示意  ·  战斗暂停',0,-31,'#ffdf95',13);
+ for(let i=-1;i<=1;i++){
+  at(i*63,10);
+  path('M-20 -30H20L25 -25V25L20 30H-20L-25 25V-25Z',grad(-30,30,'#442339','#291b31'),'#c38b54',1.4);
+  line('M-18 -25H18L20 -22V22L18 25H-18L-20 22V-22Z','#955839');
+  line('M0 -17L12 0L0 17L-12 0Z','#d39a57',1.2);glint(0,0,7,'#f9d28a');end()
+ }
+ end()
+}
+
+
+
+// 来自第一章 Web 更新循环的定向采样。只注入起始状态、随机分支、走位与交互。
+// 每个字段保留改变帧，连续量只存斜率变化点。行走坐标相对物件脚点，1 帧 = 1/60 秒。
+// open 是圣匣结算，used 是血印或试炼碑消耗。掉落只在 [start,end) 内存在。
+// timer 表示角斗剩余秒数，extract 为原始撤离秒数。对照两版共用相同状态。
+const lootTable = {
+ "loot_tree_amber": {
+  "name": "古树琥珀",
+  "value": 7200,
+  "icon": "🟡",
+  "col": "#c084fc"
+ },
+ "loot_unid_chest": {
+  "name": "未鉴定圣物匣",
+  "value": 10000,
+  "icon": "🎁",
+  "col": "#c084fc"
+ },
+ "loot_elf_branch": {
+  "name": "翡翠灵枝",
+  "value": 2400,
+  "icon": "🌱",
+  "col": "#60a5fa"
+ },
+ "red_tree_heart": {
+  "name": "生命古树之心",
+  "value": 95000,
+  "icon": "💚",
+  "col": "#ff3b4e"
+ },
+ "loot_elf_crown": {
+  "name": "精灵王冠",
+  "value": 18000,
+  "icon": "👑",
+  "col": "#fbbf24"
+ }
+};
+const clips=[
+ {"kind":"gold","id":"ground","frames":295,"walk":[[0,-102],[40,-102],[60,-46],[61,-43.2],[171,-43.2],[172,-40],[182,-12],[221,-12],[250,69.2]],"dur":0.85,"prog":[[0,0],[60,0],[110,0.83333333],[111,0],[295,0]],"events":[[0,{"open":false,"dust":60,"bag":0}],[111,{"open":true,"dust":90}],[173,{"bag":1}],[180,{"bag":2}]],"drops":[{"key":"loot_tree_amber","start":111,"x":0,"bob":2.28,"end":173},{"key":"loot_unid_chest","start":111,"x":22,"bob":2.28,"end":180}],"notes":[[173,"+古树琥珀","#c084fc",-37.2,-64,0.9],[180,"+未鉴定圣物匣","#c084fc",-17.6,-64,0.9]]},
+ {"kind":"gold","id":"instant","frames":245,"walk":[[0,-102],[40,-102],[60,-46],[70,-18],[169,-18],[203,77.2]],"dur":0.92,"prog":[[0,0],[60,0],[115,0.91666667],[116,0],[245,0]],"events":[[0,{"open":false,"dust":60,"bag":0}],[116,{"open":true,"dust":90,"bag":1}]],"drops":[{"key":"loot_elf_branch","start":116,"x":0,"bob":3.72,"end":116}],"notes":[[116,"+翡翠灵枝","#60a5fa",-18,-64,0.9]]},
+ {"kind":"gold","id":"intro","frames":241,"walk":[[0,-102],[40,-102],[60,-46],[61,-43.2]],"dur":0.75,"prog":[[0,0],[60,0],[104,0.73333333],[105,0],[241,0]],"events":[[0,{"open":false,"dust":60,"bag":0}],[105,{"open":true,"dust":90}]],"drops":[{"key":"red_tree_heart","start":105,"x":0,"bob":3.72},{"key":"loot_elf_crown","start":105,"x":24,"bob":3.72}]},
+ {"kind":"gold","id":"return","frames":280,"walk":[[0,-102],[40,-102],[60,-46],[61,-43.2],[81,-43.2],[82,-46],[87,-60],[90,-60],[95,-46],[96,-43.2],[182,-43.2],[196,-4]],"dur":0.92,"haste":true,"prog":[[0,0],[60,0],[81,0.455],[95,0.22166667],[127,0.915],[128,0],[280,0]],"events":[[0,{"open":false,"dust":60,"bag":0}],[128,{"open":true,"dust":90}],[184,{"bag":1}]],"drops":[{"key":"loot_elf_branch","start":128,"x":0,"bob":3.72,"end":184}],"notes":[[128,"💨影步疾风·翻滚刷新!","#d8b4fe",-43.2,-68,0.75],[184,"+翡翠灵枝","#60a5fa",-37.6,-64,0.9]]},
+ {"kind":"curse","id":"ground","frames":302,"walk":[[0,-102],[40,-102],[60,-46],[61,-43.2],[186,-43.2],[187,-40],[201,-0.8],[224,-0.8],[248,66.4]],"dur":1,"prog":[[0,0],[60,0],[119,0.98333333],[120,0],[302,0]],"events":[[0,{"open":false,"curse":0,"dust":60,"bag":0}],[120,{"open":true,"curse":5,"dust":105,"bag":1}],[188,{"bag":2}],[196,{"bag":3}]],"drops":[{"key":"loot_elf_crown","start":120,"x":-22,"bob":3.72,"end":120},{"key":"loot_unid_chest","start":120,"x":0,"bob":3.72,"end":188},{"key":"loot_elf_branch","start":120,"x":24,"bob":3.72,"end":196}],"notes":[[120,"☠️深渊血咒·杀5怪解咒!","#ff3b4e",0,-84,1.4],[120,"+精灵王冠","#fbbf24",-43.2,-64,0.9],[188,"+未鉴定圣物匣","#c084fc",-37.2,-64,0.9],[196,"+翡翠灵枝","#60a5fa",-14.8,-64,0.9]]},
+ {"kind":"curse","id":"instant","frames":245,"walk":[[0,-102],[40,-102],[60,-46],[76,-1.2],[172,-1.2],[200,77.2]],"dur":1,"prog":[[0,0],[60,0],[119,0.98333333],[120,0],[245,0]],"events":[[0,{"open":false,"curse":0,"dust":60,"bag":0}],[120,{"open":true,"curse":5,"dust":105,"bag":3}]],"drops":[{"key":"loot_elf_crown","start":120,"x":-22,"bob":3.72,"end":120},{"key":"loot_unid_chest","start":120,"x":0,"bob":3.72,"end":120},{"key":"loot_elf_branch","start":120,"x":24,"bob":3.72,"end":120}],"notes":[[120,"☠️深渊血咒·杀5怪解咒!","#ff3b4e",0,-84,1.4],[120,"+翡翠灵枝","#60a5fa",-1.2,-64,0.9],[120,"+未鉴定圣物匣","#c084fc",-1.2,-64,0.9],[120,"+精灵王冠","#fbbf24",-1.2,-64,0.9]]},
+ {"kind":"curse","id":"full","frames":263,"walk":[[0,-102],[40,-102],[60,-46],[61,-43.2],[186,-43.2],[187,-40],[223,60.8]],"dur":1,"full":true,"prog":[[0,0],[60,0],[119,0.98333333],[120,0],[263,0]],"events":[[0,{"open":false,"curse":0,"dust":60,"bag":0}],[120,{"open":true,"curse":5,"dust":105}]],"drops":[{"key":"loot_elf_crown","start":120,"x":-22,"bob":3.72},{"key":"loot_unid_chest","start":120,"x":0,"bob":3.72},{"key":"loot_elf_branch","start":120,"x":24,"bob":3.72}],"notes":[[120,"☠️深渊血咒·杀5怪解咒!","#ff3b4e",0,-84,1.4]]},
+ {"kind":"spring","id":"heal","frames":248,"walk":[[0,-108],[40,-108],[60,-52],[66,-35.2],[167,-35.2],[218,107.6]],"hp":[[0,949],[60,949],[150,1000],[248,1000]],"events":[[0,{"restored":false}],[61,{"restored":true}],[151,{"restored":false}]]},
+ {"kind":"spring","id":"full","frames":202,"walk":[[0,-108],[40,-108],[60,-52],[66,-35.2],[120,-35.2],[171,107.6]],"hp":1000,"events":[[0,{"restored":false}]]},
+ {"kind":"spring","id":"leave","frames":229,"walk":[[0,-108],[40,-108],[60,-52],[66,-35.2],[100,-35.2],[106,-52],[120,-91.2],[141,-91.2],[155,-52],[161,-35.2]],"hp":[[0,762],[60,762],[105,787.5],[155,787.5],[229,829.43333333]],"events":[[0,{"restored":false}],[61,{"restored":true}],[106,{"restored":false}],[156,{"restored":true}]]},
+ {"kind":"spring","id":"cap","frames":159,"walk":[[0,-108],[40,-108],[60,-52],[66,-35.2]],"hp":[[0,999.8],[60,999.8],[61,1000],[159,1000]],"events":[[0,{"restored":false}],[61,{"restored":true}],[62,{"restored":false}]]},
+ {"kind":"rune","id":"walk","frames":233,"walk":[[0,-106],[45,-106],[60,-64],[61,-62],[64,-53.6],[138,-53.6],[187,83.6]],"events":[[0,{"active":false,"lit":0,"charged":false,"focus":"","pause":false}],[61,{"focus":"rune"}],[62,{"active":true,"lit":1}],[180,{"focus":""}]]},
+ {"kind":"rune","id":"second","frames":196,"walk":[[0,-106],[45,-106],[60,-64],[61,-62],[64,-53.6]],"events":[[0,{"active":false,"lit":1,"charged":false,"focus":"","pause":false}],[61,{"focus":"rune"}],[62,{"active":true,"lit":2,"charged":true}]],"notes":[[62,"🌌 归途星门已唤醒!","#34d399",-59.2,-88.5,1.28333333]]},
+ {"kind":"rune","id":"edge","frames":224,"walk":[[0,-106],[45,-106],[60,-64],[61,-63],[162,-63],[174,-29.4]],"events":[[0,{"active":false,"lit":1,"charged":false,"focus":"","pause":false}],[61,{"focus":"rune"}],[89,{"active":true,"pause":true}],[143,{"pause":false}]]},
+ {"kind":"rune","id":"entry","frames":211,"walk":[[0,-106],[45,-106],[60,-64],[61,-62],[67,-45.2],[117,-45.2],[167,94.8]],"events":[[0,{"active":true,"lit":0,"charged":false,"focus":"","pause":false}],[61,{"focus":"rune"}],[156,{"focus":""}]]},
+ {"kind":"seal","id":"first","frames":228,"walk":[[0,-118],[45,-118],[60,-76],[67,-56.4],[146,-56.4],[152,-40],[159,-20.4]],"events":[[0,{"used":false,"count":0,"boss":false,"variant":false,"focus":"","dust":60,"bag":0}],[61,{"focus":"blood_seal"}],[94,{"used":true,"count":1,"variant":true,"focus":"","dust":105}],[153,{"bag":1}]],"drops":[{"key":"loot_elf_branch","start":94,"x":0,"bob":3.72,"end":153}],"notes":[[94,"🔑血印破除 (1/2)","#fde047",0,-80,1.2],[153,"+翡翠灵枝","#60a5fa",-37.2,-64,0.9]]},
+ {"kind":"seal","id":"last","frames":228,"walk":[[0,-118],[45,-118],[60,-76],[67,-56.4],[146,-56.4],[152,-40],[159,-20.4]],"events":[[0,{"used":false,"count":1,"boss":false,"variant":false,"focus":"","dust":60,"bag":0}],[61,{"focus":"blood_seal"}],[94,{"used":true,"count":2,"boss":true,"focus":"","dust":105}],[153,{"bag":1}]],"drops":[{"key":"loot_elf_branch","start":94,"x":0,"bob":3.72,"end":153}],"notes":[[94,"🔑血印破除 (2/2)","#fde047",0,-80,1.2],[153,"+翡翠灵枝","#60a5fa",-37.2,-64,0.9]]},
+ {"kind":"trial","id":"timer","frames":2048,"walk":[[0,-118],[45,-118],[60,-76],[67,-56.4],[1855,-56.4],[1861,-39.6],[1930,-39.6],[1945,2.4]],"prog":[[0,0],[1858,0],[1885,0.45],[1886,0],[2048,0]],"timer":[[0,0],[93,0],[94,28],[1774,0],[2048,0]],"events":[[0,{"used":false,"wave":0,"spawn":false,"charged":false,"focus":"","pause":false,"open":false,"dust":60,"bag":0}],[61,{"focus":"trial_monolith"}],[94,{"used":true,"wave":1,"focus":""}],[635,{"wave":2}],[1175,{"wave":3}],[1775,{"wave":0,"spawn":true,"charged":true,"pause":true,"dust":160}],[1829,{"pause":false}],[1886,{"open":true,"dust":190,"bag":1}],[1938,{"bag":2}]],"drops":[{"key":"loot_elf_branch","start":1886,"x":0,"bob":3.72,"end":1886},{"key":"loot_elf_branch","start":1886,"x":22,"bob":3.72,"end":1938}],"notes":[[94,"⚔️ 血封角斗厅开启!","#ff4d6d",0,-82,1.2],[635,"⚔️ 角斗厅第 2 波!","#fb923c",-40,-90.5,0.98333333],[1175,"🔥 角斗厅最终波·精英现身!","#ff3352",-40,-90.5,1.08333333],[1775,"🏆 角斗试炼通关·高红圣匣降临!","#fde047",0,-90.5,1.38333333],[1775,"🌌 归途星门已唤醒!","#34d399",-56.4,-88.5,1.28333333],[1886,"+翡翠灵枝","#60a5fa",-39.6,-64,0.9],[1938,"+翡翠灵枝","#60a5fa",-17.2,-64,0.9]]},
+ {"kind":"trial","id":"clear","frames":1515,"walk":[[0,-118],[45,-118],[60,-76],[72,-42.4],[1402,-42.4],[1418,2.4]],"prog":[[0,0],[1263,0],[1264,0.01666667],[1317,0.01666667],[1343,0.45],[1344,0],[1515,0]],"timer":[[0,0],[93,0],[94,28],[1263,8.51666667],[1264,0],[1515,0]],"events":[[0,{"used":false,"wave":0,"spawn":false,"charged":false,"focus":"","pause":false,"open":false,"dust":60,"bag":0}],[61,{"focus":"trial_monolith"}],[94,{"used":true,"wave":1,"focus":""}],[635,{"wave":2}],[1175,{"wave":3}],[1264,{"wave":0,"spawn":true,"charged":true,"pause":true,"dust":160}],[1318,{"pause":false}],[1344,{"open":true,"dust":190}],[1403,{"bag":1}],[1411,{"bag":2}]],"drops":[{"key":"loot_elf_branch","start":1344,"x":0,"bob":3.72,"end":1403},{"key":"loot_elf_branch","start":1344,"x":22,"bob":3.72,"end":1411}],"notes":[[94,"⚔️ 血封角斗厅开启!","#ff4d6d",0,-82,1.2],[635,"⚔️ 角斗厅第 2 波!","#fb923c",-40,-90.5,0.98333333],[1175,"🔥 角斗厅最终波·精英现身!","#ff3352",-40,-90.5,1.08333333],[1264,"🏆 角斗试炼通关·高红圣匣降临!","#fde047",0,-90.5,1.38333333],[1264,"🌌 归途星门已唤醒!","#34d399",-42.4,-88.5,1.28333333],[1403,"+翡翠灵枝","#60a5fa",-39.6,-64,0.9],[1411,"+翡翠灵枝","#60a5fa",-17.2,-64,0.9]]},
+ {"kind":"gate","id":"left","frames":233,"walk":[[0,100],[92,100],[103,69.2],[104,68],[106,62.4],[161,62.4],[179,112.8]],"entry":true,"events":[[0,{"lit":0,"charged":false,"focus":"rune"}]]},
+ {"kind":"gate","id":"right","frames":224,"walk":[[0,-92],[85,-92],[94,-68],[96,-62.4],[153,-62.4],[165,-96]],"face":-1,"events":[[0,{"lit":1,"charged":false,"focus":""}]]},
+ {"kind":"gate","id":"wake","frames":327,"walk":[[0,-110],[45,-110],[60,-68],[65,-54],[202,-54],[207,-68],[208,-70.8],[242,-70.8],[243,-68],[250,-48.4]],"loot":true,"extract":[[0,0],[107,0],[206,1.65],[243,0.725],[327,2.125]],"events":[[0,{"lit":0,"charged":false,"focus":""}],[108,{"charged":true}]],"notes":[[108,"🌌 归途星门已唤醒!","#34d399",-54,-88.5,1.28333333]]},
+ {"kind":"gate","id":"intro","frames":218,"walk":[[0,100],[68,100],[80,68],[91,37.2],[138,37.2],[168,121.2]],"entry":true,"events":[[0,{"lit":0,"charged":true,"focus":"rune"}],[168,{"focus":""}]]}
+];
+
+const catalog=[
+ {key:'gold',name:'黄金圣匣',modes:['留地再拾','当帧入包','首局保底','加速折返'],
+  note:'沿用圆盖、金箍和空匣。锁扣在结算帧弹起，金线沿开口亮起，0.22 秒内揭盖。物品已经拾取时不再补画地面奖励。',
+  rule:'脚点距离小于 46 px 开始搜刮，离开后每秒退 1 秒进度。封印或视线阻断会清零。拾取须小于 40 px、路径畅通且背包可容纳。'},
+ {key:'curse',name:'诅咒圣匣',modes:['分批拾取','全部入包','背包已满'],
+  note:'原有箱盖抬起时，正中的菱形封印沿裂缝分开。箱内光、碎片和角色血咒同时起效，读条与风险提示分行。',
+  rule:'小于 46 px 搜刮 1 秒。三个掉落位在匣心左 22 px、正中和右 24 px，各自按小于 40 px 判断拾取。第一章每开一匣，需无伤击杀的怪物数增加 5。'},
+ {key:'spring',name:'精灵月光泉',modes:['回满','满血经过','离开再入','末次补足'],
+  note:'水面保持波纹。角色确实从泉水恢复生命时，水流连向角色，身边出现回复标记。离开或停止回血时立即收起。',
+  rule:'脚点距离小于 52 px 且生命未满，每秒恢复 34 点，按最大生命截断。状态栏保留一位小数便于核查，游戏血条取整。'},
+ {key:'rune',name:'传送石碑',modes:['经过点亮','第二座','边缘按 E','已点亮'],
+  note:'保留灰石与常亮纹。首次点亮立即切换原亮纹，再沿原刻线走一圈短光。只有 E 真正锁定时才提示按键。',
+  rule:'自动激活要求小于 62 px。E 锁定要求小于 64 px，且无更高优先级目标。自动点亮增加野外计数，已亮石碑不会再次计数。'},
+ {key:'seal',name:'深渊血印',modes:['首枚破印','末枚破印'],
+  note:'保留断环、蜡封、铁链和石座。破印帧先断蜡封，锁链向地面松落，石座最后隐去。0.48 秒只控制画面退场。',
+  rule:'小于 76 px 且 E 锁定后一次破除。破印当帧增加 45 基础魔尘并掉落一件。首枚召出异变怪，最后一枚唤醒领主，怪物不在此样稿中演出。'},
+ {key:'trial',name:'猩红试炼碑',modes:['守满 28 秒','第三波清场'],
+  note:'试炼开始就消耗石碑。火盆在试炼期间一直旺燃，完成时即刻熄灭，余烬落到原位新生的黄金圣匣旁。石碑仍留在背后。',
+  rule:'小于 76 px 按 E 开始。第 9 秒和第 18 秒换波，剩余时间耗尽或第三波场内无敌人即完成。通关奖励 100 基础魔尘和一次三选一，原位立即出现黄金圣匣。再搜刮 0.45 秒才开匣。'},
+ {key:'gate',name:'归途星门',modes:['左缘休眠','右缘休眠','唤醒读条','首局常亮'],
+  note:'保留现有门框、门顶星光和光幕。只将普通星门的文字与读条按实测行宽收进屏内。地面圆环、门槛、角色和相邻入口石碑保持原坐标。',
+  rule:'自动点亮两座野外石碑、击杀精英或猎人或领主、进入第二波、完成试炼都能唤醒。普通撤离需携带物品且脚点距离小于 68 px。已验收的携红伏击不在此次回放中。'}
+];
+const specifics={
+ gold:[
+  '高红匣用时 0.85 秒。先停在 43.2 px，再经过 40 px 边界，依次拾取古树琥珀与未鉴定圣物匣。',
+  '普通匣用时 0.92 秒。这次只生成一件翡翠灵枝，在打开的同一帧入包。',
+  '首局保底标记的黄金圣匣用时 0.75 秒。这里只演示生命古树之心和王冠留地，省略引导流程。',
+  '0.92 秒的匣，按暗影潜行者 1.30 倍速度搜刮。中途退到范围外，进度按原速回退，再返回开匣。'],
+ curse:[
+  '停在匣心左侧 43.2 px，左侧王冠直接入包。向右走近之后，再依次收起其余两件。',
+  '开匣时站在三件物品共同的拾取范围内。三个物品当帧入包，地面没有可拾取物。',
+  '背包装满且没有可用空间。即使从匣心经过，三件仍在地面，打开过的箱体不再提示。'],
+ spring:[
+  '生命从 949 恢复到 1000。最后一次确有增量，下一帧回到普通水纹。',
+  '全程 1000 生命，穿过泉心也不出现回复水流。',
+  '生命未满时退出，停在范围外观察生命不变。再进入后立即恢复。',
+  '只欠 0.2 点生命。点选“补足”或用上一帧、下一帧查看唯一的有效回复帧。'],
+ rune:[
+  '恰好 62 px 时已能按 E，但尚未自动激活。再靠近后自动点亮，离开只撤掉 E 提示。',
+  '从 1/2 开始。第二座自动点亮的同一帧，星门从休眠切到已唤醒。',
+  '在 63 px 主动按 E，石碑变亮并打开地图，原逻辑不增加野外计数。示意层停留 0.9 秒后返回，不执行瞬移。',
+  '已激活的石碑入镜直接显示常亮纹。靠近或离开时不重播点亮。'],
+ seal:[
+  '从 0/2 到 1/2。保留真实掉落点，等开裂和退场结束后再走近拾取。',
+  '从 1/2 到 2/2，领主在王座房间苏醒。深渊血印无需符石，和密藏入口的古神血印封印是两种物件。'],
+ trial:[
+  '保留完整计时，可点动作节点跳到通关。完成时站在 46 px 外，关闭选择层并走近后才开始搜刮。',
+  '定向清空第三波房内敌人。站在 42.4 px 处，通关当帧已累积 1 帧搜刮，暂停时保持进度。'],
+ gate:[
+  '按入口实距摆放。石碑在星门右侧 56 px，月光泉在右侧 192 px。初始脚点在星门右侧 100 px。',
+  '深殿撤离点贴近右边，已有一座野外石碑点亮。走进范围也不会开始充能或读条。',
+  '已携带普通战利品。进入第二波即开始读条，光幕独立展开。退到 68 px 时开始回退，重新走近继续。仅看开始和折返。',
+  '首次引导局的星门一开始就已激活，空包靠近不会读条。只核对初始外观与提示。']
+};
+function sample(points,f){
+ if(!Array.isArray(points))return points??0;
+ const i=points.findLastIndex(([k])=>f>=k);
+ const [first,a]=points[i],next=points[i+1];
+ return next?a+(next[1]-a)*(f-first)/(next[0]-first):a
+}
+// 事件边界直接取样，不把开启进度当作开盖动画的时钟。
+function buildTrack(q){
+ const frames=[],state={},since={};
+ let facing=q.face||1,cam=q.walk[0][1],walk=0,tick=0;
+ for(let f=0;f<=q.frames;f++){
+  const change=q.events.find(([n])=>f===n)?.[1];
+  if(f&&(!state.pause||change?.pause===false))tick++;
+  if(change)for(const [key,v] of Object.entries(change)){
+   state[key]=v;
+   if(f&&v)since[key]=tick
+  }
+  const prev=frames.at(-1),x=sample(q.walk,f),dx=prev?x-prev.x:0;
+  const moving=abs(dx)>.02;
+  if(moving){facing=Math.sign(dx);walk+=abs(dx)/168}
+  if(f&&!state.pause)cam+=(x+28*facing-cam)*.125;
+  const timer=sample(q.timer,f),prog=sample(q.prog,f),hp=sample(q.hp,f),extract=sample(q.extract,f);
+  const age=key=>since[key]===undefined?Infinity:(tick-since[key])/60;
+  const drops=(q.drops||[]).filter(d=>d.start<=f&&(d.end==null||f<d.end));
+  frames.push({...state,f,t:tick/60,x,moving,facing,cam,walk,timer,prog,hp,extract,drops,
+    dur:q.dur??.45,age:age('open'),crack:age('used'),light:age('active'),finish:age('spawn'),wake:age('charged'),flow:age('restored')})
+ }
+ return frames
+}
+
+
+// 可切换的同帧对照。沿用月光林廊图集的 Web 切片、尺寸和原时序。
+// 只把全局战斗状态替换成回放字段。常态与已达标动作供两种表现共用。
+function gallery(s,old){
+  const now=s.t,charged=s.charged,gateStart=now-s.wake;
+  function glow(x,y,r,color,strength) {
+    const g=c.createRadialGradient(x,y,0,x,y,r);
+    g.addColorStop(0,color); g.addColorStop(1,'transparent');
+    c.save(); c.globalAlpha*=strength; c.fillStyle=g;
+    c.fillRect(x-r,y-r,r*2,r*2); c.restore();
+  }
+  function caption(text,x,y,color,size=10) {
+    c.save(); c.textAlign='center'; c.font='bold '+size+'px "KaiTi", sans-serif';
+    c.strokeStyle='rgba(6,15,27,.87)'; c.lineWidth=3; c.lineJoin='round';
+    c.strokeText(text,x,y); c.fillStyle=color; c.fillText(text,x,y); c.restore();
+  }
+  function gate(x,y,ambush) {
+    c.save(); c.translate(x,y);
+    stamp(1126,757,182,178,-43,-82,86,85);
+    if (charged) {
+      const age=now-gateStart, rise=Math.min(1,Math.max(0,(age-.13)/.46));
+      glow(0,-70,age<.35?23:13,'#ffdf82',.72+.18*Math.sin(now*4));
+      if (rise>0) {
+        c.save(); c.beginPath(); c.rect(-15,-7-57*rise,30,57*rise); c.clip();
+        stamp(1319,757,182,178,-43,-82,86,85);
+        for(let i=0;i<8;i++) {
+          const t=(now*.48+i*.37)%1;
+          c.fillStyle='rgba(210,255,255,'+Math.sin(t*Math.PI)+')';
+          c.fillRect(Math.sin(i*14+now)*11,-8-44*t,1.3,2.3);
+        }
+        c.restore();
+        glow(0,-11,29,'#41e6ff',.4+.1*Math.cos(now*3));
+        c.fillStyle='#c1ffff'; c.fillRect(-13,-8,26,1);
+      }
+    }
+    c.strokeStyle=ambush?'#ff4d6d':charged?'#72eadc':'#8799b6';
+    c.lineWidth=1.5; c.beginPath(); c.ellipse(0,-2,38+Math.sin(now*4)*5,7,0,0,Math.PI*2); c.stroke();
+    c.restore();
+  }
+  function rune(r,x,y) {
+    c.save();
+    if(!r.active) c.filter='grayscale(.96) brightness(.55)';
+    stamp(530,781,146,153,x-26,y-53,52,55); c.restore();
+    if(r.active) glow(x,y-28,24,'#45efff',.35+.2*Math.sin(now*3));
+    if(old)caption(r.active?'🔷传送石碑(E)':'◇未激活石碑',x,y-66,r.active?'#a9edff':'#c0bcc4');
+  }
+  function chest(cursed,age) {
+    const u=cursed?195:26, v=cursed?821:834, w=cursed?148:163;
+    const seam=cursed?883:886, scale=cursed ? .39 : .35;
+    const x=-w*scale/2, y=-(930-seam)*scale;
+    const lift=1-Math.pow(1-Math.min(1,age/.22),3);
+    if(lift) {
+      c.globalAlpha=1-.53*lift;
+      c.fillStyle='#0c101e'; c.fillRect(x+5,y-10*lift,w*scale-10,10*lift+2);
+    }
+    stamp(u,seam,w,933-seam,x,y,w*scale,(933-seam)*scale);
+    stamp(u,v,w,seam-v,x,y-(seam-v)*scale-9*lift,w*scale,(seam-v)*scale);
+    const col=cursed?'#ff3276':'#ffe28b';
+    if(!age) {
+      glow(cursed?5:6,y,12,col,.45+.28*Math.sin(now*4));
+      if(cursed&&old) {
+        caption('☠️ 诅咒圣匣',0,-57,'#ff94a1',11);
+        caption('高爆大红 · 无伤杀5怪解咒',0,-45,'#f0abfc',9);
+      }
+    } else if (age<.32) glow(0,y,30,col,1-age/.32);
+  }
+  function seal(age) {
+    if(age>=.48) return;
+    if(age) {
+      const t=age/.48;
+      c.globalAlpha=1-t;
+      for(const side of [-1,1]) {
+        c.save(); c.scale(side,1); c.translate(10*t,7*t*t); c.rotate(t*.27);
+        stamp(795,781,111,154,0,-53,39,55); c.restore();
+      }
+      glow(0,-27,35,'#ff8137',1-t);
+    } else {
+      stamp(684,781,222,154,-39,-53,78,55);
+      glow(0,-27,22,'#ff3d16',.24+.16*Math.sin(now*3));
+      if(old)caption('🔑深渊血印(E) '+s.count+'/'+2,0,-60,'#fdba74');
+    }
+  }
+  function trial(p) {
+    const active=!!s.wave;
+    const done=p.opened&&!active;
+    if(done) c.globalAlpha=.4;
+    // 石身与两侧火盆分开，完成后保留熄火的碑座，奖励仍由游戏生成。
+    stamp(913,886,202,49,-38,-17,76,19);
+    stamp(956,758,128,128,-22,-65,48,48);
+    if(!done) {
+      for(const side of [-1,1]) {
+        const x=side*26, h=(active?22:10)+Math.sin(now*10+side)*1.4;
+        stamp(932,853,25,34,x-5,-16-h,10,h);
+        glow(x,-17-h*.38,h,'#ffa22d',.5);
+      }
+      if(!active&&old) caption('⚔️猩红试炼碑(E)',0,-69,'#ffbbbf');
+    }
+  }
+  function spring(){
+        stamp(349,809,176,125,-35,-48,70,50);
+        glow(0,-18,28,'#43f6e5',.36+.15*Math.cos(now*3));
+        c.strokeStyle='#c1fffa'; c.globalAlpha=.45+.3*Math.cos(now*3);
+        c.beginPath(); c.ellipse(0,-18,13+4*Math.sin(now*2),2,0,0,Math.PI*2); c.stroke();
+        c.globalAlpha=1; if(old)caption('精灵月光泉',0,-53,'#92f8dc');
+  }
+  return {spring,rune,chest,seal,trial,gate}
+}
+
+
+// 盖仍在 0.22 秒抬起 9 px。将锁扣或血咒从盖缝拆开，箱内不保留第二份奖励。
+function unfasten(cursed,a,front=false){
+ const u=cursed?195:26,v=cursed?821:834,w=cursed?148:163;
+ const seam=cursed?883:886,k=cursed? .39:.35,x=-w*k/2,y=-(930-seam)*k;
+ const lift=1-(1-clamp(a/.22))**3;
+ const col=cursed?'#ff4477':'#ffd063',core=cursed?'#ffdfec':'#fff6bd';
+ const lock=cursed?5.5:10,ly=cursed?-19:-16;
+ at(0,0);
+ c.globalAlpha*=1-.53*lift;
+ c.fillStyle='#0c0e1b';c.fillRect(x+5,y-10*lift,w*k-10,10*lift+2);
+ // 切除原图嵌在两片里的锁。匣体和盖各补回被锁遮住的一小段包边。
+ function shell(top){
+  const rise=top?9*lift:0;
+  at(0,-rise);
+  c.clip(new Path2D('M-34 -46H34V5H-34Z M'+(lock-4.7)+' '+(ly-5.6)+'h9.4v11.2h-9.4Z'),'evenodd');
+  if(top)stamp(u,v,w,seam-v,x,y-(seam-v)*k,w*k,(seam-v)*k);
+  else stamp(u,seam,w,933-seam,x,y,w*k,(933-seam)*k);
+  end();
+  c.fillStyle=top?(cursed?'#342e43':'#754233'):(cursed?'#28243b':'#42212a');
+  c.fillRect(lock-4.8,(top?ly-5.8:y)-rise,9.6,top?y-ly+5.9:ly+5.7-y);
+  c.fillStyle=cursed?'#847187':'#cb8231';c.fillRect(lock-5,y-1-rise,10,top?1:1.45)
+ }
+ if(!front)shell(false);shell(true);
+ end();
+ const burn=clamp(1-a/.37);
+ if(burn>0&&!front){
+  at(0,y);c.globalAlpha=burn;
+  halo(1,-5,29,col+'c0');
+  const span=17+6*lift;
+  c.fillStyle=grad(-8*lift,1,col+'00',col+'ad',core);
+  c.fillRect(-span,-8*lift,span*2,8*lift+.1);
+  oval(0,-1,span,1.1,core);end()
+ }
+ if(cursed){
+  const vanish=clamp(1-a/.29);
+  if(vanish){
+   for(const side of [-1,1]){
+    const dx=side*(.5+38*a);
+    at(lock+dx,ly-116*a+385*a*a,side*a*4);
+    c.scale(side,1);c.globalAlpha*=vanish;
+    path('M0 -8L6 -1L2 4L0 9L-1 2L1 0L-.5 -2Z','#791a47','#ff6095',1.1);
+    line('M0 -7L-1 -2L1 0L-1 2L0 8','#ffe2ee',1.2);end()
+   }
+  }
+ }else if(a<.33){
+  at(lock+28*a,ly-207*a+630*a*a,a*5);
+  c.globalAlpha*=clamp((.33-a)*7);
+  stamp(123,869,27,31,-4.7,-5.4,9.45,10.85);end()
+ }
+}
+// 同脚点时只补绘胸口以下的活动盖和锁。下沿让开掉落图标与脚点。
+function chestFront(s,cursed){
+ const cover=clamp((42-abs(s.x))/17);
+ if(!s.open&&(!s.prog||!cover))return;
+ if(s.open&&s.age>=.4)return;
+ c.save();
+ if(s.open){
+  c.globalAlpha=clamp((.4-s.age)/.15)*max(.88*cover,s.drops.length? .78:0);
+  c.beginPath();c.rect(-35,-46,70,23);c.clip();
+  unfasten(cursed,s.age,true)
+ }else{
+  c.globalAlpha=.85*cover;
+  if(cursed)stamp(195,821,148,62,-28.86,-42.51,57.72,24.18);
+  else stamp(26,834,163,52,-28.525,-33.6,57.05,18.2)
+ }
+ c.restore()
+}
+// 只在开盖帧到短暂余光期间描上沿和两角。未拾取的实物和角色保持原位。
+function openingRim(s,cursed){
+ const a=s.age;
+ if(!s.open||a>=.42)return;
+ const r=clamp(a/.22),light=clamp(1-a/.42),sink=1-(1-r)**3;
+ const hue=cursed?'#ff4387':'#ffc34b',pale=cursed?'#ffd6ed':'#fff2ab';
+ at(0,cursed?-18.3:-15.4);
+ for(const side of [-1,1]){
+  at(0,0);c.scale(side,1);
+  c.globalAlpha=light;
+  const x=14+10*sink,y=-1-8*sink;
+  line('M'+(x-7)+' '+y+'L'+(x+1)+' '+y+'l2 3',hue,2.5);
+  line('M'+(x-6)+' '+y+'L'+x+' '+y,pale,1.1);
+  halo(x,y,9,hue+'b8');glint(x,y,3.1,pale);
+  for(let j=0;j<5;j++){
+   const t=a-.019*j;if(t<0)continue;
+   const px=12+j*2.5+(j%2?24:51)*t;
+   const py=-3-(86+(j*39)%94)*t+346*t*t;
+   if(py>9)continue;
+   at(px,py,t*7+j);c.globalAlpha=light;
+   if(cursed)path('M-1 -3L1 -.5L0 3L-1 .5Z',j%2?hue:pale,'#952b51',.45);
+   else glint(0,0,1.3+(j%2)*.7,j%2?hue:pale);
+   end()
+  }
+  end()
+ }
+ end()
+}
+// 月泉只看该帧的正向治疗量。满血、在范围外、补足后的下一帧都只留水面。
+function springFlow(s){
+ if(!s.restored)return;
+ const a=s.flow,m=s.x,dir=m<0?-1:1,span=abs(m);
+ const start=-dir*3,tx=m-dir*4,ty=-28+sin(a*4)*1.5;
+ const arc=(u,side=0)=>{
+  const b=1-u;
+  return [start*b+tx*u+side*4*u*b, -18*b+ty*u-4*b*u*(12+.17*span+side*.4)]
+ };
+ at(0,0);
+ const k=.5+.5*sin(a*9);
+ halo(0,-19,24,'#26e7c9a8');
+ oval(0,-18,14+3*k,2.6,null,'#d4fff7',1.2);
+ for(let side of [-1,1]){
+  c.beginPath();
+  for(let j=0;j<=22;j++){
+   const [x,y]=arc(j/22,side);if(!j)c.moveTo(x,y);else c.lineTo(x,y)
+  }
+  c.strokeStyle=side>0?'#6dffe49c':'#69ffe24b';c.lineWidth=side>0?1.2:2.7;c.stroke()
+ }
+ for(let j=0;j<7;j++){
+  const u=(a*1.95+(j+.6)/7)%1,[x,y]=arc(u,j%2?1:-1);
+  const p=.55+sin(PI*u)*.6;
+  halo(x,y,4*p,'#45ffc7ae');oval(x,y,p,p*1.3,'#defff9')
+ }
+ halo(tx,ty,14,'#32ee9588');
+ // 留开角色面部，回复记号贴在靠泉的一侧。
+ at(m-dir*13,-38-3*k);
+ path('M-1.6 -5H1.6V-1.6H5V1.6H1.6V5H-1.6V1.6H-5V-1.6H-1.6Z','#adffd2','#095449',1.5);end();end()
+}
+// 原刻纹立即点亮，短光沿石上的折线流动。已亮入镜时 light 为 Infinity。
+function ignition(s){
+ if(!s.active||s.light>=.56)return;
+ const u=clamp(s.light/.56),t=ease(u),trail=sin(PI*u);
+ const points=[[-4,-14],[-5,-27],[6.2,-37],[8,-27],[.2,-20],[-2,-26],[3,-30],[4,-27],[1,-25]];
+ at(0,0);c.globalAlpha=clamp((1-u)*3);
+ const r=t*(points.length-1),i=min(points.length-2,Math.floor(r)),mix=r-i;
+ const x=points[i][0]*(1-mix)+points[i+1][0]*mix,y=points[i][1]*(1-mix)+points[i+1][1]*mix;
+ c.beginPath();c.moveTo(...points[0]);
+ for(let j=1;j<=i;j++)c.lineTo(...points[j]);c.lineTo(x,y);
+ c.strokeStyle='#28ebff73';c.lineWidth=4;c.stroke();
+ c.strokeStyle='#daffff';c.lineWidth=1.45;c.stroke();
+ halo(x,y,11,'#68f8ffdd');glint(x,y,2.8,'#f1ffff');
+ for(const side of [-1,1]){
+  const off=side*(13+u*5);
+  line('M'+off+' '+(-8-31*t)+'l0 '+(-7*trail),'#9affff',1);
+  oval(off,-9-31*t,1,1,'#edffff')
+ }
+ oval(0,-3,12+u*17,3+u*2,null,'#90f5ff',.9);
+ end()
+}
+
+
+// 破印分开保留石座、锁链和两侧各自的原纹理。锁链绕底座外侧落下。
+const ringCut='M-1 -58L2 -46L-1 -38L2 -34L-2 -27L2 -24L-1 -19L1 -14L-2 -5';
+const sealMasks=[-1,1].map(side=>{
+ const edge=41*side;
+ const chain=new Path2D(side<0?'M-16 -31L-11 -26L-19 -13L-29 -4L-35 -7L-24 -18Z':'M16 -31L11 -26L19 -13L29 -4L35 -7L24 -18Z');
+ const ring=new Path2D(ringCut+'L'+edge+' -5L'+edge+' -58Z');
+ ring.addPath(chain);
+ return {side,chain,ring}
+});
+function bloodBreak(a){
+ if(a>=.48)return;
+ const t=a/.48,b=clamp((t-.05)/.95),out=1-(1-b)**2;
+ const drawSeal=()=>stamp(684,781,222,154,-39,-53,78,55);
+ at(0,0);c.globalAlpha=clamp((1-t)*2.5);
+ at(0,0);c.beginPath();c.rect(-40,-5,80,8);c.clip();drawSeal();end();
+ for(const {side,chain,ring} of sealMasks){
+  at(side*(.45+10*out),min(7,7*t*t),side*out*.16);
+  c.globalAlpha=1-ease((t-.15)/.85);
+  c.clip(ring,'evenodd');drawSeal();
+  if(t<.68)line(ringCut,'#ff8134',4*(1-t));
+  if(t<.42)line(ringCut,'#fff5b8',1.6*(1-t));
+  end();
+  const bx=side*30;
+  at(bx,-6,side*min(1,t*t*3.2)*.91);
+  c.globalAlpha=1-ease((t-.38)/.62);
+  c.translate(-bx,6);c.clip(chain);drawSeal();end()
+ }
+ halo(0,-27,28,'#ff5a2599');end()
+}
+function brokenLinks(a){
+ if(a>=.48)return;
+ const t=a/.48;
+ at(0,0);c.globalAlpha=clamp(1-t*t);
+ for(const side of [-1,1]){
+  at(0,0);c.scale(side,1);
+  for(let j=0;j<3;j++){
+   const b=clamp((a-.022*j)/.42);
+   const x=15+4*j+(19-3*j)*b;
+   const y=min(-2,-27+5*j-(21+39*j)*b+126*b*b);
+   at(x,y,(j%2?1.4:-.6)+b*4);
+   oval(0,0,2.8,1.35,null,'#281621',2.2);oval(0,0,2.8,1.35,null,'#dcaa72',1);
+   end()
+  }
+  for(let j=0;j<5;j++){
+   const x=6+17*t+(j%3)*6,y=-27-(4+j*5)*t+(9+j*7)*t*t;
+   at(x,y,1+t*(3+j));
+   path('M-1 -3L1 -1L1 2L-1 4Z',j%2?'#b32222':'#ff6437','#ffc079',.55);end()
+  }
+  end()
+ }
+ end()
+}
+// 不延迟生成奖励。只在完成转场的两侧补上火盆熄灭后的余烬，保留已使用的碑座。
+function quench(a){
+ if(a>=.62)return;
+ const t=a/.62;
+ for(const side of [-1,1]){
+  at(0,0);c.scale(side,1);
+  at(26,-16);
+  c.globalAlpha=clamp(1-t);
+  halo(0,0,9,'#ff8738ac');
+  line('M-5 0H5','#ffd286',1.6);
+  for(let j=0;j<2;j++){
+   at(2*j,-1-19*t,.2*sin(8*t+3*j));
+   c.strokeStyle='rgba(220,235,237,'+(.48*sin(PI*t))+')';c.lineWidth=1.2+j;
+   c.beginPath();c.moveTo(0,0);c.bezierCurveTo(-5+3*j,-9,8,-10,3+j*3,-20);c.stroke();end()
+  }
+  for(let j=0;j<8;j++){
+   const k=t-j*.033;if(k<0)continue;
+   const x=sin(j*1.88)*(3+k*9)-(j%2?15:8)*k;
+   const y=-4-1.5*j-k*(14+2*j)+38*k*k;
+   if(y>5)continue;
+   glint(x,y,1+(j%3)*.28,j%2?'#ffbd56':'#fff7a9')
+  }
+  end();end()
+ }
+}
+
+
+// 同一幅图中只收进文字和读条。物件、交互脚点和掉落世界坐标均不收进。
+function fitted(x,w,v){
+ return max(v.left+5+w*.5,min(v.right-5-w*.5,x))
+}
+function panel(x,y,w,h,edge,fill='#0d1321ed'){
+ at(x,y);
+ const r=w/2,b=h/2;
+ c.beginPath();c.moveTo(-r+4,-b);c.lineTo(r-4,-b);c.lineTo(r,-b+4);c.lineTo(r,b-4);
+ c.lineTo(r-4,b);c.lineTo(-r+4,b);c.lineTo(-r,b-4);c.lineTo(-r,-b+4);c.closePath();
+ c.fillStyle=fill;c.fill();c.strokeStyle=edge;c.lineWidth=.9;c.stroke();end()
+}
+function objectHint(name,x,y,active,hue,v){
+ c.save();c.font='bold 11px "Microsoft YaHei",sans-serif';
+ const w=c.measureText(name).width+(active?31:5),px=fitted(x,w,v);
+ if(active){
+  panel(px,y,w,18,'#d39c53');
+  at(px-w/2+11,y);
+  path('M-7 0L-4 -6H5L7 0L5 6H-4Z','#70472c','#f8c468',.8);
+  caption('E',0,3.5,'#ffe394',10);end();
+  caption(name,px+8,y+4,'#ffebbd',11);
+  at(x,y+12);path('M-3 -1H3L0 2Z','#fad676','#4e2915',.7);end()
+ }else caption(name,px,y+3,hue,11);
+ c.restore()
+}
+function gateText(s,q,v){
+ const label=q.entry?'入口撤离点':'深殿撤离点',sleep=!s.charged;
+ const a=sleep?'🔒 '+label+'·充能休眠中':'🌌 '+label+'·归途星门';
+ const b=sleep?'点亮2野外石碑('+s.lit+'/2)或斩1精英唤醒':q.loot?'▲ 站入光圈读条撤离 ▲':'(拾取战利品后站立撤离)';
+ let x=0;
+ c.save();c.textAlign='center';
+ if(before){
+  c.shadowColor='#040b16';c.shadowBlur=4;c.font='bold 12px "KaiTi",serif';c.fillStyle=sleep?'#cbd5e1':'#6ee7b7';c.fillText(a,0,-102);
+  c.font='bold 10px sans-serif';c.fillStyle=sleep?'#94a3b8':q.loot?'#fde047':'#a7f3d0';c.fillText(b,0,-88)
+ }else{
+  // 按实际中文字体量行宽，贴边也不缩小字号。
+  const title=label+(sleep?' · 休眠':' · 归途星门');
+  const sub=sleep?'点亮石碑 '+s.lit+'/2 或击杀精英':q.loot?'站入光圈读条撤离':'拾取战利品后站立撤离';
+  c.font='bold 12px "Microsoft YaHei",sans-serif';
+  const head=c.measureText(title).width;
+  c.font='bold 10px "Microsoft YaHei",sans-serif';
+  const width=max(88,head,c.measureText(sub).width)+14;
+  x=fitted(0,width,v);
+  const edge=sleep?'#a6b1cc':'#69d9ae';
+  panel(x,-103,width,32,sleep?'#657492':'#599b8d','#091321e5');
+  caption(title,x,-106,sleep?'#eef0fc':'#8ffada',12);
+  caption(sub,x,-92,sleep?'#c7d2e2':q.loot?'#ffdf83':'#c1ffec',10);
+  const tip=max(x-width/2+6,min(0,x+width/2-6));
+  at(tip,-86);path('M-3 -1L0 2L3 -1Z',edge,'#0c1022',.7);end()
+ }
+ if(s.extract>0&&abs(s.x)<72){
+  const y=before?-122:-130;
+  c.fillStyle='#0c0812';c.fillRect(x-44,y,88,8);
+  c.fillStyle='#fde047';c.fillRect(x-44,y,88*clamp(s.extract/6),8)
+ }
+ c.restore()
+}
+function keyTarget(s,q){
+ if(!s.focus)return;
+ const x=q.kind==='gate'?56:0;
+ at(x,-34);
+ c.strokeStyle='#fde047';c.lineWidth=2.2;
+ c.beginPath();c.arc(0,0,22+sin(s.t*6)*3,0,2*PI);c.stroke();
+ if(before){
+  c.fillStyle='#0c0812';c.fillRect(-11,-34,22,14);
+  c.strokeStyle='#fde047';c.lineWidth=1.2;c.strokeRect(-11,-34,22,14);
+  c.fillStyle='#fde047';c.font='bold 10px sans-serif';c.textAlign='center';c.fillText('E',0,-23)
+ }
+ end()
+}
+function prompt(s,q,v){
+ if(before)return;
+ const k=q.kind;
+ if(k==='rune'||q.entry){
+  const o=k==='rune'?0:56,lit=k==='rune'?s.active:true;
+  objectHint(lit?'传送石碑':'未激活石碑',o,q.entry?-68:-91,!!s.focus,lit?'#a9edff':'#d2cfdc',v)
+ }
+ if(k==='spring'||q.entry){
+  const offset=q.entry?192:0;
+  if(offset>v.left-6&&offset<v.right+6){
+   const inside=abs(s.x-offset)<52;
+   objectHint(inside&&k==='spring'?(s.restored?'月光泉 · 回复中':'月光泉 · 已满'):'精灵月光泉',offset,-93,false,'#aeffeb',v)
+  }
+ }
+ if(k==='seal'&&!s.used)objectHint('深渊血印 '+s.count+'/2',0,-91,!!s.focus,'#ffc48b',v);
+ if(k==='trial'&&!s.used)objectHint('猩红试炼碑',0,-91,!!s.focus,'#ffbbbf',v);
+ if(k==='curse'&&!s.open){
+  const px=fitted(0,110,v);
+  caption('诅咒圣匣',px,-119,'#ffbfc9',11);
+  caption('无伤杀 5 怪解咒',px,-105,'#f6c9fc',10)
+ }
+ if(s.prog>0&&!s.open){
+  const y=-91,x=fitted(0,50,v);
+  panel(x,y,50,10,'#5b907e');
+  at(x,y+65.5);drawRangeBar(clamp(s.prog/s.dur));end()
+ }
+}
+// 沿用实战的地面图标与标签尺寸。留地、同帧拾取和拾取后的状态均来自记录。
+function ground(s,q,v,front=false){
+ const z=front?v.z:1;
+ c.save();c.scale(1/z,1/z);
+ const labels=[];
+ for(const d of s.drops){
+  const i=lootTable[d.key],red=d.key==='red_tree_heart',gold=i.col==='#fbbf24',purple=i.col==='#c084fc';
+  const x=d.x,col=i.col,y=-18+4*sin(d.bob+(s.f-d.start+(q.kind==='seal'?0:1))*4/60);
+  const h=red?116:gold?72:purple?56:38,w=red?26:gold?14:9;
+  if(!front){
+   at(x,y);c.fillStyle=grad(-h,0,col+'00',col+(red?'cc':'88'));c.fillRect(-w/2,-h,w,h);
+   if(red){
+    c.shadowColor=col;c.shadowBlur=16;c.drawImage(sprites.red_tree_heart,-20,-20,40,40)
+   }else{
+    oval(0,0,10,10,col,'#07050a',2);
+    c.font='12px sans-serif';c.fillStyle='#fff';c.textAlign='center';c.fillText(i.icon,0,4)
+   }
+   end()
+  }
+  if(before===front)continue;
+  const tag=i.name+' 💰'+(i.value>=10000?(i.value/10000).toFixed(1)+'万':i.value.toLocaleString('zh-CN'));
+  c.save();c.font='bold 10px sans-serif';
+  const tw=min(180,c.measureText(tag).width+12);
+  // 提案只把本次开箱或破印的铭牌放在举剑上缘，图标与光柱仍在原层。
+  let tx=before?x:fitted(x*z,tw,v.px),ty=before?y-34:tagFloor(q,z)+.35*(y+18);
+  for(const p of labels)if(abs(tx-p.x)<(tw+p.w)*.5+4&&abs(ty-p.y)<18)ty=p.y-19;
+  labels.push({x:tx,y:ty,w:tw});
+  c.fillStyle='rgba(10,7,18,.88)';c.strokeStyle=col;c.lineWidth=1.3;
+  c.beginPath();c.roundRect(tx-tw/2,ty-11,tw,16,5);c.fill();c.stroke();
+  c.fillStyle=col;c.textAlign='center';c.fillText(tag,tx,ty+1);c.restore()
+ }
+ c.restore()
+}
+function tagFloor(q,z){return -(q.kind==='curse'?92:82)*z-10}
+// 现有角色血咒、全圈冲击和拾取文字只作同帧遮挡参照。
+function bloodCurse(s){
+ if(!s.curse)return;
+ at(s.x,0);c.setLineDash([5,4]);
+ oval(0,-28,34,42,null,'rgba(255,30,66,.95)',3);c.setLineDash([]);
+ c.fillStyle='#ff4d6d';c.font='bold 11px sans-serif';c.textAlign='center';c.fillText('☠️×'+s.curse,0,-80);end()
+}
+function flash(s,q){
+ if(q.kind!=='seal'&&q.kind!=='trial')return;
+ const trial=q.kind==='trial',a=trial?s.finish+1/60:s.crack;
+ const r=trial?190:140,life=trial? .45:.4;
+ if(a>=life)return;
+ c.save();c.globalAlpha=.6*(1-a/life);oval(0,-30,r,r*.48,trial?'#fde047':'#fb923c');c.restore()
+}
+
+
+// 只把同一时刻还可见的消息排进空行。先给地面铭牌留位，再避开上栏。
+// 已经结束的消息不占格，三件同收和错帧拾取也不会被挤到同一条上边界。
+function drawNotes(q,s,frames,v){
+ const notes=[];
+ for(const [n,text,col,x,y,life] of q.notes||[]){
+  if(n>s.f)break;
+  const birth=frames[n],a=s.t-birth.t;
+  if(a>=life)continue;
+  const z=v.z;
+  let ty=y-a*30;
+  if(!before){
+   ty=tagFloor(q,z)-19*birth.drops.length;
+   if(q.kind==='gate')ty=-145*z;
+   if((q.kind==='trial'&&!birth.open)||q.kind==='rune')ty=-111*z;
+   ty-=a*30
+  }
+  notes.push({n,text,col,x,ty,alpha:clamp((life-a)*1.8)})
+ }
+ if(!notes.length)return;
+ if(!before){
+  // 早出现的消息在上方。同一帧中让三项拾取文字排在原血咒提示之上。
+  notes.reverse().sort((a,b)=>a.n-b.n);
+  let bottom=tagFloor(q,v.z)-19*s.drops.length;
+  for(let i=notes.length-1;i>=0;i--){
+   const n=notes[i];n.ty=min(n.ty,bottom);bottom=n.ty-17
+  }
+  let top=v.top;
+  for(const n of notes){n.ty=max(n.ty,top);top=n.ty+17}
+ }
+ for(const {text,col,x,ty,alpha} of notes){
+  c.save();c.font='bold 13px "KaiTi",serif';c.textAlign='center';c.globalAlpha=alpha;
+  let tx=x;
+  if(before){c.fillStyle='#000';c.fillText(text,tx+1,ty+1)}
+  else{
+   c.scale(1/v.z,1/v.z);tx=fitted(x*v.z,c.measureText(text).width,v.px);
+   c.strokeStyle='#0d1123';c.lineWidth=3;c.strokeText(text,tx,ty)
+  }
+  c.fillStyle=col;c.fillText(text,tx,ty);c.restore()
+ }
+}
+function showRadius(s,q){
+ const k=q.kind;
+ const rings=k==='gold'||k==='curse'||(k==='trial'&&s.spawn)?[46]:
+   k==='rune'?[64,62]:k==='gate'?[68]:k==='spring'?[52]:[76];
+ c.save();c.setLineDash([4,3]);c.lineWidth=1;
+ if(!(s.open||k==='seal'&&s.used||k==='trial'&&s.used&&!s.spawn)){
+  for(const [i,r] of rings.entries()){
+   c.strokeStyle=i?'#72fff4':'#ffecaa';
+   c.beginPath();c.arc(0,0,r,0,PI*2);c.stroke()
+  }
+ }
+ for(const d of s.drops){
+  c.strokeStyle='#96e7fb';c.beginPath();c.arc(d.x,0,40,0,PI*2);c.stroke()
+ }
+ c.setLineDash([]);oval(0,0,2.2,2.2,'#80fff0','#0a1a25');oval(s.x,0,2.5,2.5,'#fff','#101021',1.2);
+ c.restore()
+}
+function mapCover(w,h){
+ c.fillStyle='#030819ab';c.fillRect(0,0,w,h);
+ at(w/2,h*.49);panel(0,0,224,77,'#9bb684','#161028fc');
+ caption('传送地图示意  ·  战斗暂停',0,-9,'#ffe5a2',13);
+ caption('当前石碑已点亮　·　计数仍为 1/2',0,16,'#a4e8f7',11);end()
+}
+function paintScene(s,q,frames){
+ const k=q.kind,w=stage.width,h=stage.height,base=h*.56+46+(zoom?22:0);
+ const z=zoom?min(2,Math.floor(w/20)/10):1;
+ const cam=zoom?s.x*.28:s.cam;
+ const v={left:cam-w*.5/z,right:cam+w*.5/z,z,top:(h<550?140:h<=675?164:174)-base,px:{left:cam*z-w*.5,right:cam*z+w*.5}};
+ const g=gallery(s,before),cursed=k==='curse';
+ c.save();c.lineJoin='round';c.lineCap='round';c.textAlign='center';
+ c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high';
+ background(w,h,s.t,cam);
+ at(w*.5-cam*z,base);c.scale(z,z);terrace(0,w,h);
+ if(k==='gate'){
+  g.gate(0,0,false);gateText(s,q,v);
+  if(q.entry){
+   g.rune({active:true},56,0);
+   at(192,0);g.spring();end()
+  }
+ }
+ if(k==='rune')g.rune(s,0,0);
+ if(k==='spring')g.spring();
+ if(k==='seal'){
+  c.save();
+  if(!s.used||before)g.seal(s.used?s.crack+.001:0);else bloodBreak(s.crack);
+  c.restore()
+ }
+ if(k==='trial'){
+  c.save();g.trial({opened:s.used});c.restore()
+ }
+ if(cursed||k==='gold'||s.spawn){
+  c.save();
+  if(!s.open||before)g.chest(cursed,s.open?s.age+.001:0);
+  else unfasten(cursed,s.age);
+  c.restore();
+  if(before&&s.prog>0&&!s.open)drawRangeBar(clamp(s.prog/s.dur))
+ }
+ ground(s,q,v);flash(s,q);bloodCurse(s);
+ hunter(s);
+ if(!before){
+  if(k==='gold'||cursed||s.spawn)chestFront(s,cursed);
+  if(s.open)openingRim(s,cursed);
+  if(k==='spring')springFlow(s);
+  if(k==='rune')ignition(s);
+  if(k==='seal'&&s.used)brokenLinks(s.crack);
+  if(s.spawn)quench(s.finish)
+ }
+ if(!before)ground(s,q,v,true);
+ keyTarget(s,q);prompt(s,q,v);
+ drawNotes(q,s,frames,v);
+ if(debug)showRadius(s,q);
+ end();foreground(w,h);
+ if(s.pause)(k==='rune'?mapCover:choice)(w,h);
+ c.restore()
+}
+
+function makeMarks(q,frames){
+ const a=[],k=q.kind,id=q.id,first=test=>frames.findIndex(test);
+ const add=(n,label)=>{if(n>=0&&n<=q.frames)a.push([n,label])};
+ const open=first(s=>s.open),light=first(s=>s.active),broken=first(s=>s.used);
+ if(k==='gold'||k==='curse'){
+  add(0,'待机 · 箱盖闭合');
+  add(60,'46 px 边界 · 尚未开始');
+  if(q.haste){add(82,'退出 · 进度开始回退');add(96,'重新进入 · 从剩余进度加速')}
+  else add(Math.floor((open+60)/2),'搜刮中 · 还没有掉落');
+  add(open,k==='curse'?'破咒印 · 三件结算，血咒生效':'锁扣弹起 · 结算与掉落同一帧');
+  add(open+7,'开盖中段 · 对照遮挡');
+  add(open+14,'盖升至顶 · 仅留空匣');
+  if(q.full)add(201,'穿过匣心 · 三件仍留地');
+  else{
+   if(id==='ground')add(k==='gold'?172:187,'40 px 边界 · 匣心物品仍留地');
+   const end=q.drops.at(-1).end;
+   if(end&&end>open)add(end,'最后一件入包')
+  }
+  add(q.frames-14,'空匣留场 · 不可再搜刮')
+ }
+ if(k==='spring'){
+  add(60,'52 px 边界 · 只有水纹');
+  add(61,id==='cap'?'补足 0.2 点 · 唯一有效帧':id==='full'?'已满 · 不触发回复':'进入泉边 · 首帧回复');
+  if(id==='cap')add(62,'水流收起 · 没有继续增加');
+  if(id==='full')add(133,'穿过泉心 · 生命不变');
+  if(id==='heal'){add(109,'有效回复 · 水流指向角色');add(150,'补至 1000 · 最后一次回复');add(151,'满血待机 · 回复水流结束')}
+  if(id==='leave'){add(105,'退出前的最后一次回复');add(106,'回到 52 px · 停止回复');add(145,'范围外 · 生命保持不变');add(156,'再次进入 · 回复重启')}
+ }
+ if(k==='rune'){
+  add(0,id==='entry'?'已激活入镜 · 不重播':'未激活 · 暗刻纹');
+  add(60,'64 px · E 尚不可用');
+  add(61,id==='edge'?'63 px · 可以按 E':'62 px · 可按 E，未自动激活');
+  if(light>0){
+   add(light,id==='edge'?'按 E 点亮 · 地图暂停':id==='second'?'点亮第二座 · 星门同时唤醒':'点亮 · 计数增加');
+   if(id==='edge')add(143,'返回地牢 · 计数未增加');
+   add(id==='edge'?156:77,'刻线过光 · 保留可用状态')
+  }
+  if(id==='walk'||id==='entry')add(first(s=>s.f>70&&!s.focus),'离开 · 只撤掉 E 提示')
+ }
+ if(k==='seal'){
+  add(60,'76 px · 尚不能交互');add(61,'进入范围 · E 锁定血印');
+  add(broken,id==='first'?'破印 · 1/2 与掉落':'破印 · 2/2 与领主唤醒');
+  add(broken+7,'蜡封分离 · 链节松脱');add(broken+17,'石环分开 · 链节落下');
+  add(broken+29,'血印退场 · 奖励仍在');add(153,'靠近 · 物品入包')
+ }
+ if(k==='trial'){
+  const spawn=first(s=>s.spawn);
+  add(61,'试炼未开始 · E 可用');add(broken,'第 1 波 · 已消耗，火盆升高');
+  add(first(s=>s.wave===2),'第 2 波 · 继续燃烧');add(first(s=>s.wave===3),'第 3 波 · 继续燃烧');
+  add(spawn-1,id==='clear'?'清空前 · 时间尚未耗尽':'最后一次计时更新前');
+  add(spawn,'通关 · 熄火、生成圣匣、暂停');
+  add(spawn+54,'退出三选一 · 余烬消散');
+  add(open-8,'搜刮新圣匣 · 原碑留场');add(open,'开匣 · 圣匣奖励另行结算')
+ }
+ if(k==='gate'){
+  add(0,sleepName(id));
+  if(id==='wake'){
+   add(60,'68 px · 尚未进圈');add(107,'圈内休眠 · 不读条');add(108,'第二波唤醒 · 立即读条');add(128,'门内光幕上升');add(207,'退到 68 px · 进度回落');add(244,'重新进入 · 沿用剩余进度')
+  }else{
+   add(55,'镜头稳定 · 对照左右裁字');
+   add(id==='right'?96:id==='left'?106:91,id==='intro'?'进入光圈 · 空包不撤离':'进入光圈 · 休眠不读条');
+   add(q.frames-15,'离开 · 再看靠边标签')
+  }
+ }
+ return a
+}
+function sleepName(id){
+ return id==='intro'?'初始常亮 · 无开门动画':id==='wake'?'带普通战利品靠近':'休眠 · 当前充能计数'
+}
+function status(s,q){
+ const k=q.kind,dist=Number(abs(s.x).toFixed(1))+' px';
+ const count='地面 '+s.drops.length+'　入包 '+s.bag;
+ const info=q.dur?'魔尘 '+s.dust+(q.full?'　满包':'　入包 '+s.bag):'';
+ if(k==='gold'||k==='curse'){
+  if(s.open)return [s.age<.22?'开盖中':'已开启',info,count+(q.full?' · 无可用空间':s.curse?' · 血咒剩 '+s.curse:' · 奖励已结算')];
+  if(s.prog>0){
+   const back=abs(s.x)>=46;
+   const speed=back?'原速回退 · ':q.haste?'1.30 倍 · ':'';
+   return [back?'离开范围':'搜刮 '+Math.floor(clamp(s.prog/s.dur)*100)+'%',info,speed+s.prog.toFixed(2)+' / '+s.dur.toFixed(2)+' 秒 · 未结算']
+  }
+  return ['匣盖闭合',info,'脚点 '+dist+' · 小于 46 px 开始搜刮']
+ }
+ if(k==='spring'){
+  const full=s.hp>=1000,inside=abs(s.x)<52;
+  return [s.restored?'有效回复':inside&&full?'生命已满':'水面待机','生命 '+s.hp.toFixed(1)+' / 1000',
+   s.restored?(full?'最后一帧 · 仅补到生命上限':'回复中 · 每秒 34 点生命'):inside?'生命没有增加 · 只保留水纹':'脚点 '+dist+' · 小于 52 px 生效']
+ }
+ if(k==='rune')return [s.pause?'地图暂停':s.active?'已点亮':'未激活','野外 '+s.lit+'/2　星门'+(s.charged?'已醒':'休眠'),
+  s.pause?'按 E 激活 · 计数未增加':s.focus?(s.active?'E 可打开地图 · 已亮不重复充能':dist+' · 可按 E，尚未自动点亮'):'脚点 '+dist+' · 未锁定石碑'];
+ if(k==='seal')return [!s.used?s.focus?'可破印':'血印完整':s.crack<.48?'血印断开':'血印已除',
+  '血印 '+s.count+'/2　魔尘 '+s.dust,!s.used?'脚点 '+dist+' · 小于 76 px 可按 E':
+  (s.boss?'领主已苏醒':'异变怪已生成')+' · '+(s.bag?'物品已入包':'物品留地')];
+ if(k==='trial'){
+  if(s.spawn)return [s.pause?'通关暂停':s.open?'圣匣已开':s.prog?'搜刮圣匣':'试炼完成','魔尘 '+s.dust+'　星门已醒',
+   s.pause?(s.prog>0?'三选一暂停 · 已搜刮 '+s.prog.toFixed(3)+' 秒':'原位生成黄金圣匣 · 等待三选一'):s.open?count+' · 试炼碑已用尽':s.prog?'圣匣进度 '+s.prog.toFixed(3)+' / 0.45 秒':'碑座熄火 · 黄金圣匣可搜刮'];
+  return [s.wave?'第 '+s.wave+' / 3 波':s.focus?'可挑战':'试炼待机',s.wave?(s.timer<.05?'剩余不足 0.1 秒':'剩余 '+s.timer.toFixed(1)+' 秒'):'魔尘 '+s.dust,
+   s.wave?'火盆旺燃 · 试炼未结束':'脚点 '+dist+' · 小于 76 px 可按 E']
+ }
+ const stats=s.charged?(q.loot?s.extract.toFixed(2)+' / 6.00 秒':'空背包'):'野外石碑 '+s.lit+'/2';
+ return [!s.charged?'星门休眠':s.extract>0?abs(s.x)<68?'站立撤离':'进度回退':'已唤醒',stats,'脚点 '+dist+' · '+(!s.charged?'休眠时不读条':!q.loot?'空包不读条':abs(s.x)<68?'普通撤离读条':'已离开撤离范围')]
+}
+
+const nav=[...document.querySelectorAll('nav button:not(#reference)')],slider=$('input'),play=$('#play');
+let index=0,mode=0,frame=0,seq,clip,ready=false,playing=true,slow=false,debug=false,zoom=false,before=false,frac=0,last=0;
+function draw(){
+ if(!ready||!seq)return;
+ const s=seq.frames[frame];
+ paintScene(s,clip,seq.frames);
+ const [phase,stats,result]=status(s,clip);
+ const reference=before?'现版对照':'独立样稿 V2';
+ for(const [sel,value] of [['#phase',phase],['#stats',stats],['#result',result],['#version',reference],['time',(frame/60).toFixed(2)+' s'],['#play',playing?'暂停':'播放']]){
+  const el=$(sel);if(el.textContent!==value)el.textContent=value
+ }
+ slider.value=frame;
+ const mark=seq.marks.findLastIndex(([f])=>f<=frame);
+ Array.from($('#marks').children).forEach((b,k)=>b.classList.toggle('current',k===mark))
+}
+function updateSize(){
+ const w=stage.clientWidth,h=stage.clientHeight;
+ if(w&&h&&(stage.width!==w||stage.height!==h)){stage.width=w;stage.height=h}
+ draw()
+}
+function syncDetail(){
+ const item=catalog[index],k=item.key;
+ const factor=zoom?min(2,Math.floor(stage.width/20)/10).toFixed(1)+'× 细看':'原寸 · '+stage.width+' px 宽';
+ $('h2').textContent=item.name;$('#kind').textContent=factor;
+ $('#info').textContent=item.note;
+ $('#bounds').textContent=item.rule;
+ $('#context').textContent=specifics[k][mode]+(k==='trial'?'仅回放石碑、圣匣与消息，战斗过程省略。三选一示意暂停 0.9 秒。':'');
+ $('#reference').setAttribute('aria-pressed',before);
+ $('#reference').textContent=before?'回样稿':'看现版';
+ $('figure').classList.toggle('before',before)
+}
+function setup(n){
+ const item=catalog[index];
+ const choices=clips.filter(q=>q.kind===item.key);
+ clip=choices[mode];
+ const frames=buildTrack(clip);
+ seq={frames,marks:makeMarks(clip,frames)};
+ frame=n==null?0:min(n,clip.frames);frac=0;last=performance.now();
+ playing=n==null;
+ nav.forEach((b,i)=>b.setAttribute('aria-pressed',i===index));
+ $('#cases').replaceChildren(...item.modes.map((title,m)=>{
+  const b=document.createElement('button');b.textContent=title;b.setAttribute('aria-pressed',m===mode);
+  b.onclick=()=>go(index,m);return b
+ }));
+ $('#marks').replaceChildren(...seq.marks.map(([n,label])=>{
+  const b=document.createElement('button'),time=document.createElement('span');
+  time.textContent=(n/60).toFixed(2)+' s';b.append(time,label);
+  b.onclick=()=>{seek(n);$('figure').scrollIntoView({block:'start'})};return b
+ }));
+ slider.max=clip.frames;$('#total').textContent=(clip.frames/60).toFixed(2)+' s';
+ syncDetail();draw()
+}
+function seek(n){
+ if(!seq)return;
+ playing=false;frac=0;frame=(n+seq.frames.length)%seq.frames.length;draw()
+}
+function go(i,m){
+ const kind=catalog[i].key,id=clips.filter(q=>q.kind===kind)[m].id;
+ const hash='#'+kind+(m?'/'+id:'');
+ if(location.hash===hash)openPage();else location.hash=hash
+}
+function openPage(){
+ const [route,atFrame]=location.hash.slice(1).split('@'),[k,v]=route.split('/');
+ index=max(0,catalog.findIndex(q=>q.key===k));
+ mode=max(0,clips.filter(q=>q.kind===catalog[index].key).findIndex(q=>q.id===v));
+ if(ready)setup(/^\d+$/.test(atFrame)?Number(atFrame):null)
+}
+nav.forEach((button,i)=>button.onclick=()=>go(i,0));
+$('figure').addEventListener('click',e=>{
+ if(e.target.closest('button')&&stage.height<=innerHeight&&stage.getBoundingClientRect().top<0)$('figure').scrollIntoView({block:'start'})
+});
+window.addEventListener('hashchange',openPage);
+slider.oninput=()=>seek(+slider.value);
+$('#prev').onclick=()=>seek(frame-1);$('#next').onclick=()=>seek(frame+1);
+play.onclick=()=>{playing=!playing;last=performance.now();draw()};
+$('#slow').onclick=e=>{slow=!slow;e.currentTarget.setAttribute('aria-pressed',slow)};
+$('#range').onclick=e=>{debug=!debug;e.currentTarget.setAttribute('aria-pressed',debug);draw()};
+$('#zoom').onclick=e=>{zoom=!zoom;e.currentTarget.setAttribute('aria-pressed',zoom);syncDetail();draw()};
+$('#reference').onclick=()=>{before=!before;syncDetail();draw()};
+function tick(now){
+ if(playing&&!document.hidden){
+  frac+=min(100,max(0,now-last))*(slow ? .03 : .06);
+  if(frac>=1){frame=(frame+Math.floor(frac))%seq.frames.length;frac%=1;draw()}
+ }
+ last=now;requestAnimationFrame(tick)
+}
+new ResizeObserver(()=>{updateSize();if(ready)syncDetail()}).observe(stage);
+Promise.all(['hero_v2_v4','ch01_environment','red_tree_heart'].map(async id=>{
+ const img=new Image();sprites[id]=img;img.src='../../preview/sprites/'+id+'.png';await img.decode()
+})).then(()=>{updateSize();ready=true;openPage();requestAnimationFrame(tick)}).catch(e=>{
+ $('#phase').textContent='样稿载入失败';$('#info').textContent=e.message;console.error(e)
+});
+</script>
+</body>
+</html>
