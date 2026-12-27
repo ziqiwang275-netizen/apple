@@ -988,10 +988,10 @@ export const BLOODLINE_CARDS: BloodlineCardConfig[] = [
 
 // -------------------- 快捷栏战术道具 --------------------
 export const CONSUMABLES: ConsumableConfig[] = [
-    { id: 'item_heal', name: '精灵甘露', icon: '药', costGold: 600, alchemyReqLv: 1, desc: '立刻回复 40% 最大生命值', cooldown: 7 },
-    { id: 'item_smoke', name: '暗影隐雾', icon: '烟', costGold: 1000, alchemyReqLv: 1, desc: '释放 5 秒隐雾，隐身加速并无视监控魔眼', cooldown: 14 },
-    { id: 'item_ward', name: '结界圣石', icon: '石', costGold: 800, alchemyReqLv: 1, desc: '立刻获 +120 魔尘并注满附近符文结界', cooldown: 12 },
-    { id: 'item_escape', name: '归途卷轴', icon: '卷', costGold: 12000, alchemyReqLv: 2, desc: '原地读条 2.5 秒召唤星门立刻撤离！', cooldown: 30 },
+    { id: 'item_heal', name: '精灵甘露', icon: '药', costGold: 2800, alchemyReqLv: 1, desc: '立刻回复 40% 最大生命值', cooldown: 7 },
+    { id: 'item_smoke', name: '暗影隐雾', icon: '烟', costGold: 4500, alchemyReqLv: 1, desc: '释放 5 秒隐雾，隐身加速并无视监控魔眼', cooldown: 14 },
+    { id: 'item_ward', name: '结界圣石', icon: '石', costGold: 3500, alchemyReqLv: 1, desc: '立刻获 +120 魔尘并注满附近符文结界', cooldown: 12 },
+    { id: 'item_escape', name: '归途卷轴', icon: '卷', costGold: 45000, alchemyReqLv: 2, desc: '原地读条 2.5 秒召唤星门立刻撤离！', cooldown: 30 },
 ];
 
 // -------------------- 猎人血脉天赋（6 大均衡流派 + 专属局内技） --------------------
@@ -1033,22 +1033,22 @@ export interface SafeBoxTierConfig {
 
 export const BAG_TIERS: BagTierConfig[] = [
     { lv: 1, cols: 4, rows: 5, costGold: 0, name: '初始行囊' },
-    { lv: 2, cols: 5, rows: 5, costGold: 15000, name: '秘银行囊' },
-    { lv: 3, cols: 5, rows: 6, costGold: 45000, name: '星界行囊' },
-    { lv: 4, cols: 6, rows: 6, costGold: 120000, name: '虚空行囊' },
-    { lv: 5, cols: 6, rows: 7, costGold: 280000, name: '深渊至尊行囊' },
+    { lv: 2, cols: 5, rows: 5, costGold: 45000, name: '秘银行囊' },
+    { lv: 3, cols: 5, rows: 6, costGold: 150000, name: '星界行囊' },
+    { lv: 4, cols: 6, rows: 6, costGold: 420000, name: '虚空行囊' },
+    { lv: 5, cols: 6, rows: 7, costGold: 1100000, name: '深渊至尊行囊' },
 ];
 
 export const SAFEBOX_TIERS: SafeBoxTierConfig[] = [
     { lv: 1, cols: 2, rows: 2, clearChapter: 0, costGold: 0, costDia: 0, desc: '初始即可稳装 1 件 2×2 顶级大红' },
-    { lv: 2, cols: 3, rows: 2, clearChapter: 2, costGold: 25000, costDia: 80, desc: '可装入 1×3 禁咒魔导书 + 额外古董' },
-    { lv: 3, cols: 3, rows: 3, clearChapter: 4, costGold: 70000, costDia: 120, desc: '可装入 2×3 炽天使断翼或双大红' },
-    { lv: 4, cols: 4, rows: 3, clearChapter: 6, costGold: 180000, costDia: 180, desc: '12 格豪华保险匣，稳保多件大红' },
-    { lv: 5, cols: 4, rows: 4, clearChapter: 8, costGold: 400000, costDia: 260, desc: '16 格古神终极保险匣，同时稳保 4 件大红' },
+    { lv: 2, cols: 3, rows: 2, clearChapter: 2, costGold: 75000, costDia: 80, desc: '可装入 1×3 禁咒魔导书 + 额外古董' },
+    { lv: 3, cols: 3, rows: 3, clearChapter: 4, costGold: 220000, costDia: 120, desc: '可装入 2×3 炽天使断翼或双大红' },
+    { lv: 4, cols: 4, rows: 3, clearChapter: 6, costGold: 580000, costDia: 180, desc: '12 格豪华保险匣，稳保多件大红' },
+    { lv: 5, cols: 4, rows: 4, clearChapter: 8, costGold: 1450000, costDia: 260, desc: '16 格古神终极保险匣，同时稳保 4 件大红' },
 ];
 
 export const BAG_UPGRADE_COSTS = BAG_TIERS.map(t => t.costGold);
-export const FACILITY_UPGRADE_COSTS = [0, 8000, 25000, 75000, 200000];
+export const FACILITY_UPGRADE_COSTS = [0, 30000, 100000, 320000, 900000];
 
 export interface ChapterVariantConfig {
     chapterId: number;
@@ -1065,7 +1065,7 @@ export interface ChapterVariantConfig {
 }
 
 export const SMELT_BIG_RED_COUNT = 3;
-export const SMELT_BIG_RED_GOLD = 15000;
+export const SMELT_BIG_RED_GOLD = 60000;
 
 export interface CodexMilestoneConfig {
     id: string;
@@ -1172,7 +1172,7 @@ export function getWeaponLevelMult(lv: number): number {
 
 export function getWeaponUpgradeCost(lv: number): number {
     const clamped = Math.max(1, Math.min(19, Math.floor(lv || 1)));
-    return Math.round((1800 * Math.pow(1.225, clamped - 1)) / 100) * 100;
+    return Math.round((4500 * Math.pow(1.285, clamped - 1)) / 100) * 100;
 }
 
 export function getChapterLootByRarity(chapterId: number, rarity: LootRarity): string {
