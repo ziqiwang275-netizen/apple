@@ -28,7 +28,9 @@ const SAVE_KEY = 'ABYSS_EXTRACTION_SAVE_V1';
 
 export interface ChapterProgressData {
     goldAccum: number;
+    bestRunVal: number;
     bossKilled: boolean;
+    redExtracted: boolean;
     extracts: number;
 }
 
@@ -168,8 +170,15 @@ export class SaveManager {
                 merged.warehouse['loot_unid_chest'] = Object.keys(merged.unidByChapter).reduce((s, k) => s + Math.max(0, Number(merged.unidByChapter[Number(k)]) || 0), 0);
                 for (const cid of (merged.clearedChapters || [])) {
                     const ch = CHAPTERS.find(c => c.id === cid);
-                    if (ch && !merged.chapterProgress[cid]) {
-                        merged.chapterProgress[cid] = { goldAccum: ch.conquestGoldGoal, bossKilled: true, extracts: ch.conquestExtractGoal };
+                    if (ch) {
+                        const curP = merged.chapterProgress[cid];
+                        merged.chapterProgress[cid] = {
+                            goldAccum: Math.max(curP?.goldAccum || 0, ch.conquestGoldGoal),
+                            bestRunVal: Math.max(curP?.bestRunVal || 0, ch.conquestGoldGoal),
+                            bossKilled: true,
+                            redExtracted: true,
+                            extracts: Math.max(curP?.extracts || 0, ch.conquestExtractGoal),
+                        };
                     }
                 }
                 if (parsed.onboardingStep === undefined && (merged.totalExtractions > 0 || !merged.isFirstRun)) {
@@ -233,16 +242,19 @@ export class SaveManager {
     public getChapterProgress(chapterId: number): ChapterProgressData {
         if (!this.data.chapterProgress) this.data.chapterProgress = {};
         if (!this.data.chapterProgress[chapterId]) {
-            this.data.chapterProgress[chapterId] = { goldAccum: 0, bossKilled: false, extracts: 0 };
+            this.data.chapterProgress[chapterId] = { goldAccum: 0, bestRunVal: 0, bossKilled: false, redExtracted: false, extracts: 0 };
         }
-        return this.data.chapterProgress[chapterId];
+        const p = this.data.chapterProgress[chapterId];
+        if (p.bestRunVal === undefined) p.bestRunVal = 0;
+        if (p.redExtracted === undefined) p.redExtracted = false;
+        return p;
     }
 
     public isChapterConquered(chapterId: number): boolean {
         const ch = CHAPTERS.find(c => c.id === chapterId);
         if (!ch) return false;
         const p = this.getChapterProgress(chapterId);
-        return p.goldAccum >= ch.conquestGoldGoal && p.bossKilled && p.extracts >= ch.conquestExtractGoal;
+        return (p.bestRunVal || 0) >= ch.conquestGoldGoal && !!p.bossKilled && !!p.redExtracted;
     }
 
     // 获取图鉴里程碑累计加成
@@ -339,11 +351,18 @@ export class SaveManager {
         this.data.totalExtractions += 1;
         this.data.isFirstRun = false;
 
-        // 首通与章节推进判断
+        // 硬核征服试炼推进判断（单局高额带出 + 斩杀领主存活撤离 + 携本关专属大红存活撤离）
         const ch = CHAPTERS.find(c => c.id === chapterId);
+        const chProg = this.getChapterProgress(chapterId);
+        if (soldGold > 0) chProg.goldAccum = (chProg.goldAccum || 0) + soldGold;
+        chProg.bestRunVal = Math.max(chProg.bestRunVal || 0, totalValue);
+        if (bossKilled) chProg.bossKilled = true;
+        if (storedBigReds.some(rid => getLootById(rid).chapterId === chapterId)) chProg.redExtracted = true;
+        chProg.extracts = (chProg.extracts || 0) + 1;
+
         let firstClearTriggered = false;
         let unlockedNextChapter = false;
-        if (ch && (totalValue >= ch.unlockGoalValue || bossKilled)) {
+        if (ch && this.isChapterConquered(chapterId)) {
             if (this.data.clearedChapters.indexOf(chapterId) === -1) {
                 this.data.clearedChapters.push(chapterId);
                 this.data.gold += ch.firstClearRewardGold;

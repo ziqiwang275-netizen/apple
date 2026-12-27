@@ -161,15 +161,15 @@ export class AcademyUI extends Component {
 
         const exclRedNames = getChapterExclusiveBigReds(ch.id).map(r => r.name).join(' / ');
         const chProg = SaveManager.inst.getChapterProgress(ch.id);
-        const doneTrials = (chProg.goldAccum >= ch.conquestGoldGoal ? 1 : 0) + (chProg.bossKilled ? 1 : 0) + (chProg.extracts >= ch.conquestExtractGoal ? 1 : 0);
+        const doneTrials = ((chProg.bestRunVal || 0) >= ch.conquestGoldGoal ? 1 : 0) + (chProg.bossKilled ? 1 : 0) + (chProg.redExtracted ? 1 : 0);
         createLabel(`🔴 专属：${exclRedNames}   |   👹 ${ch.bossName}`, this._root, 18, '#ff8095', 620, 28, 0, 386, 'center', true);
         if (isUnlocked && !isCleared) {
             createLabel(
-                `⚔️征服(${doneTrials}/3)：💰古董${formatGold(Math.min(chProg.goldAccum, ch.conquestGoldGoal))}/${formatGold(ch.conquestGoldGoal)}  👹领主${chProg.bossKilled ? '✅' : '0/1'}  🌌撤离${Math.min(chProg.extracts, ch.conquestExtractGoal)}/${ch.conquestExtractGoal}`,
+                `⚔️硬核征服(${doneTrials}/3)：💰单局${formatGold(Math.min(chProg.bestRunVal || 0, ch.conquestGoldGoal))}/${formatGold(ch.conquestGoldGoal)}  👹领主活撤${chProg.bossKilled ? '✅' : '0/1'}  🔴大红活撤${chProg.redExtracted ? '✅' : '0/1'}`,
                 this._root,
-                15,
+                14,
                 '#fde68a',
-                640,
+                660,
                 24,
                 0,
                 312,

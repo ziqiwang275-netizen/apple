@@ -928,18 +928,18 @@ const RARITY_COLORS = { white:'#d4d4d8', green:'#4ade80', blue:'#60a5fa', purple
 const RARITY_NAMES  = { white:'普通', green:'精良', blue:'稀有', purple:'史诗', gold:'传说', red:'暗黑大红' };
 
 const CHAPTERS = [
-  { id:1, name:'迷雾精灵古树', subtitle:'手绘翡翠世界树 · 0门票免费摸金', style:'forest', ticketCost:0, durationSec:330, monsterMult:1.0, monsterDmgMult:1.0, bossName:'枯萎德鲁伊', bossHp:1750, extractSec:6.0, bigRedChance:0.018, exclusiveBigRedIds:['red_tree_heart'], unlockGoalValue:12000, conquestGoldGoal:35000, conquestExtractGoal:2, firstClearRewardGold:8000, firstClearRewardDiamond:50, unlockWeaponId:'whip_crimson', wallHex:'#131e18', roomHex:'#1b2c23', floorHex:'#2c4235', accentHex:'#4ad69b', wardHex:'#4ad69b', warpName:'精灵风脉', floorNames:['第1域·树根圣所','第2域·月光林廊','第3域·翡翠秘殿','第4域·古藤禁庭','第5域·古树王冠'] },
-  { id:2, name:'沦陷魔法学院', subtitle:'手绘禁忌奥术塔 · 监控魔眼与传送书柜', style:'academy', ticketCost:1800, durationSec:345, monsterMult:1.65, monsterDmgMult:1.26, bossName:'堕落首席导师', bossHp:3450, extractSec:6.5, bigRedChance:0.023, exclusiveBigRedIds:['red_forbidden_tome','red_philosopher_stone'], unlockGoalValue:24000, conquestGoldGoal:75000, conquestExtractGoal:2, firstClearRewardGold:15000, firstClearRewardDiamond:75, unlockWeaponId:'flask_thunder', wallHex:'#161326', roomHex:'#221d3b', floorHex:'#382f5e', accentHex:'#8b96ff', wardHex:'#8b96ff', warpName:'星象跃迁阵', floorNames:['第1域·学院正厅','第2域·炼金密阁','第3域·禁忌书库','第4域·秘法回廊','第5域·星象塔顶'] },
-  { id:3, name:'矮人焦土矿窟', subtitle:'手绘熔岩符文殿 · 龙息火口与晶脉', style:'forge', ticketCost:3600, durationSec:360, monsterMult:2.6, monsterDmgMult:1.56, bossName:'失控黑铁巨像', bossHp:6250, extractSec:7.0, bigRedChance:0.028, exclusiveBigRedIds:['red_dwarf_heart'], unlockGoalValue:42000, conquestGoldGoal:130000, conquestExtractGoal:2, firstClearRewardGold:26000, firstClearRewardDiamond:100, unlockWeaponId:'shield_holy', wallHex:'#21150e', roomHex:'#332116', floorHex:'#523524', accentHex:'#f5a536', wardHex:'#f5a536', warpName:'符文熔炉柱', floorNames:['第1域·石门前厅','第2域·符文锻殿','第3域·秘银晶窟','第4域·地心熔道','第5域·矮人王库'] },
-  { id:4, name:'沉没海妖神殿', subtitle:'手绘幽蓝海底殿 · 潮汐结界秘境', style:'ocean', ticketCost:6000, durationSec:375, monsterMult:3.9, monsterDmgMult:1.90, bossName:'深海海妖女皇', bossHp:10600, extractSec:7.5, bigRedChance:0.034, exclusiveBigRedIds:['red_tide_tear'], unlockGoalValue:68000, conquestGoldGoal:210000, conquestExtractGoal:2, firstClearRewardGold:42000, firstClearRewardDiamond:125, unlockWeaponId:'dagger_shadow', wallHex:'#0c1a26', roomHex:'#13293d', floorHex:'#1f4261', accentHex:'#45c4ff', wardHex:'#45c4ff', warpName:'潮汐水漩', floorNames:['第1域·沉船神廊','第2域·珊瑚圣厅','第3域·娜迦祭殿','第4域·深渊海渊','第5域·海皇寝宫'] },
-  { id:5, name:'猩红恶魔城', subtitle:'手绘哥特血月古堡 · 血祭坛与圣棺', style:'castle', ticketCost:9500, durationSec:390, monsterMult:5.7, monsterDmgMult:2.28, bossName:'猩红公爵', bossHp:17500, extractSec:8.0, bigRedChance:0.041, exclusiveBigRedIds:['red_dracula_grail','red_seraph_wing'], unlockGoalValue:105000, conquestGoldGoal:320000, conquestExtractGoal:2, firstClearRewardGold:65000, firstClearRewardDiamond:155, unlockWeaponId:'tome_necro', wallHex:'#210c14', roomHex:'#33131f', floorHex:'#521f32', accentHex:'#f54967', wardHex:'#ff6b84', warpName:'暗影血阶', floorNames:['第1域·古堡前殿','第2域·猩红宴厅','第3域·哥特礼拜堂','第4域·血月画廊','第5域·血月钟楼'] },
-  { id:6, name:'寂静亡灵墓园', subtitle:'手绘幽冥地宫 · 招魂圣棺摸金', style:'crypt', ticketCost:14500, durationSec:405, monsterMult:8.2, monsterDmgMult:2.70, bossName:'巫妖王残魂', bossHp:27500, extractSec:8.5, bigRedChance:0.048, exclusiveBigRedIds:['red_abyss_crown'], unlockGoalValue:155000, conquestGoldGoal:480000, conquestExtractGoal:2, firstClearRewardGold:100000, firstClearRewardDiamond:190, wallHex:'#13161f', roomHex:'#1f2433', floorHex:'#333b52', accentHex:'#b18cff', wardHex:'#c79eff', warpName:'幽冥灵柱', floorNames:['第1域·守墓石室','第2域·骸骨回廊','第3域·招魂墓殿','第4域·冥河祭坛','第5域·巫妖王寝'] },
-  { id:7, name:'陨落龙族遗迹', subtitle:'手绘熔岩龙巢 · 勇闯黄金龙窟', style:'dragon', ticketCost:21000, durationSec:420, monsterMult:11.5, monsterDmgMult:3.16, bossName:'黑曜幼龙', bossHp:41500, extractSec:9.0, bigRedChance:0.056, exclusiveBigRedIds:['red_dragon_egg'], unlockGoalValue:225000, conquestGoldGoal:700000, conquestExtractGoal:2, firstClearRewardGold:150000, firstClearRewardDiamond:240, wallHex:'#241009', roomHex:'#381a10', floorHex:'#5c2b1a', accentHex:'#fc9949', wardHex:'#fc9949', warpName:'龙息热流', floorNames:['第1域·龙骨入口','第2域·熔岩铸殿','第3域·龙裔试炼厅','第4域·黑曜藏宝廊','第5域·黄金龙窟'] },
-  { id:8, name:'旧神深渊王座', subtitle:'手绘暗黑星界 · 原初魔核终局', style:'abyss', ticketCost:30000, durationSec:450, monsterMult:16.0, monsterDmgMult:3.68, bossName:'旧神化身·吞噬者', bossHp:61000, extractSec:9.5, bigRedChance:0.066, exclusiveBigRedIds:['red_genesis_core'], unlockGoalValue:320000, conquestGoldGoal:1000000, conquestExtractGoal:2, firstClearRewardGold:260000, firstClearRewardDiamond:400, wallHex:'#130821', roomHex:'#200f38', floorHex:'#361a5e', accentHex:'#ea82fa', wardHex:'#ea82fa', warpName:'虚空星隙', floorNames:['第1域·星界裂隙','第2域·扭曲回廊','第3域·古神圣殿','第4域·虚空祭台','第5域·深渊王座'] },
-  { id:9, name:'永冻霜龙圣域', subtitle:'冰霜哥特尖塔 · 寒霜光柱与暴风雪', style:'frost', ticketCost:42000, durationSec:465, monsterMult:21.5, monsterDmgMult:4.20, bossName:'冰霜古龙王', bossHp:86000, extractSec:10.0, bigRedChance:0.074, exclusiveBigRedIds:['red_frost_crystal'], unlockGoalValue:450000, conquestGoldGoal:1400000, conquestExtractGoal:2, firstClearRewardGold:380000, firstClearRewardDiamond:500, wallHex:'#091421', roomHex:'#102338', floorHex:'#1c3b5c', accentHex:'#38bdf8', wardHex:'#7dd3fc', warpName:'霜风冰脉', floorNames:['第1域·霜门前庭','第2域·冰晶回廊','第3域·霜龙骸殿','第4域·极寒尖塔','第5域·古龙冰座'] },
-  { id:10, name:'黑曜天使审判庭', subtitle:'堕落圣堂 · 圣光裁决与虚空漩涡', style:'tribunal', ticketCost:58000, durationSec:480, monsterMult:28.5, monsterDmgMult:4.75, bossName:'堕落六翼炽天使', bossHp:120000, extractSec:10.5, bigRedChance:0.082, exclusiveBigRedIds:['red_fallen_halo'], unlockGoalValue:620000, conquestGoldGoal:1950000, conquestExtractGoal:2, firstClearRewardGold:540000, firstClearRewardDiamond:650, wallHex:'#1c1509', roomHex:'#2e2310', floorHex:'#4a381a', accentHex:'#facc15', wardHex:'#fde047', warpName:'裁决圣梯', floorNames:['第1域·黑曜圣门','第2域·赎罪长廊','第3域·审判礼堂','第4域·断翼高台','第5域·堕天圣坛'] },
-  { id:11, name:'时空星象迷宫', subtitle:'崩碎星界学院 · 低重力星潮与双陷阱', style:'chrono', ticketCost:78000, durationSec:495, monsterMult:37.5, monsterDmgMult:5.35, bossName:'时空大魔导师', bossHp:165000, extractSec:11.0, bigRedChance:0.090, exclusiveBigRedIds:['red_chrono_astrolabe'], unlockGoalValue:850000, conquestGoldGoal:2700000, conquestExtractGoal:2, firstClearRewardGold:760000, firstClearRewardDiamond:800, wallHex:'#120a24', roomHex:'#1f123d', floorHex:'#331e63', accentHex:'#c084fc', wardHex:'#d8b4fe', warpName:'星轨裂隙', floorNames:['第1域·崩碎塔基','第2域·逆时回廊','第3域·万象星厅','第4域·虚空观测台','第5域·时空穹顶'] },
-  { id:12, name:'原初暗夜魔城', subtitle:'终焉血月魔堡 · 万魔殿堂与永夜血蚀', style:'eternal', ticketCost:105000, durationSec:510, monsterMult:49.0, monsterDmgMult:6.00, bossName:'暗夜始祖·永夜魔皇', bossHp:230000, extractSec:11.5, bigRedChance:0.100, exclusiveBigRedIds:['red_night_sovereign_seal'], unlockGoalValue:1200000, conquestGoldGoal:3800000, conquestExtractGoal:3, firstClearRewardGold:1200000, firstClearRewardDiamond:1200, wallHex:'#1f060e', roomHex:'#330a18', floorHex:'#541228', accentHex:'#ff2a55', wardHex:'#ff5c7c', warpName:'永夜血阶', floorNames:['第1域·始祖城门','第2域·暗夜血廊','第3域·万魔圣殿','第4域·永夜钟楼','第5域·魔皇王座'] }
+  { id:1, name:'迷雾精灵古树', subtitle:'手绘翡翠世界树 · 0门票免费摸金', style:'forest', ticketCost:0, durationSec:315, monsterMult:1.20, monsterDmgMult:1.22, bossName:'枯萎德鲁伊', bossHp:2400, extractSec:6.5, bigRedChance:0.022, exclusiveBigRedIds:['red_tree_heart'], unlockGoalValue:45000, conquestGoldGoal:45000, conquestExtractGoal:1, firstClearRewardGold:10000, firstClearRewardDiamond:60, unlockWeaponId:'whip_crimson', wallHex:'#131e18', roomHex:'#1b2c23', floorHex:'#2c4235', accentHex:'#4ad69b', wardHex:'#4ad69b', warpName:'精灵风脉', floorNames:['第1域·树根圣所','第2域·月光林廊','第3域·翡翠秘殿','第4域·古藤禁庭','第5域·古树王冠'] },
+  { id:2, name:'沦陷魔法学院', subtitle:'手绘禁忌奥术塔 · 监控魔眼与传送书柜', style:'academy', ticketCost:2200, durationSec:330, monsterMult:2.05, monsterDmgMult:1.58, bossName:'堕落首席导师', bossHp:4800, extractSec:7.0, bigRedChance:0.027, exclusiveBigRedIds:['red_forbidden_tome','red_philosopher_stone'], unlockGoalValue:78000, conquestGoldGoal:78000, conquestExtractGoal:1, firstClearRewardGold:18000, firstClearRewardDiamond:85, unlockWeaponId:'flask_thunder', wallHex:'#161326', roomHex:'#221d3b', floorHex:'#382f5e', accentHex:'#8b96ff', wardHex:'#8b96ff', warpName:'星象跃迁阵', floorNames:['第1域·学院正厅','第2域·炼金密阁','第3域·禁忌书库','第4域·秘法回廊','第5域·星象塔顶'] },
+  { id:3, name:'矮人焦土矿窟', subtitle:'手绘熔岩符文殿 · 龙息火口与晶脉', style:'forge', ticketCost:4200, durationSec:345, monsterMult:3.30, monsterDmgMult:2.00, bossName:'失控黑铁巨像', bossHp:9000, extractSec:7.5, bigRedChance:0.032, exclusiveBigRedIds:['red_dwarf_heart'], unlockGoalValue:125000, conquestGoldGoal:125000, conquestExtractGoal:1, firstClearRewardGold:32000, firstClearRewardDiamond:115, unlockWeaponId:'shield_holy', wallHex:'#21150e', roomHex:'#332116', floorHex:'#523524', accentHex:'#f5a536', wardHex:'#f5a536', warpName:'符文熔炉柱', floorNames:['第1域·石门前厅','第2域·符文锻殿','第3域·秘银晶窟','第4域·地心熔道','第5域·矮人王库'] },
+  { id:4, name:'沉没海妖神殿', subtitle:'手绘幽蓝海底殿 · 潮汐结界秘境', style:'ocean', ticketCost:7200, durationSec:360, monsterMult:5.05, monsterDmgMult:2.48, bossName:'深海海妖女皇', bossHp:15500, extractSec:8.0, bigRedChance:0.038, exclusiveBigRedIds:['red_tide_tear'], unlockGoalValue:185000, conquestGoldGoal:185000, conquestExtractGoal:1, firstClearRewardGold:50000, firstClearRewardDiamond:145, unlockWeaponId:'dagger_shadow', wallHex:'#0c1a26', roomHex:'#13293d', floorHex:'#1f4261', accentHex:'#45c4ff', wardHex:'#45c4ff', warpName:'潮汐水漩', floorNames:['第1域·沉船神廊','第2域·珊瑚圣厅','第3域·娜迦祭殿','第4域·深渊海渊','第5域·海皇寝宫'] },
+  { id:5, name:'猩红恶魔城', subtitle:'手绘哥特血月古堡 · 血祭坛与圣棺', style:'castle', ticketCost:11500, durationSec:375, monsterMult:7.50, monsterDmgMult:3.02, bossName:'猩红公爵', bossHp:26000, extractSec:8.5, bigRedChance:0.045, exclusiveBigRedIds:['red_dracula_grail','red_seraph_wing'], unlockGoalValue:260000, conquestGoldGoal:260000, conquestExtractGoal:1, firstClearRewardGold:78000, firstClearRewardDiamond:180, unlockWeaponId:'tome_necro', wallHex:'#210c14', roomHex:'#33131f', floorHex:'#521f32', accentHex:'#f54967', wardHex:'#ff6b84', warpName:'暗影血阶', floorNames:['第1域·古堡前殿','第2域·猩红宴厅','第3域·哥特礼拜堂','第4域·血月画廊','第5域·血月钟楼'] },
+  { id:6, name:'寂静亡灵墓园', subtitle:'手绘幽冥地宫 · 招魂圣棺摸金', style:'crypt', ticketCost:17500, durationSec:390, monsterMult:10.9, monsterDmgMult:3.62, bossName:'巫妖王残魂', bossHp:41500, extractSec:9.0, bigRedChance:0.052, exclusiveBigRedIds:['red_abyss_crown'], unlockGoalValue:360000, conquestGoldGoal:360000, conquestExtractGoal:1, firstClearRewardGold:120000, firstClearRewardDiamond:220, wallHex:'#13161f', roomHex:'#1f2433', floorHex:'#333b52', accentHex:'#b18cff', wardHex:'#c79eff', warpName:'幽冥灵柱', floorNames:['第1域·守墓石室','第2域·骸骨回廊','第3域·招魂墓殿','第4域·冥河祭坛','第5域·巫妖王寝'] },
+  { id:7, name:'陨落龙族遗迹', subtitle:'手绘熔岩龙巢 · 勇闯黄金龙窟', style:'dragon', ticketCost:25000, durationSec:405, monsterMult:15.4, monsterDmgMult:4.30, bossName:'黑曜幼龙', bossHp:63500, extractSec:9.5, bigRedChance:0.060, exclusiveBigRedIds:['red_dragon_egg'], unlockGoalValue:500000, conquestGoldGoal:500000, conquestExtractGoal:1, firstClearRewardGold:180000, firstClearRewardDiamond:280, wallHex:'#241009', roomHex:'#381a10', floorHex:'#5c2b1a', accentHex:'#fc9949', wardHex:'#fc9949', warpName:'龙息热流', floorNames:['第1域·龙骨入口','第2域·熔岩铸殿','第3域·龙裔试炼厅','第4域·黑曜藏宝廊','第5域·黄金龙窟'] },
+  { id:8, name:'旧神深渊王座', subtitle:'手绘暗黑星界 · 原初魔核终局', style:'abyss', ticketCost:36000, durationSec:430, monsterMult:21.6, monsterDmgMult:5.08, bossName:'旧神化身·吞噬者', bossHp:94000, extractSec:10.0, bigRedChance:0.070, exclusiveBigRedIds:['red_genesis_core'], unlockGoalValue:700000, conquestGoldGoal:700000, conquestExtractGoal:1, firstClearRewardGold:300000, firstClearRewardDiamond:450, wallHex:'#130821', roomHex:'#200f38', floorHex:'#361a5e', accentHex:'#ea82fa', wardHex:'#ea82fa', warpName:'虚空星隙', floorNames:['第1域·星界裂隙','第2域·扭曲回廊','第3域·古神圣殿','第4域·虚空祭台','第5域·深渊王座'] },
+  { id:9, name:'永冻霜龙圣域', subtitle:'冰霜哥特尖塔 · 寒霜光柱与暴风雪', style:'frost', ticketCost:50000, durationSec:445, monsterMult:29.5, monsterDmgMult:5.88, bossName:'冰霜古龙王', bossHp:134000, extractSec:10.5, bigRedChance:0.078, exclusiveBigRedIds:['red_frost_crystal'], unlockGoalValue:950000, conquestGoldGoal:950000, conquestExtractGoal:1, firstClearRewardGold:440000, firstClearRewardDiamond:560, wallHex:'#091421', roomHex:'#102338', floorHex:'#1c3b5c', accentHex:'#38bdf8', wardHex:'#7dd3fc', warpName:'霜风冰脉', floorNames:['第1域·霜门前庭','第2域·冰晶回廊','第3域·霜龙骸殿','第4域·极寒尖塔','第5域·古龙冰座'] },
+  { id:10, name:'黑曜天使审判庭', subtitle:'堕落圣堂 · 圣光裁决与虚空漩涡', style:'tribunal', ticketCost:68000, durationSec:460, monsterMult:39.5, monsterDmgMult:6.75, bossName:'堕落六翼炽天使', bossHp:188000, extractSec:11.0, bigRedChance:0.086, exclusiveBigRedIds:['red_fallen_halo'], unlockGoalValue:1280000, conquestGoldGoal:1280000, conquestExtractGoal:1, firstClearRewardGold:620000, firstClearRewardDiamond:720, wallHex:'#1c1509', roomHex:'#2e2310', floorHex:'#4a381a', accentHex:'#facc15', wardHex:'#fde047', warpName:'裁决圣梯', floorNames:['第1域·黑曜圣门','第2域·赎罪长廊','第3域·审判礼堂','第4域·断翼高台','第5域·堕天圣坛'] },
+  { id:11, name:'时空星象迷宫', subtitle:'崩碎星界学院 · 低重力星潮与双陷阱', style:'chrono', ticketCost:92000, durationSec:475, monsterMult:52.5, monsterDmgMult:7.70, bossName:'时空大魔导师', bossHp:260000, extractSec:11.5, bigRedChance:0.094, exclusiveBigRedIds:['red_chrono_astrolabe'], unlockGoalValue:1750000, conquestGoldGoal:1750000, conquestExtractGoal:1, firstClearRewardGold:880000, firstClearRewardDiamond:900, wallHex:'#120a24', roomHex:'#1f123d', floorHex:'#331e63', accentHex:'#c084fc', wardHex:'#d8b4fe', warpName:'星轨裂隙', floorNames:['第1域·崩碎塔基','第2域·逆时回廊','第3域·万象星厅','第4域·虚空观测台','第5域·时空穹顶'] },
+  { id:12, name:'原初暗夜魔城', subtitle:'终焉血月魔堡 · 万魔殿堂与永夜血蚀', style:'eternal', ticketCost:125000, durationSec:490, monsterMult:69.0, monsterDmgMult:8.80, bossName:'暗夜始祖·永夜魔皇', bossHp:365000, extractSec:12.0, bigRedChance:0.105, exclusiveBigRedIds:['red_night_sovereign_seal'], unlockGoalValue:2400000, conquestGoldGoal:2400000, conquestExtractGoal:1, firstClearRewardGold:1400000, firstClearRewardDiamond:1400, wallHex:'#1f060e', roomHex:'#330a18', floorHex:'#541228', accentHex:'#ff2a55', wardHex:'#ff5c7c', warpName:'永夜血阶', floorNames:['第1域·始祖城门','第2域·暗夜血廊','第3域·万魔圣殿','第4域·永夜钟楼','第5域·魔皇王座'] }
 ];
 
 const WEAPONS = [
@@ -1242,7 +1242,16 @@ let SAVE = (() => {
     if (!s.chapterProgress) s.chapterProgress = {};
     (s.clearedChapters || []).forEach(cid => {
       const ch = CHAPTERS.find(c => c.id === cid);
-      if (ch && !s.chapterProgress[cid]) s.chapterProgress[cid] = { goldAccum: ch.conquestGoldGoal, bossKilled: true, extracts: ch.conquestExtractGoal };
+      if (ch) {
+        const curP = s.chapterProgress[cid] || {};
+        s.chapterProgress[cid] = {
+          goldAccum: Math.max(curP.goldAccum || 0, ch.conquestGoldGoal),
+          bestRunVal: Math.max(curP.bestRunVal || 0, ch.conquestGoldGoal),
+          bossKilled: true,
+          redExtracted: true,
+          extracts: Math.max(curP.extracts || 0, ch.conquestExtractGoal)
+        };
+      }
     });
     if (parsed && parsed.onboardingStep === undefined && (s.totalExtractions > 0 || !s.isFirstRun)) {
       s.onboardingStep = 6;
@@ -1280,12 +1289,15 @@ function getSafeDims() { const t = SAFEBOX_TIERS[Math.min(SAFEBOX_TIERS.length -
 function getCodexBonuses() { return getCodexMilestoneBonuses((SAVE.codexUnlocked || []).length); }
 function getChapterProgress(chId) {
   if (!SAVE.chapterProgress) SAVE.chapterProgress = {};
-  if (!SAVE.chapterProgress[chId]) SAVE.chapterProgress[chId] = { goldAccum: 0, bossKilled: false, extracts: 0 };
-  return SAVE.chapterProgress[chId];
+  if (!SAVE.chapterProgress[chId]) SAVE.chapterProgress[chId] = { goldAccum: 0, bestRunVal: 0, bossKilled: false, redExtracted: false, extracts: 0 };
+  const p = SAVE.chapterProgress[chId];
+  if (p.bestRunVal === undefined) p.bestRunVal = 0;
+  if (p.redExtracted === undefined) p.redExtracted = false;
+  return p;
 }
 function isChapterConquered(chId) {
   const ch = byChapter(chId), p = getChapterProgress(chId);
-  return p.goldAccum >= ch.conquestGoldGoal && p.bossKilled && p.extracts >= ch.conquestExtractGoal;
+  return (p.bestRunVal || 0) >= ch.conquestGoldGoal && !!p.bossKilled && !!p.redExtracted;
 }
 function getActiveTitle() {
   const b = getCodexBonuses();
@@ -1865,12 +1877,12 @@ function renderLobbyHTML() {
   const redTotal = LOOT_ITEMS.filter(l => l.isBigRed).reduce((s, l) => s + (SAVE.warehouse[l.id] || 0), 0);
   const ticket = nightmareMode ? ch.ticketCost * 2 : ch.ticketCost;
   const chProg = getChapterProgress(ch.id);
-  const doneTrials = (chProg.goldAccum >= ch.conquestGoldGoal ? 1 : 0) + (chProg.bossKilled ? 1 : 0) + (chProg.extracts >= ch.conquestExtractGoal ? 1 : 0);
+  const doneTrials = ((chProg.bestRunVal || 0) >= ch.conquestGoldGoal ? 1 : 0) + (chProg.bossKilled ? 1 : 0) + (chProg.redExtracted ? 1 : 0);
   const conquestStrip = unlocked && !cleared ? `
     <div style="display:flex;justify-content:center;gap:5px;margin-top:5px;flex-wrap:wrap">
-      <span class="meta-chip" style="border-color:${chProg.goldAccum>=ch.conquestGoldGoal?'#34d399':'#785d35'};color:${chProg.goldAccum>=ch.conquestGoldGoal?'#6ee7b7':'#fde68a'};font-size:9.5px">${chProg.goldAccum>=ch.conquestGoldGoal?'✅':'💰'}古董 ${fmtGold(Math.min(chProg.goldAccum,ch.conquestGoldGoal))}/${fmtGold(ch.conquestGoldGoal)}</span>
-      <span class="meta-chip" style="border-color:${chProg.bossKilled?'#34d399':'#785d35'};color:${chProg.bossKilled?'#6ee7b7':'#fca5a5'};font-size:9.5px">${chProg.bossKilled?'✅':'👹'}领主 ${chProg.bossKilled?1:0}/1</span>
-      <span class="meta-chip" style="border-color:${chProg.extracts>=ch.conquestExtractGoal?'#34d399':'#785d35'};color:${chProg.extracts>=ch.conquestExtractGoal?'#6ee7b7':'#93c5fd'};font-size:9.5px">${chProg.extracts>=ch.conquestExtractGoal?'✅':'🌌'}撤离 ${Math.min(chProg.extracts,ch.conquestExtractGoal)}/${ch.conquestExtractGoal}</span>
+      <span class="meta-chip" style="border-color:${(chProg.bestRunVal||0)>=ch.conquestGoldGoal?'#34d399':'#785d35'};color:${(chProg.bestRunVal||0)>=ch.conquestGoldGoal?'#6ee7b7':'#fde68a'};font-size:9.5px">${(chProg.bestRunVal||0)>=ch.conquestGoldGoal?'✅':'💰'}单局带出 ${fmtGold(Math.min(chProg.bestRunVal||0,ch.conquestGoldGoal))}/${fmtGold(ch.conquestGoldGoal)}</span>
+      <span class="meta-chip" style="border-color:${chProg.bossKilled?'#34d399':'#785d35'};color:${chProg.bossKilled?'#6ee7b7':'#fca5a5'};font-size:9.5px">${chProg.bossKilled?'✅':'👹'}斩领主活撤 ${chProg.bossKilled?1:0}/1</span>
+      <span class="meta-chip" style="border-color:${chProg.redExtracted?'#34d399':'#785d35'};color:${chProg.redExtracted?'#6ee7b7':'#ff8ca0'};font-size:9.5px">${chProg.redExtracted?'✅':'🔴'}携大红活撤 ${chProg.redExtracted?1:0}/1</span>
     </div>` : '';
 
   return `
@@ -2420,7 +2432,7 @@ function startBattle(chapterId, isNightmare, isCoop) {
   const totalGf = Object.values(SAVE.weaponGodForge || {}).reduce((s, v) => s + (v || 0), 0);
   const mainLv = SAVE.weaponLevels[SAVE.mainWeaponId] || 1;
   const blHpMult = bl?.bonusKey === 'extract_shield' ? 1.15 : 1.0;
-  const scaledMaxHp = Math.round((1000 + (ch.id - 1) * 160 + (mainLv - 1) * 18 + SAVE.codexUnlocked.length * 45 + totalGf * 40) * (1 + msB.hpPct) * blHpMult);
+  const scaledMaxHp = Math.round((820 + (ch.id - 1) * 125 + (mainLv - 1) * 12 + SAVE.codexUnlocked.length * 32 + totalGf * 28) * (1 + msB.hpPct) * blHpMult);
   const pauseBtn = document.getElementById('pause-btn');
   if (pauseBtn) pauseBtn.textContent = '⏸ 暂停';
 
@@ -4188,8 +4200,8 @@ function tryDash() {
     B.floats.push({ x: B.px, y: B.py - 84, text: '⚡完美闪避·子弹时间!', col: '#fde047', life: 1.0 });
   }
   B.dashTimer = isAstral ? 0.30 : 0.26;
-  B.invuln = Math.max(B.invuln, isAstral ? 0.52 : 0.38);
-  B.dashCd = B.dashCdBase || 1.65;
+  B.invuln = Math.max(B.invuln, isAstral ? 0.50 : 0.38);
+  B.dashCd = Math.max(0.45, (B.dashCdBase || 1.65) - (threat ? 0.45 : 0));
   B.vy = Math.min(B.vy, 0);
   SFX.shoot();
   if (isShadow) {
@@ -4434,42 +4446,42 @@ function tryContextInteract(fromKeyboard = false) {
   if (!fromKeyboard) openBagModal();
 }
 
-// 时间-波次渐强引擎（0%~100% 局内进度连续平滑拉升怪物血量、伤害、移速与刷新密度！）
+// 时间-波次渐强引擎（0%~100% 局内进度连续陡峭拉升怪物血量、伤害、移速与精英压力！）
 function getTimeWaveInfo() {
-  if (!B) return { p:0, stage:1, name:'潜行', icon:'🌑', hpScale:0.78, dmgScale:0.85, spdScale:0.92, spawnCd:7.0, nearCap:4, maxMob:22, eliteRate:0.08 };
+  if (!B) return { p:0, stage:1, name:'潜行', icon:'🌑', hpScale:0.95, dmgScale:1.00, spdScale:1.04, spawnCd:5.2, nearCap:5, maxMob:24, eliteRate:0.16 };
   const p = Math.max(0, Math.min(1, 1 - B.remainSec / B.ch.durationSec));
   const stage = p < 0.25 ? 1 : p < 0.55 ? 2 : p < 0.80 ? 3 : 4;
   const names = ['潜行', '警戒', '苏醒', '狂潮'];
   const icons = ['🌑', '⚠️', '🔥', '🔴'];
   return {
     p, stage, name: names[stage - 1], icon: icons[stage - 1],
-    hpScale: 0.90 + p * 1.35 + p * p * 0.85,
-    dmgScale: 0.95 + p * 0.70,
-    spdScale: 0.98 + p * 0.34,
-    spawnCd: Math.max(2.8, 5.8 - p * 3.0),
-    nearCap: Math.round(5 + p * 6),
-    maxMob: Math.round(24 + B.ch.id + p * 12),
-    eliteRate: 0.12 + p * 0.28
+    hpScale: 0.95 + p * 1.55 + p * p * 1.05,
+    dmgScale: 1.00 + p * 0.85,
+    spdScale: 1.04 + p * 0.40,
+    spawnCd: Math.max(2.2, 5.2 - p * 3.0),
+    nearCap: Math.round(5 + p * 7),
+    maxMob: Math.round(25 + B.ch.id + p * 13),
+    eliteRate: 0.16 + p * 0.34
   };
 }
 
 function spawnEnemyAt(kind, x, y) {
   const wv = getTimeWaveInfo();
-  const m = B.ch.monsterMult * (B.isNightmare ? 1.65 : 1) * (B.isCoop ? 1.32 : 1);
-  const dm = (B.ch.monsterDmgMult || Math.sqrt(B.ch.monsterMult)) * (B.isNightmare ? 1.28 : 1) * (B.isCoop ? 1.12 : 1);
-  const hpW = (kind === 'boss' || kind === 'hunter') ? (0.92 + wv.p * 0.26) : wv.hpScale;
-  const dmgW = (kind === 'boss' || kind === 'hunter') ? (0.92 + wv.p * 0.24) : wv.dmgScale;
-  let hp = 122*m*hpW, spd = 70*wv.spdScale, dmg = 68*dm*dmgW, wardDmg = Math.round(28*(0.85+wv.p*0.55)), name = '深渊魔怪', col = '#8d8aa6', size = 17, flying = false, variantId = null, skillCd = kind==='boss'?4.2:999;
+  const m = B.ch.monsterMult * (B.isNightmare ? 1.80 : 1) * (B.isCoop ? 1.32 : 1);
+  const dm = (B.ch.monsterDmgMult || Math.sqrt(B.ch.monsterMult)) * (B.isNightmare ? 1.40 : 1) * (B.isCoop ? 1.12 : 1);
+  const hpW = (kind === 'boss' || kind === 'hunter') ? (0.96 + wv.p * 0.30) : wv.hpScale;
+  const dmgW = (kind === 'boss' || kind === 'hunter') ? (0.98 + wv.p * 0.28) : wv.dmgScale;
+  let hp = 128*m*hpW, spd = 78*wv.spdScale, dmg = 78*dm*dmgW, wardDmg = Math.round(32*(0.90+wv.p*0.60)), name = '深渊魔怪', col = '#8d8aa6', size = 17, flying = false, variantId = null, skillCd = kind==='boss'?3.2:999;
   if (kind === 'variant') {
     const v = getChapterVariant(B.ch.id);
-    variantId = v.id; hp = 122*m*hpW*v.hpMult; spd = 70*wv.spdScale*v.spdMult; dmg = 68*dm*dmgW*v.dmgMult;
-    wardDmg = Math.round(34*(0.85+wv.p*0.55)); name = `${v.badge}${v.name}`; col = v.colorHex; size = 20; flying = v.flying;
-    skillCd = v.skillCd * (0.65 + Math.random() * 0.4);
+    variantId = v.id; hp = 128*m*hpW*v.hpMult; spd = 78*wv.spdScale*v.spdMult; dmg = 78*dm*dmgW*v.dmgMult;
+    wardDmg = Math.round(38*(0.90+wv.p*0.60)); name = `${v.badge}${v.name}`; col = v.colorHex; size = 20; flying = v.flying;
+    skillCd = v.skillCd * (0.58 + Math.random() * 0.35);
   }
-  if (kind === 'elite') { hp = 460*m*hpW; spd = 76*wv.spdScale; dmg = 98*dm*dmgW; wardDmg = Math.round(52*(0.85+wv.p*0.55)); name = '石像鬼守卫'; col = '#9c6cd9'; size = 23; flying = true; }
-  if (kind === 'hunter') { hp = 780*m*hpW; spd = 96*wv.spdScale; dmg = 118*dm*dmgW; wardDmg = 72; name = '堕落猎人'; col = '#d92b4b'; size = 22; }
-  if (kind === 'boss') { hp = B.ch.bossHp*(B.isNightmare?1.65:1)*(B.isCoop?1.25:1)*hpW; spd = 72*Math.min(1.22, wv.spdScale); dmg = 142*dm*dmgW; wardDmg = 105; name = B.ch.bossName; col = '#e07a32'; size = 31; }
-  B.enemies.push({ id: B.nextId++, kind, variantId, x, y, vx: 0, vy: 0, onGround: false, flying, hp, maxHp: hp, spd, dmg, wardDmg, name, col, size, faceDir: -1, flash: 0, hitCd: 0, jumpCd: 0, slowTimer: 0, anim: Math.random()*6, skillCd, castTimer: 0, castKind: null, phase: 1, shield: 0, maxShield: 0, stunTimer: 0, phaseTransTimer: 0, summonCount: 0 });
+  if (kind === 'elite') { hp = 500*m*hpW; spd = 86*wv.spdScale; dmg = 112*dm*dmgW; wardDmg = Math.round(58*(0.90+wv.p*0.60)); name = '石像鬼守卫'; col = '#9c6cd9'; size = 23; flying = true; }
+  if (kind === 'hunter') { hp = 860*m*hpW; spd = 108*wv.spdScale; dmg = 136*dm*dmgW; wardDmg = 82; name = '堕落猎人'; col = '#d92b4b'; size = 22; }
+  if (kind === 'boss') { hp = B.ch.bossHp*(B.isNightmare?1.80:1)*(B.isCoop?1.28:1)*hpW; spd = 88*Math.min(1.24, wv.spdScale); dmg = 165*dm*dmgW; wardDmg = 120; name = B.ch.bossName; col = '#e07a32'; size = 31; }
+  B.enemies.push({ id: B.nextId++, kind, variantId, x, y, vx: 0, vy: 0, onGround: false, flying, hp, maxHp: hp, spd, dmg, wardDmg, name, col, size, faceDir: -1, flash: 0, hitCd: 0, jumpCd: 0, slowTimer: 0, anim: Math.random()*6, skillCd, castTimer: 0, castKind: null, lungeTimer: 0, lungeDir: 1, phase: 1, shield: 0, maxShield: 0, stunTimer: 0, phaseTransTimer: 0, summonCount: 0 });
 }
 
 function damagePlayer(dmg, src) {
@@ -4501,7 +4513,7 @@ function damagePlayer(dmg, src) {
     return;
   }
   const taken = isCursed ? B.maxHp * 9 : dmg * carry.dmgMult * (B.extractProg > 0 && bl?.bonusKey === 'extract_shield' ? 0.70 : 1);
-  B.hp -= taken; B.invuln = 0.60; B.shake = isCursed ? 0.42 : 0.18; B.hurtFlash = isCursed ? 0.5 : 0.25;
+  B.hp -= taken; B.invuln = 0.48; B.shake = isCursed ? 0.42 : 0.18; B.hurtFlash = isCursed ? 0.5 : 0.25;
   B.floats.push({ x: B.px, y: B.py - 60, text: isCursed ? '☠️血咒致命!' : `-${Math.round(taken)}`, col: '#ff4d6d', life: 0.85 });
   if (B.hp <= 0 && B.ally && !B.ally.reviveUsed) {
     B.ally.reviveUsed = true; B.ally.x = B.px - 28; B.ally.y = B.py;
@@ -4566,14 +4578,14 @@ function damageEnemy(e, dmg, col, srcType = '', srcX = undefined) {
   e.hp -= finalDmg; e.flash = 0.1;
   if (Math.random() < 0.55 || isCritHit) B.floats.push({ x: e.x, y: e.y - 54, text: `${isCritHit ? '💥' : ''}${Math.round(finalDmg)}${e.stunTimer>0||isCritHit?'!':''}`, col: isCritHit || e.stunTimer > 0 ? '#fde047' : col, life: 0.65 });
 
-  // Boss 血量跌破 50% 触发 P2 狂暴转阶段 + 展开魔能护盾！
-  if (e.kind === 'boss' && e.phase === 1 && e.hp > 0 && e.hp <= e.maxHp * 0.50) {
-    e.phase = 2; e.phaseTransTimer = 1.2; e.castTimer = 0; e.skillCd = 2.4;
-    e.maxShield = Math.round(e.maxHp * 0.22); e.shield = e.maxShield; e.spd *= 1.18;
+  // Boss 血量跌破 55% 触发 P2 狂暴转阶段 + 展开厚重魔能护盾！
+  if (e.kind === 'boss' && e.phase === 1 && e.hp > 0 && e.hp <= e.maxHp * 0.55) {
+    e.phase = 2; e.phaseTransTimer = 1.1; e.castTimer = 0; e.lungeTimer = 0; e.skillCd = 1.8;
+    e.maxShield = Math.round(e.maxHp * 0.28); e.shield = e.maxShield; e.spd *= 1.22;
     B.shake = 0.48; SFX.bigRed();
     B.slashes.push({ x: e.x, y: e.y - 36, r: 240, dir: 1, full: true, col: '#ff2a4b', life: 0.55, max: 0.55 });
-    B.floats.push({ x: e.x, y: e.y - 110, text: '🔥 P2狂暴 · 魔盾展开!', col: '#ff3b4e', life: 1.3 });
-    showToast(`🔥 【${e.name}】血量跌破 50%！进入 P2 狂暴形态并展开魔能护盾！`);
+    B.floats.push({ x: e.x, y: e.y - 110, text: '🔥 P2狂暴 · 厚盾展开!', col: '#ff3b4e', life: 1.3 });
+    showToast(`🔥 【${e.name}】血量跌破 55%！进入 P2 狂暴形态并展开强力魔能护盾！`);
     return;
   }
 
@@ -4676,7 +4688,7 @@ function damageEnemy(e, dmg, col, srcType = '', srcX = undefined) {
 
     if (e.kind === 'boss') {
       B.bossKilled = true; SFX.bigRed();
-      const bossRedRate = (0.12 + B.ch.id * 0.018) * (B.isNightmare ? 1.35 : 1) * (B.isCoop ? 1.15 : 1) * (1 + (B.codexRedRatePct || 0));
+      const bossRedRate = (0.14 + B.ch.id * 0.018) * (B.isNightmare ? 1.38 : 1) * (B.isCoop ? 1.15 : 1) * (1 + (B.codexRedRatePct || 0));
       if (Math.random() < bossRedRate) {
         showToast(`🏆 斩杀顶域Boss【${e.name}】！惊爆本章独占大红！`);
         dropLoot(e.x, e.y, pickChapterBigRed());
@@ -4976,7 +4988,7 @@ function stepBattle(dt) {
   B.camY += (targetCamY - B.camY) * Math.min(1, dt * 6.5);
 
   // 2. 2D 主动魔幻陷阱
-  const trapScale = 1 + (B.ch.id - 1) * 0.16;
+  const trapScale = 1 + (B.ch.id - 1) * 0.22;
   for (const tr of B.traps) {
     if (tr.kind === 'dragon_vent') {
       tr.phase = (tr.phase + dt) % tr.cycle;
@@ -5330,19 +5342,38 @@ function stepBattle(dt) {
     if (dist > (e.kind === 'boss' ? 980 : 640) && e.kind !== 'hunter') continue;
     if (B.stealth <= 0 && Math.abs(B.px - e.x) > 8) e.faceDir = B.px >= e.x ? 1 : -1;
 
-    // Boss P1/P2 多技能状态机（震荡波 / 3→5连魔能弹幕 / P2 召仆 + 魔能护盾）
+    // Boss P1/P2 多技能状态机（震荡波 / 3→5→7连魔能弹幕 / 血月突袭 / P2 召仆 + 魔能护盾）
     if (e.kind === 'boss') {
+      if (e.lungeTimer > 0) {
+        e.lungeTimer -= dt;
+        const lSpd = e.phase >= 2 ? 780 : 660;
+        moveEntityX(e, e.lungeDir * lSpd * dt, e.size * 0.7, 44, true);
+        e.vy = Math.min(700, e.vy + GRAV * dt);
+        moveEntityY(e, e.vy * dt, e.size * 0.7, 44, false);
+        if (Math.hypot(B.px - e.x, (B.py - 24) - (e.y - 24)) < e.size + 22) {
+          damagePlayer(Math.round(e.dmg * (e.phase >= 2 ? 1.34 : 1.22)), `${e.name}·血月突袭`);
+          if (B.ended) return;
+        }
+        continue;
+      }
       if (e.castTimer > 0) {
         e.castTimer -= dt;
         if (e.castTimer <= 0) {
           const isP2 = e.phase >= 2;
-          e.skillCd = isP2 ? 3.9 : 5.2;
-          if (e.castKind === 'barrage') {
-            const cnt = isP2 ? 5 : 3;
+          e.skillCd = isP2 ? Math.max(2.2, 3.0 - B.ch.id * 0.05) : Math.max(3.0, 4.1 - B.ch.id * 0.06);
+          if (e.castKind === 'lunge') {
+            e.lungeDir = B.px >= e.x ? 1 : -1;
+            e.faceDir = e.lungeDir;
+            e.lungeTimer = isP2 ? 0.34 : 0.30;
+            B.slashes.push({ x: e.x, y: e.y - 36, r: 125, dir: e.lungeDir, full: false, col: '#ff2a4b', life: 0.35, max: 0.35 });
+            B.shake = 0.24; SFX.bigRed();
+          } else if (e.castKind === 'barrage') {
+            const cnt = isP2 ? (B.ch.id >= 7 ? 7 : 5) : 3;
             const baseAng = Math.atan2((B.py - 26) - (e.y - 38), B.px - e.x);
+            const projSpd = isP2 ? 330 : 285;
             for (let b = 0; b < cnt; b++) {
-              const ang = baseAng + (b - (cnt - 1) / 2) * (isP2 ? 0.22 : 0.26);
-              B.enemyProjs.push({ x: e.x, y: e.y - 38, vx: Math.cos(ang)*(isP2?290:255), vy: Math.sin(ang)*(isP2?290:255), dmg: Math.round(e.dmg*(isP2?0.84:0.76)), rad: 9, life: 2.3, col: isP2?'#ff3b4e':'#e879f9', srcName: `${e.name}·魔能弹幕`, slowSec: 0 });
+              const ang = baseAng + (b - (cnt - 1) / 2) * (isP2 ? 0.19 : 0.24);
+              B.enemyProjs.push({ x: e.x, y: e.y - 38, vx: Math.cos(ang)*projSpd, vy: Math.sin(ang)*projSpd, dmg: Math.round(e.dmg*(isP2?0.88:0.80)), rad: 9, life: 2.4, col: isP2?'#ff3b4e':'#e879f9', srcName: `${e.name}·魔能弹幕`, slowSec: 0 });
             }
             B.shake = 0.2; SFX.shoot();
           } else if (e.castKind === 'summon') {
@@ -5353,10 +5384,10 @@ function stepBattle(dt) {
             SFX.warp();
             showToast(`🔥 【${e.name}】召唤了本章专属魔仆助战！`);
           } else {
-            const rad = isP2 ? 285 : 260;
+            const rad = isP2 ? 305 : 275;
             B.shake = 0.35; SFX.bigRed();
             B.slashes.push({ x: e.x, y: e.y - 26, r: rad, dir: 1, full: true, col: '#ff2a4b', life: 0.42, max: 0.42 });
-            if (Math.abs(B.px - e.x) < rad && Math.abs(B.py - e.y) < 58) damagePlayer(Math.round(e.dmg * (isP2 ? 1.32 : 1.25)), `${e.name}·深渊震荡波`);
+            if (Math.abs(B.px - e.x) < rad && Math.abs(B.py - e.y) < 58) damagePlayer(Math.round(e.dmg * (isP2 ? 1.38 : 1.28)), `${e.name}·深渊震荡波`);
           }
         }
         continue;
@@ -5364,14 +5395,17 @@ function stepBattle(dt) {
         e.skillCd -= dt;
         if (e.skillCd <= 0 && dist < 540) {
           const isP2 = e.phase >= 2;
-          if (isP2 && e.summonCount < 2 && B.enemies.length < wv.maxMob - 1 && Math.random() < 0.35) {
-            e.castKind = 'summon'; e.castTimer = 0.9; SFX.trapWarn();
+          if (isP2 && e.summonCount < 2 && B.enemies.length < wv.maxMob - 1 && Math.random() < 0.32) {
+            e.castKind = 'summon'; e.castTimer = 0.85; SFX.trapWarn();
             B.floats.push({ x: e.x, y: e.y - 108, text: '👹深渊召仆!', col: '#e879f9', life: 1.0 });
+          } else if (dist >= 180 && dist <= 480 && Math.random() < (isP2 ? 0.42 : 0.32)) {
+            e.castKind = 'lunge'; e.castTimer = isP2 ? 0.60 : 0.72; e.faceDir = B.px >= e.x ? 1 : -1; SFX.trapWarn();
+            B.floats.push({ x: e.x, y: e.y - 108, text: '⚡血月突袭!跳/翻滚躲避', col: '#ff3b4e', life: 1.0 });
           } else if (dist > 290 || (dist > 175 && Math.random() < 0.58)) {
-            e.castKind = 'barrage'; e.castTimer = 0.85; SFX.trapWarn();
-            B.floats.push({ x: e.x, y: e.y - 108, text: isP2 ? '🔥五连魔能弹幕!' : '🔮魔能弹幕!', col: '#ff8095', life: 1.0 });
+            e.castKind = 'barrage'; e.castTimer = isP2 ? 0.72 : 0.82; SFX.trapWarn();
+            B.floats.push({ x: e.x, y: e.y - 108, text: isP2 ? (B.ch.id >= 7 ? '🔥七连魔能弹幕!' : '🔥五连魔能弹幕!') : '🔮魔能弹幕!', col: '#ff8095', life: 1.0 });
           } else {
-            e.castKind = 'shockwave'; e.castTimer = isP2 ? 1.15 : 1.35; SFX.trapWarn();
+            e.castKind = 'shockwave'; e.castTimer = isP2 ? 0.90 : 1.12; SFX.trapWarn();
             B.floats.push({ x: e.x, y: e.y - 108, text: '⚠️震荡波!跳跃/翻滚躲避', col: '#fde047', life: 1.2 });
           }
           continue;
@@ -5505,7 +5539,16 @@ function stepBattle(dt) {
   for (const pr of B.props) {
     if (pr.opened) continue;
     const pd = Math.hypot(pr.x - B.px, pr.y - B.py);
-    if (pr.kind === 'moon_spring') { if (pd < 52 && B.hp < B.maxHp) B.hp = Math.min(B.maxHp, B.hp + 34 * dt); continue; }
+    if (pr.kind === 'moon_spring') {
+      if (pr.healMax === undefined) { pr.healMax = Math.round(B.maxHp * 0.65); pr.healLeft = pr.healMax; }
+      if (pd < 52 && B.hp < B.maxHp && pr.healLeft > 0) {
+        const gain = Math.min(34 * dt, B.maxHp - B.hp, pr.healLeft);
+        B.hp += gain;
+        pr.healLeft = Math.max(0, pr.healLeft - gain);
+        if (pr.healLeft <= 0) { pr.opened = true; showToast('💧 【精灵月光泉】灵泉已枯竭！'); }
+      }
+      continue;
+    }
     if (pr.kind === 'blood_altar' || pr.kind === 'abyss_obelisk' || pr.kind === 'blood_seal' || pr.kind === 'trial_monolith') continue;
     if (pd < 46) {
       if (isVaultSealed(pr.roomId) || isPathBlockedBySealedWard(B.px, B.py - 24, pr.x, pr.y - 20) || !hasLineOfSight(B.px, B.py - 24, pr.x, pr.y - 20)) {
@@ -5887,13 +5930,17 @@ function finishBattle(success, reason) {
   B.ended = true; B.paused = true; if (success) SFX.extract();
   const kept = success ? B.bag.items : B.bag.items.filter(i => i.inSafeBox);
   const lost = success ? [] : B.bag.items.filter(i => !i.inSafeBox);
-  let soldGold = B.bonusGold || 0, reds=0, unids=0, totalVal = B.bonusGold || 0;
+  let soldGold = B.bonusGold || 0, reds=0, chapterReds=0, unids=0, totalVal = B.bonusGold || 0;
   const prevCodexCnt = SAVE.codexUnlocked.length;
   kept.forEach(it => {
     const c = byLoot(it.lootId);
     const val = c.value;
     totalVal += val;
-    if (c.isBigRed) { SAVE.warehouse[it.lootId]=(SAVE.warehouse[it.lootId]||0)+1; reds++; if(!SAVE.codexUnlocked.includes(it.lootId))SAVE.codexUnlocked.push(it.lootId); }
+    if (c.isBigRed) {
+      SAVE.warehouse[it.lootId]=(SAVE.warehouse[it.lootId]||0)+1; reds++;
+      if (c.chapterId === B.ch.id) chapterReds++;
+      if(!SAVE.codexUnlocked.includes(it.lootId))SAVE.codexUnlocked.push(it.lootId);
+    }
     else if (c.isUnidentified) { addUnidChest(B.ch.id, 1); unids++; }
     else soldGold += val;
   });
@@ -5903,11 +5950,16 @@ function finishBattle(success, reason) {
   if (success) SAVE.totalExtractions = (SAVE.totalExtractions || 0) + 1;
   const obRet = (success && (SAVE.onboardingStep || 0) < 4) ? advanceOnboarding(4) : { advanced: false, rewardMsg: '' };
   let firstClear=false, nextUnl=false, safeBoxUpgradedTier=null;
-  // 章节征服 3 项试炼累计（古董变现不含大红、领主击杀永久记录、安全撤离次数）
+  // 硬核征服 3 项试炼（吃运气 + 手法：全部必须活着撤离才计入！）
   const chProg = getChapterProgress(B.ch.id);
-  if (soldGold > 0) chProg.goldAccum += soldGold;
-  if (B.bossKilled) chProg.bossKilled = true;
-  if (success) chProg.extracts += 1;
+  const runExtractedVal = success ? totalVal : 0;
+  if (success) {
+    if (soldGold > 0) chProg.goldAccum = (chProg.goldAccum || 0) + soldGold;
+    chProg.bestRunVal = Math.max(chProg.bestRunVal || 0, runExtractedVal);
+    if (B.bossKilled) chProg.bossKilled = true;
+    if (chapterReds > 0) chProg.redExtracted = true;
+    chProg.extracts = (chProg.extracts || 0) + 1;
+  }
   const conqueredNow = isChapterConquered(B.ch.id);
   if (conqueredNow) {
     if (!SAVE.clearedChapters.includes(B.ch.id)) {
@@ -5922,20 +5974,23 @@ function finishBattle(success, reason) {
     }
     if (SAVE.unlockedChapterMax < Math.min(CHAPTERS.length, B.ch.id + 1)) { SAVE.unlockedChapterMax = Math.min(CHAPTERS.length, B.ch.id + 1); nextUnl = true; }
   }
-  const doneTrialsAfter = (chProg.goldAccum >= B.ch.conquestGoldGoal ? 1 : 0) + (chProg.bossKilled ? 1 : 0) + (chProg.extracts >= B.ch.conquestExtractGoal ? 1 : 0);
+  const doneTrialsAfter = ((chProg.bestRunVal || 0) >= B.ch.conquestGoldGoal ? 1 : 0) + (chProg.bossKilled ? 1 : 0) + (chProg.redExtracted ? 1 : 0);
+  const failBossWarn = (!success && B.bossKilled) ? `<div style="color:#fbbf24">⚠️ 虽斩杀领主【${B.ch.bossName}】，但撤离失败未能生还，【斩领主活撤】未计入！</div>` : '';
+  const failRedWarn = (!success && chapterReds > 0) ? `<div style="color:#fbbf24">⚠️ 专属大红已由魔匣保住，但未成功活着撤离，【携大红活撤】未计入！</div>` : '';
   persist(); window._lostCache = lost;
   openModal(`
     <h2 style="text-align:center;color:${success?'#f7d277':'#ff788e'}">${success?'🌌 星门归来 · 满载而归！':'💀 陨落深渊 · 撤离失败'}</h2>
     <div style="margin:10px 0;background:#1c1529;padding:12px;border-radius:12px;font-size:13px;line-height:1.8">
       <div>${reason}</div>
-      <div style="color:#f7d277">💰 古董变现：<b>+${fmtGold(soldGold)} 金币</b></div>
+      <div style="color:#f7d277">💰 古董变现：<b>+${fmtGold(soldGold)} 金币</b>（本局带出总值 ${fmtGold(totalVal)}）</div>
       <div style="color:#ff8ca0">🔴 带出顶级大红：<b>${reds} 个</b>（可去圣物熔炉永久神铸！）</div>
       <div style="color:#c084fc">🎁 带出第${B.ch.id}章未鉴定匣：<b>${unids} 个</b></div>
       <div style="margin-top:6px;padding:6px 8px;border-radius:8px;background:#140f21;border:1px solid #4c2d73;font-size:11.5px;line-height:1.6">
-        <div style="color:#fde047;font-weight:900">⚔️ 第${B.ch.id}章征服试炼 (${doneTrialsAfter}/3 · 3项全满解锁下章)</div>
-        <div style="color:${chProg.goldAccum>=B.ch.conquestGoldGoal?'#6ee7b7':'#f1eadc'}">${chProg.goldAccum>=B.ch.conquestGoldGoal?'✅':'💰'} 累计古董变现(不含大红)：${fmtGold(Math.min(chProg.goldAccum,B.ch.conquestGoldGoal))} / ${fmtGold(B.ch.conquestGoldGoal)}</div>
-        <div style="color:${chProg.bossKilled?'#6ee7b7':'#fca5a5'}">${chProg.bossKilled?'✅':'👹'} 斩杀本章领主【${B.ch.bossName}】：${chProg.bossKilled?'已斩杀':'未完成'}</div>
-        <div style="color:${chProg.extracts>=B.ch.conquestExtractGoal?'#6ee7b7':'#93c5fd'}">${chProg.extracts>=B.ch.conquestExtractGoal?'✅':'🌌'} 安全撤离次数：${Math.min(chProg.extracts,B.ch.conquestExtractGoal)} / ${B.ch.conquestExtractGoal}</div>
+        <div style="color:#fde047;font-weight:900">⚔️ 第${B.ch.id}章硬核征服试炼 (${doneTrialsAfter}/3 · 均需存活撤离，全满解锁下章)</div>
+        <div style="color:${(chProg.bestRunVal||0)>=B.ch.conquestGoldGoal?'#6ee7b7':'#f1eadc'}">${(chProg.bestRunVal||0)>=B.ch.conquestGoldGoal?'✅':'💰'} 单局满载带出(含大红)：最高 ${fmtGold(Math.min(chProg.bestRunVal||0,B.ch.conquestGoldGoal))} / ${fmtGold(B.ch.conquestGoldGoal)}</div>
+        <div style="color:${chProg.bossKilled?'#6ee7b7':'#fca5a5'}">${chProg.bossKilled?'✅':'👹'} 斩杀领主【${B.ch.bossName}】并活着撤离：${chProg.bossKilled?'已达成':'未完成'}</div>
+        <div style="color:${chProg.redExtracted?'#6ee7b7':'#ff8ca0'}">${chProg.redExtracted?'✅':'🔴'} 携本关专属大红扛过伏击存活撤离：${chProg.redExtracted?'已达成':'未完成'}</div>
+        ${failBossWarn}${failRedWarn}
       </div>
       ${firstClear?`<div style="color:#3ec98e;font-weight:800">🎉 首通奖励：+${fmtGold(B.ch.firstClearRewardGold)}金 + ${B.ch.firstClearRewardDiamond}💎！</div>`:''}
       ${newMilestone?`<div style="color:#fde047;font-weight:900">🎖️ 解锁图鉴里程碑：【${newMilestone.badge} ${newMilestone.title}】(${newMilestone.bonusDesc})！</div>`:''}
@@ -6440,7 +6495,8 @@ function drawHandDrawnSanctum() {
       ctx.fillStyle = sg; ctx.beginPath(); ctx.ellipse(sx, gy - 14, 46, 22, 0, 0, Math.PI*2); ctx.fill();
       const spImg = getSprite('prop_moon_spring');
       if (spImg) { const sh = 54, sw = sh * (spImg.naturalWidth / spImg.naturalHeight); ctx.drawImage(spImg, sx - sw/2, gy - sh + 2, sw, sh); }
-      ctx.fillStyle = '#6ee7b7'; ctx.font = 'bold 10px "KaiTi", serif'; ctx.fillText('精灵月光泉', sx, gy - 56);
+      const pctSpr = pr.healMax ? Math.max(0, Math.round((pr.healLeft || 0) / pr.healMax * 100)) : 100;
+      ctx.fillStyle = '#6ee7b7'; ctx.font = 'bold 10px "KaiTi", serif'; ctx.fillText(`精灵月光泉 ${pctSpr}%`, sx, gy - 56);
     } else if (pr.kind === 'blood_seal') {
       const bg = ctx.createRadialGradient(sx, gy - 34, 4, sx, gy - 34, 46);
       bg.addColorStop(0, 'rgba(251,146,60,0.68)'); bg.addColorStop(0.6, 'rgba(230,46,73,0.34)'); bg.addColorStop(1, 'rgba(0,0,0,0)');
@@ -6663,12 +6719,20 @@ function drawHandDrawnSanctum() {
     const sx = toSX(e.x), gy = toSY(e.y);
     if (sx < -80 || sx > W + 80 || gy < -100 || gy > H + 120) continue;
     if (e.kind === 'boss' && e.castTimer > 0 && e.castKind === 'shockwave') {
-      const rad = e.phase >= 2 ? 285 : 260;
-      const cp = 1 - e.castTimer / (e.phase >= 2 ? 1.15 : 1.35);
+      const rad = e.phase >= 2 ? 305 : 275;
+      const cp = 1 - e.castTimer / (e.phase >= 2 ? 0.90 : 1.12);
       ctx.fillStyle = `rgba(255,42,75,${0.15 + cp * 0.35})`;
       ctx.fillRect(sx - rad, gy - 54, rad * 2, 54);
       ctx.strokeStyle = '#fde047'; ctx.lineWidth = 2;
       ctx.strokeRect(sx - rad, gy - 54, rad * 2, 54);
+    } else if (e.kind === 'boss' && e.castTimer > 0 && e.castKind === 'lunge') {
+      const cp = 1 - e.castTimer / (e.phase >= 2 ? 0.60 : 0.72);
+      const laneW = 260;
+      const lx = e.faceDir >= 0 ? sx : sx - laneW;
+      ctx.fillStyle = `rgba(255,42,75,${0.18 + cp * 0.38})`;
+      ctx.fillRect(lx, gy - 58, laneW, 58);
+      ctx.strokeStyle = '#ff3b4e'; ctx.lineWidth = 2.2;
+      ctx.strokeRect(lx, gy - 58, laneW, 58);
     } else if (e.kind === 'variant' && e.castTimer > 0 && e.castKind === 'explode') {
       const cp = 1 - e.castTimer / 0.78;
       ctx.fillStyle = `rgba(52,211,153,${0.14 + cp * 0.32})`;
