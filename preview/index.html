@@ -90,6 +90,17 @@
       content:attr(data-brief);font:700 10px/15px var(--reading);white-space:pre
     }
   }
+  /* 首章击败掉落的多条铭牌要让出背包替换热区。只在空间不足时缩短按钮文案。 */
+  @media(min-height:566px) and (max-height:690px){
+    #ground-loot-pill.defeat-loot {
+      left:calc(50% - 5px);bottom:calc(116px + env(safe-area-inset-bottom));width:46px;
+      min-height:44px;border-radius:10px;font-size:0;padding:5px 1px;text-align:center;
+    }
+    #ground-loot-pill.defeat-loot::before {
+      content:attr(data-brief);font:700 10px/15px var(--reading);white-space:pre
+    }
+  }
+  #toast.gallery-notice.defeat-notice {top:var(--alerts-end,116px);bottom:auto}
   #device-shell:has(#modal-layer.open) #toast.gallery-notice {
     top:clamp(6px,calc(50% - 285px),124px);bottom:auto;
   }
@@ -1343,7 +1354,7 @@ const fmtGold = v => v >= 10000 ? (v / 10000).toFixed(1) + '万' : v.toLocaleStr
 let toastTimer = null;
 function showToast(msg) {
   const el = document.getElementById('toast');
-  el.classList.remove('gallery-notice');
+  el.classList.remove('gallery-notice','defeat-notice');
   el.classList.toggle('ambush-notice', B?.ch.id === 1 && B.ambush?.active && !B.ended);
   el.classList.toggle('prop-notice', B?.ch.id === 1 && !B.ended && !B.ambush?.active && ch01Props.interacting());
   el.textContent = msg; el.classList.add('show');
@@ -4504,6 +4515,7 @@ function damageEnemy(e, dmg, col, srcType = '', srcX = undefined) {
   }
 
   if (e.hp <= 0) {
+    const defeat = B.ch.id === 1 ? ch01Defeats.capture(e, srcX) : null;
     B.enemies = B.enemies.filter(x => x.id !== e.id);
     // 诅咒圣匣解咒计数
     if (B.curseKillsLeft > 0) {
@@ -4577,6 +4589,7 @@ function damageEnemy(e, dmg, col, srcType = '', srcX = undefined) {
     }
     if (e.kind==='boss' || e.kind==='elite' || e.kind==='hunter') B.hitStop = 0.035;
     for (let k = 0; k < 6; k++) B.particles.push({ x: e.x, y: e.y - 24, vx: (Math.random()-0.5)*150, vy: -40 - Math.random()*110, col: e.col, life: 0.38 });
+    if (defeat) ch01Defeats.replaceDots();
     const bl = BLOODLINES.find(b => b.id === SAVE.selectedBloodlineId);
     const blizzardGold = B.biomeEventKind === 'blizzard' ? 1.35 : 1;
     const erm = roomAtPos(e.x, e.y);
@@ -4600,6 +4613,7 @@ function damageEnemy(e, dmg, col, srcType = '', srcX = undefined) {
     }
     if ((e.kind==='elite'||e.kind==='hunter'||e.kind==='boss') && bl?.bonusKey==='elite_heal') B.hp = Math.min(B.maxHp, B.hp + B.maxHp*0.18);
 
+    const lootStart = defeat ? B.loots.length : -1;
     if (e.kind === 'boss') {
       B.bossKilled = true; SFX.bigRed();
       const bossRedRate = (0.12 + B.ch.id * 0.018) * (B.isNightmare ? 1.35 : 1) * (B.isCoop ? 1.15 : 1) * (1 + (B.codexRedRatePct || 0));
@@ -4631,6 +4645,7 @@ function damageEnemy(e, dmg, col, srcType = '', srcX = undefined) {
     } else if (e.kind === 'variant') {
       if (Math.random() < 0.32) dropLoot(e.x, e.y, rollRegularLoot(false, true));
     } else if (Math.random() < 0.18) dropLoot(e.x, e.y, rollRegularLoot(false, false));
+    if (defeat) ch01Defeats.registerLoot(lootStart);
   }
 }
 
@@ -4709,7 +4724,10 @@ function canTargetEnemy(e, allowWallPierce = false, fromX = B.px, fromY = B.py -
 }
 
 function stepBattle(dt) {
-  if (B.ch.id === 1) moonlitGallery.beginStep(dt);
+  if (B.ch.id === 1) {
+    moonlitGallery.beginStep(dt);
+    ch01Defeats.advance(dt);
+  }
   B.remainSec -= dt; B.orbitAng += dt * 4.4;
   if (B.invuln > 0) B.invuln -= dt;
   if (B.stealth > 0) B.stealth -= dt;
@@ -5301,7 +5319,10 @@ function stepBattle(dt) {
             for (let b = 0; b < cnt; b++) {
               const ang = baseAng + (b - (cnt - 1) / 2) * (isP2 ? 0.22 : 0.26);
               const ep = { x: e.x, y: e.y - 38, vx: Math.cos(ang)*(isP2?290:255), vy: Math.sin(ang)*(isP2?290:255), dmg: Math.round(e.dmg*(isP2?0.84:0.76)), rad: 9, life: 2.3, col: isP2?'#ff3b4e':'#e879f9', srcName: `${e.name}·魔能弹幕`, slowSec: 0 };
-              if (B.ch.id === 1) ep.druidPhase = e.phase;
+              if (B.ch.id === 1) {
+                ep.druidPhase = e.phase;
+                ch01Defeats.follow(ep, e);
+              }
               B.enemyProjs.push(ep);
             }
             B.shake = 0.2; SFX.shoot();
@@ -5398,6 +5419,7 @@ function stepBattle(dt) {
             const ang = Math.atan2((B.py - 24) - (e.y - 24), B.px - e.x);
             e.spitClock = e.anim;
             B.enemyProjs.push({ x: e.x, y: e.y - 24, vx: Math.cos(ang)*220, vy: Math.sin(ang)*220, dmg: Math.round(e.dmg*0.85), rad: 7, life: 2.2, col: '#4ade80', srcName: e.name, slowSec: 1.8, spore: true });
+            if (B.ch.id === 1) ch01Defeats.follow(B.enemyProjs[B.enemyProjs.length - 1], e);
           } else if (e.variantId === 'blink_mage' || e.variantId === 'void_weaver' || e.variantId === 'chrono_acolyte') {
             e.skillCd = e.variantId === 'chrono_acolyte' ? 3.4 : e.variantId === 'void_weaver' ? 3.6 : 4.2;
             e.castKind = 'blink'; e.castTimer = 0.52; SFX.trapWarn();
@@ -6695,7 +6717,7 @@ function drawSummonPlates(ctx, { boss, vines, warning }, width) {
       if (Math.abs(q.y - y) < 23 && Math.abs(q.x - x) < gap && q.x + gap <= width - gap/2)
         x = q.x + gap;
     }
-    if (x !== p.x) x = Math.max(gap/2, Math.min(width - gap/2, x));
+    if (x !== p.x || (!boss && ch01Defeats.bossDown())) x = Math.max(gap/2, Math.min(width - gap/2, x));
     // 屏边放不下时向上让一行，避开德鲁伊的固定盾条和施法提示。
     while (placed.some(q => Math.abs(q.x - x) < gap - .01 && Math.abs(q.y - y) < 23)
       || (boss && Math.abs(x - boss.x) < 52 + gap/2 && Math.abs(y - boss.y) < 26)
@@ -6712,6 +6734,7 @@ function drawSummonPlates(ctx, { boss, vines, warning }, width) {
     ctx.restore();
   }
   ctx.restore();
+  return placed;
 }
 
 // 预警和结算共用世界坐标。召仆名额可能在蓄力期间改变，按当前上限刷新。
@@ -6759,8 +6782,9 @@ function drawBossWarnings(ctx, toSX, toSY, W, H, plates) {
     ctx.textAlign = 'center';
     const text = wave ? '⚠️震荡波!跳跃/翻滚躲避' : barrage ? (e.phase >= 2 ? '五连魔能弹幕!' : '魔能弹幕!') : '👹深渊召仆!';
     const pad = ctx.measureText(text).width / 2 + 8;
-    const tx = Math.max(pad, Math.min(W - pad, x));
-    const ty = Math.max(104, Math.min(H - 110, y - 166 - 10 * progress));
+    let tx = Math.max(pad, Math.min(W - pad, x));
+    let ty = Math.max(104, Math.min(H - 110, y - 166 - 10 * progress));
+    if (B.ch.id === 1) ({tx,ty}=ch01Defeats.warningText(tx,ty,pad,W));
     if (plates) plates.warning = { x: tx, y: ty, pad };
     ctx.lineWidth = 3;
     ctx.strokeStyle = '#160c22';
@@ -6842,7 +6866,7 @@ function drawSummonWarning(ctx, x, y, progress) {
 }
 
 // 用 Web 战斗画布复用演示 V6 的轨迹与关键姿势。只在渲染时读取时间，不推进战斗。
-function createChapterOneFx(c) {
+function createChapterOneFx(c, recordPart) {
   const {sin,cos,PI,atan2,min,max,abs,hypot}=Math, TAU=PI*2;
   const clamp=x=>min(1,max(0,x)), mix=(a,b,f)=>a+(b-a)*f, smooth=x=>x*x*(3-2*x);
   const ramp=(t,a,b)=>smooth(clamp((t-a)/(b-a)));
@@ -6942,7 +6966,9 @@ function createChapterOneFx(c) {
   function part(name, point, angle=0, scale=1, sy=scale) {
     const [u,v,w,h,px,py,dw,dh] = monsters[name] || atlas[name];
     at(point, angle, scale, sy);
-    c.drawImage(getSprite(monsters[name] ? 'ch01_monsters_fx' : 'ch01_druid_fx'), u,v,w,h, -px,-py,dw,dh);
+    const sheet = monsters[name] ? 'ch01_monsters_fx' : 'ch01_druid_fx';
+    if (recordPart) recordPart(name, c.getTransform(), [u,v,w,h,px,py,dw,dh], sheet);
+    else c.drawImage(getSprite(sheet), u,v,w,h, -px,-py,dw,dh);
     end();
   }
 
@@ -7087,10 +7113,10 @@ function createChapterOneFx(c) {
     const proj=(l*l+len1*len1-len2*len2)/(2*l), bend=Math.sqrt(max(0,len1*len1-proj*proj));
     return turn(start,l>len1+len2||l<abs(len1-len2)?l*len1/(len1+len2):proj,side*bend,atan2(y,x))
   }
-  function drawImp(e,{time,clock,strike:attack}) {
+  function drawImp(e,{time,clock,strike:attack},viewer) {
     const wind=pulse(time,-.38,-.207,-.095),cut=pulse(time,-.155,-.078,0);
     const stride=(e.stride||0)/32, f=stride*TAU;
-    const run=e.running && B.stealth<=0 && e.stunTimer<=0 ? 1-ramp(time,-.22,-.07)+ramp(time,.26,.43) : 0;
+    const run=e.running && viewer.stealth<=0 && e.stunTimer<=0 ? 1-ramp(time,-.22,-.07)+ramp(time,.26,.43) : 0;
     const swing=run*cos(f), hop=pulse(time,.12,.25,.38);
     const y=-85-10*sin(f)**2*run+14*wind-15*cut+16*pulse(time,-.043,.03,.142)-29*hop+8*pulse(time,.33,.4,.48);
     const armP=vec(-25,-23),tip=vec(-71-17*swing-10*wind-25*attack,-47+15*swing-20*attack-9*wind-66*cut);
@@ -7146,11 +7172,11 @@ function createChapterOneFx(c) {
     part('rank',vec(0,y-249+4*sin(clock*4)),0,.86);
     return (249-y)*.196+12;
   }
-  function drawHunterMob(e,pose) {
+  function drawHunterMob(e,pose,viewer=B) {
     const scale=pose.stone ? .196:.224;
     at(origin,0,scale*pose.facing,scale);
     if(pose.stone) pose.bar=drawStone(pose);
-    else drawImp(e,pose);
+    else drawImp(e,pose,viewer);
     end();
   }
 
@@ -7248,11 +7274,11 @@ function createChapterOneFx(c) {
     end()
   }
 
-  function drawSprout(e,facing) {
+  function drawSprout(e,facing,viewer=B) {
     const age=e.summonFx ? e.summonFx.max-e.summonFx.life : 1;
     const scale=track(age,[[0,.08],[.108,1.08],[.189,.93],[.276,1]]);
     const t=e.anim/6, since=e.spitClock===undefined ? Infinity : (e.anim-e.spitClock)/6;
-    const close=B.stealth<=0 && e.stunTimer<=0 && hypot(B.px-e.x,B.py-e.y)<360;
+    const close=viewer.stealth<=0 && e.stunTimer<=0 && hypot(viewer.px-e.x,viewer.py-e.y)<360;
     const a=since<.66 ? since : close && e.skillCd>0 ? -e.skillCd : -1;
     const pull=pulse(a,-.41,-.116,-.026);
     const snap=ramp(a,-.11,-.008)*(1-ramp(a,.033,.155));
@@ -7633,6 +7659,535 @@ function createChapterOneFx(c) {
 }
 const chapterOneFx = createChapterOneFx(document.getElementById("game-canvas").getContext("2d"));
 
+// 第一章 · 击败反馈。战斗对象只作身份键；没有回放、碰撞体、掉落抽取或常驻尸体。
+function createChapterOneDefeats(c){
+ const {PI,min,max,abs,cos,sin}=Math,clamp=t=>max(0,min(1,t)),ease=t=>clamp(t)**2*(3-2*clamp(t));
+ const spans={normal:24/60,variant:30/60,elite:37/60,boss:45/60};
+ const effects=new WeakMap(),hiddenParticles=new WeakSet(),drops=new WeakSet();
+ const fired=new WeakMap(),outgoing=new WeakSet();
+ function advance(dt){
+  // 只随模拟步推进。三选一、背包、命中停顿时不走这里。换局不复用队列。
+  const list=effects.get(B);
+  if(!list)return;
+  for(let i=list.length-1;i>=0;i--){
+   const ev=list[i];ev.age+=dt;
+   if(ev.age+1e-9>=spans[ev.mob])list.splice(i,1)
+  }
+  if(!list.length)effects.delete(B)
+ }
+ function capture(e,srcX){
+  const mob=e.kind;
+  if(B.ended||!B.enemies.includes(e)||!Object.prototype.hasOwnProperty.call(spans,mob)||
+    (mob==='variant'&&e.variantId!=='vine_spitter'))return null;
+  const claw=mob==='normal'||mob==='elite';
+  if(!getSprite(claw?'ch01_monsters_fx':'ch01_druid_fx')||!c.getTransform)return null;
+  // 必须在伤害调用方做击退/拉拽前锁定姿势。后续只读快照，不再引用已移除的实体。
+  const pose=claw?chapterOneFx.huntPose(e):null;
+  const facing=pose?.facing??(mob==='boss'?e.slamVisual?.facing:null)??(B.px>e.x?-1:1);
+  const dir=Math.sign(e.x-(srcX??B.px))||Math.sign(e.x-B.px)||B.faceDir||1;
+  const viewer={px:B.px,py:B.py,stealth:B.stealth};
+  const snapshot={...e};
+  for(const k of ['slamVisual','summonFx','shieldHit','interruptedPose','volleyFx']){
+   if(e[k])snapshot[k]={...e[k]}
+  }
+  const event={e:snapshot,mob,age:0,x:e.x,y:e.y,dir,facing,pose,viewer};
+  if(!effects.has(B))effects.set(B,[]);
+  effects.get(B).push(event);
+  const shots=fired.get(e);
+  if(shots)for(const ep of B.enemyProjs)if(shots.has(ep))outgoing.add(ep);
+  return event
+ }
+ function replaceDots(){
+  // 原本的六个粒子照常生成、更新、回收，保留所有随机调用。只隐藏对应对象。
+  for(let i=B.particles.length-6;i<B.particles.length;i++)hiddenParticles.add(B.particles[i])
+ }
+ function registerLoot(from){
+  for(let i=from;i<B.loots.length;i++)drops.add(B.loots[i])
+ }
+ function follow(ep,e){
+  if(!fired.has(e))fired.set(e,new WeakSet());
+  fired.get(e).add(ep)
+ }
+ function inFront(ep){return outgoing.has(ep)}
+ function camera(x,y){
+  // 有残片时暂停锁住同帧的镜头偏移。原震屏抽样照常，避免改变后续随机序列。
+  const first=effects.get(B)?.[0];
+  if(!first||B.ended)return;
+  if(!B.paused||!first.offset)first.offset={x,y};
+  return first.offset
+ }
+ function groundDistance(ev){
+  // 逐列读取原地图。没有支撑的空处不补地面，也不生成提前着地的尘屑。
+  const tx=Math.floor(ev.x/TILE);
+  for(let ty=Math.floor(ev.y/TILE);ty<MAP_H;ty++){
+   if(ty*TILE-ev.y>240)break;
+   if(tileAt(tx,ty)!==0)return max(0,ty*TILE-ev.y)
+  }
+  return 260
+ }
+ const inks=new Map();
+ let joints,probe,rigProbe;
+ function recordPart(name,m,region,texture){
+  if(name==='rank')return;
+  const [u,v,w,h,px,py,dw,dh]=region;
+  const ax=m.a*dw/100,ay=m.b*dw/100,bx=m.c*dh/100,by=m.d*dh/100;
+  const x=m.e-px*m.a-py*m.c,y=m.f-px*m.b-py*m.d;
+  const p={name,u,v,w,h,texture,ax,ay,bx,by,ox:m.e,oy:m.f,
+    point:(i,j)=>({x:x+ax*i+bx*j,y:y+ay*i+by*j})};
+  if(name==='talon'&&joints.talon)joints.near=p;
+  else joints[name]=p
+ }
+ function takePose(ev){
+  if(ev.joints)return ev.joints;
+  if(!probe){
+   const pixel=document.createElement('canvas');
+   pixel.width=pixel.height=1;
+   probe=pixel.getContext('2d');rigProbe=createChapterOneFx(probe,recordPart)
+  }
+  joints={};probe.save();
+  try{
+   if(ev.mob==='boss')rigProbe.drawDruid(ev.e,ev.facing);
+   else if(ev.mob==='variant')rigProbe.drawSprout(ev.e,ev.facing,ev.viewer);
+   else{
+    probe.translate(ev.pose.dx,ev.pose.dy);
+    rigProbe.drawHunterMob(ev.e,ev.pose,ev.viewer)
+   }
+   ev.joints=joints;return joints
+  }finally{probe.restore();joints=null}
+ }
+ // 只缓存用到的裁片，避免每种暗色各复制一张整图。
+ function shadedPart(p,tone){
+  const key=p.name+tone;
+  if(inks.has(key))return inks.get(key);
+  const buf=document.createElement('canvas');
+  buf.width=p.w;buf.height=p.h;
+  const g=buf.getContext('2d');
+  g.drawImage(getSprite(p.texture),p.u,p.v,p.w,p.h,0,0,p.w,p.h);
+  g.globalCompositeOperation='source-atop';g.fillStyle=tone;g.fillRect(0,0,p.w,p.h);
+  inks.set(key,buf);return buf
+ }
+ function path(d,fill,edge,width=1){
+  const p=new Path2D(d);
+  if(fill){c.fillStyle=fill;c.fill(p)}
+  if(edge){c.strokeStyle=edge;c.lineWidth=width;c.stroke(p)}
+ }
+ function oval(x,y,w,h,color,border,lw=1){
+  c.beginPath();c.ellipse(x,y,w,h,0,0,PI*2);if(color){c.fillStyle=color;c.fill()}
+  if(border){c.strokeStyle=border;c.lineWidth=lw;c.stroke()}
+ }
+ function halo(x,y,r,color){
+  const g=c.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,color);g.addColorStop(1,"transparent");oval(x,y,r,r,g)
+ }
+ function at(x,y,angle=0){
+  c.save();c.translate(x,y);if(angle)c.rotate(angle)
+ }
+ function end(){c.restore()}
+ function line(d,color,weight=1){path(d,null,color,weight)}
+
+ const ramp=(t,a,b)=>ease((t-a)/(b-a)), mix=(a,b,u)=>a+(b-a)*u;
+ const cut=(cx,cy,d)=>({cx,cy,shape:d?new Path2D('M'+d+'Z'):null});
+ const full=cut(50,50),shade='#2011299c',ash='#23172bb8',wilt='#7547188a';
+ // 切片以自身重心转动，保留原有屈伸、倾斜与面朝方向。亮眼、冠标、血条和预警不进入碎片。
+ function piece(p,region,x,y,angle,sx,sy=sx,tone=shade){
+  if(abs(sx)<.001||abs(sy)<.001)return;
+  const {cx,cy,shape}=region;
+  const atlas=tone?shadedPart(p,tone):getSprite(p.texture);
+  at(x,y,angle);c.scale(sx,sy);
+  c.transform(p.ax,p.ay,p.bx,p.by,-p.ax*cx-p.bx*cy,-p.ay*cx-p.by*cy);
+  if(shape)c.clip(shape);
+  c.drawImage(atlas,tone?0:p.u,tone?0:p.v,p.w,p.h,0,0,100,100);
+  end()
+ }
+ function hinged(p,x,y,turn,sx,sy,tone){
+  const k=p.point(50,50),dx=(k.x-p.ox)*sx,dy=(k.y-p.oy)*sy;
+  piece(p,full,x+dx*cos(turn)-dy*sin(turn),y+dx*sin(turn)+dy*cos(turn),turn,sx,sy,tone)
+ }
+ function seam(p,points,weight,hot){
+  c.save();c.beginPath();
+  points.forEach(([i,j],k)=>{const a=p.point(i,j);k?c.lineTo(a.x,a.y):c.moveTo(a.x,a.y)});
+  c.lineCap='round';c.lineJoin='bevel';c.lineWidth=weight+1.25;c.strokeStyle='#30142c';c.stroke();
+  c.lineWidth=weight;c.strokeStyle=hot;c.stroke();end()
+ }
+ function fleck(x,y,size,spin,top,base,leaf=false){
+  if(size<.18)return;
+  at(x,y,spin);c.scale(size,size);
+  if(leaf){
+   path('M-1.5 .07Q-.6 -1.2 1.36 0Q.1 1 -1.5 .07Z',base);
+   path('M-1.42 .06Q-.7 -1 1.29 0Q.27 -.16 -1.42 .06Z',top);
+  }else{
+   path('M-1 -.24L.36 -.7L1 .16L.22 .85L-.78 .5Z',base,'#211326',.18);
+   path('M-1 -.24L.36 -.7L1 .16L-.16 .13Z',top)
+  }
+  end()
+ }
+ // 碎屑随贴地冲量向外拂开。没有循环粒子、可交互残影或新增奖励标志。
+ let grounded=true;
+ function scuff(x,floor,age,distance,strength,hi,lo){
+  if(!grounded)return;
+  if(age<0||age>=.21)return;
+  const u=age/.21,sweep=1-(1-u)**2;
+  for(const s of [-1,1])for(let i=0;i<4;i++){
+   const dx=s*(3+sweep*distance*(.52+.16*i));
+   const dy=(2+i%2*4+sin(i*3))*sin(PI*u);
+   fleck(x+dx,floor-1.7-dy,(1-u)*strength*(1+.36*i),s*(i+u*4),hi,lo)
+  }
+ }
+ function groundInk(x,y,r,u){
+  if(grounded&&r>.15&&u<1)oval(x,y,r,1.5+min(2,r*.07),'rgba(16,9,25,'+(.54*(1-u))+')')
+ }
+
+ // 魔怪 · 角向两侧掀开，爪沿受力方向折回，尾梢最后抽散。
+ const hornCuts=[
+  cut(16,31,'0 0H47L38 28L27 37L21 52L2 64H0'),
+  cut(73,38,'50 0H100V70L60 64L51 49L56 36'),
+  cut(27,63,'45 24L54 39L45 55L33 54L28 70L2 72L0 64L23 48L25 34'),
+  cut(38,86,'6 72L26 66L38 72L45 53L55 60L67 72V100H5')
+ ];
+ function breakImp(t,ev,j){
+  const d=ev.dir,h=j.impHead,root=h.point(44,72),u=t/.4;
+  const jerk=1-(1-clamp(t/.23))**3,fold=ramp(t,.045,.26);
+  const x=root.x+14*d*jerk,y=mix(h.oy+7,-2,fold);
+  groundInk(8*d*jerk,0,20-13*fold,ramp(t,.15,.39));
+  const curl=1-ramp(t,.06,.26);
+  if(curl>0){
+   at(x,y);c.scale(ev.facing*curl,curl);
+   const whip=-13-14*sin(jerk*PI)+17*fold;
+   const ribbon='M-6 -2Q15 8 17 '+whip+'Q20 '+(whip-4)+' 29 '+(whip+1);
+   line(ribbon,'#241328',4);line(ribbon,'#924568',1.6);
+   at(29,whip+1,.54+1.6*fold);path('M-6 -3L4 -1L-3 3L-2 0Z','#c4778a','#381735',.9);end();
+   path('M-10 -13Q-12 -6 -6 -3L-10 0L-6 2L3 -1L8 2L5 -9Z','#46243f','#1c1226',1);
+   end()
+  }
+  for(const [i,p] of [j.talon,j.near].entries()){
+   const pt=p.point(50,50),s=1-ramp(t,.125+.042*i,.28+.03*i);
+   piece(p,full,mix(pt.x,x-4*d,fold)+d*6*jerk,mix(pt.y,-4,fold)-6*sin(PI*jerk),d*(i?1:-1)*t*12,s,s,'#32122c40')
+  }
+  hornCuts.forEach((g,i)=>{
+   const a=h.point(g.cx,g.cy),side=i%2?1:-1;
+   const v=clamp(t/(i<2?.345-.033*i:.237+.026*(i-2)));
+   const center=a.y+(i<2?2:1);
+   const tx=a.x+d*jerk*(i<2?20:10)+side*ev.facing*((i<2?5:2)+v*(i<2?14:5));
+   const ty=mix(center-(i<2?4:0),-2,v*v)-(i<2?12:3)*sin(PI*v);
+   const sz=1-ramp(v,.46,1);
+   piece(h,g,tx,ty,side*ev.facing*(v*(i<2?3.2:1.2)+.11),sz,sz*(i<2?1:.78),i<2?'#5a243436':ash)
+  });
+  for(let i=0;i<9;i++){
+   const q=clamp((u-.02*(i%4))/(.76+.06*(i%3))),a=i*2.4;
+   if(q<=0||q>=1)continue;
+   const px=root.x+d*(3+(12+13*cos(a))*jerk+q*13),py=root.y+(7+16*sin(a))*q+20*q*q;
+   fleck(px,min(-1.6,py),(.93+.46*(i%4))*(1-q*q),a+q*5,i%3?'#de86a0':'#ffc77c','#773457',true)
+  }
+  scuff(x,.5,t-.218,16,.88,'#c79389','#75474a')
+ }
+
+ // 毒芽 · 先合颚，再转动根茎，花冠偏向来力的延伸方向。已离口的孢子另按原投射物轨迹绘制。
+ function wiltSprout(t,ev,j){
+  const close=.92+.08*ramp(t,0,.056),bend=.21+.79*ramp(t,.014,.257),sink=ramp(t,.206,.426);
+  const pinch=1-ramp(t,.19,.449),d=ev.dir,face=ev.facing;
+  const r=j.stalk,head=j.upper;
+  const a=1.31*d*bend+.085*d*sin(PI*close);
+  const h=(head.ox-r.ox),v=(head.oy-r.oy);
+  const len=1-.22*bend-.44*sink;
+  const x=r.ox+(h*cos(a)-v*sin(a))*len,y=min(-5,r.oy+(h*sin(a)+v*cos(a))*len);
+  groundInk(0,0,28-12*bend,ramp(t,.25,.487));
+  hinged(j.root,0,0,0,1-ramp(t,.323,.469),1-ramp(t,.126,.463),t<.17?'#6d462d35':wilt);
+  const tilt=Math.atan2(y-r.oy,x-r.ox)-Math.atan2(v,h);
+  const stretch=Math.hypot(y-r.oy,x-r.ox)/Math.hypot(h,v);
+  hinged(r,r.ox,r.oy,tilt,stretch*pinch,stretch*pinch,'#72411d4d');
+  // 上下颚以同一关节咬合；沿原图翻转时角度也翻转。
+  const jaw=(Math.atan2(j.lower.ay*face,j.lower.ax*face)-Math.atan2(head.ay*face,head.ax*face))*.5;
+  const roll=-d*(.24*close+.97*bend+.49*sink);
+  for(const [p,sign] of [[j.lower,-1],[head,1]]){
+   const scale=pinch*(1-.2*close-.12*bend);
+   hinged(p,x,y,sign*jaw*close+roll,scale,scale*(1-.31*bend),t<.09?'#74431966':wilt)
+  }
+  for(let i=0;i<7;i++){
+   const b=clamp((t+.042-.018*i)/(.331+.016*(i%4)));
+   if(b<=0||b>=1)continue;
+   const ox=i<3?head.ox:j.stalk.ox,oy=i<3?head.oy:-25;
+   const dx=d*(b*(26+19*cos(i*4))+sin(9*b+i)*5),dy=-sin(PI*b)*(9+i%3*4)-(oy+3)*b*b;
+   const side=cos(9*b+i*2);
+   const k=(i<3?3.7:3)*(1-ramp(b,.58,1));
+   at(ox+dx,oy+dy,side+.77*i+b*3);c.scale(1,.36+.64*abs(side));
+   fleck(0,0,k,0,i%2?'#dbbe59':'#a4b558',i%2?'#964b32':'#6a602a',true);end()
+  }
+  scuff(4*d,0,t-.283,14,.8,'#d2a457','#75462f')
+ }
+
+ // 石像鬼 · 翼片先沿翼骨剥落，石甲、面具和利爪按各自重心下坠。
+ // 区域坐标是拆件的百分比，最后三列为横向初速、竖向初速和角速度。
+ const stoneCuts=[
+  ['wingL',cut(42,30,'0 0H100L84 23L67 27L53 45L34 47L16 69L0 74'),-86,-37,-4],
+  ['wingL',cut(63,67,'0 74L16 69L34 47L53 45L67 27L84 23L100 0V100H0'),-56,-64,-2.8],
+  ['wingR',cut(37,39,'0 0H42L38 23L51 44L38 48L52 70L31 69L43 100H0'),59,-29,3.3],
+  ['wingR',cut(64,40,'42 0H100V57L76 35L63 40L51 44L38 23'),79,-71,4.1],
+  ['wingR',cut(57,64,'100 57L76 35L63 40L51 44L38 48L52 70L31 69L43 100H100'),96,-20,3.9],
+  ['stoneBody',cut(39,28,'0 0H64L52 25L59 33L42 45L39 74L0 71'),-19,37,-4.3],
+  ['stoneBody',cut(73,32,'64 0H100V47L82 49L71 44L58 61L39 74L42 45L59 33L52 25'),37,31,4.9],
+  ['stoneBody',cut(77,67,'39 74L58 61L71 44L82 49L100 47V100H39'),51,56,5.2],
+  ['farClaw',full,-58,3,-6.2],
+  ['stoneHead',cut(31,55,'0 0H58L48 34L62 39L38 63L48 72L26 100H0'),-43,-56,-5.9],
+  ['stoneHead',cut(66,51,'58 0H100V100H26L48 72L38 63L62 39L48 34'),16,-89,4.2],
+  ['closeClaw',cut(47,29,'0 0H100V63L66 58L72 47L57 38L0 55'),64,-16,5.7],
+  ['closeClaw',cut(42,69,'0 55L57 38L72 47L66 58L100 63V100H0'),19,16,6.4]
+ ];
+ function fallStone(t,ev,j,floor){
+  const d=ev.dir,face=ev.facing;
+  const pop=1-(1-clamp(t/.105))**2;
+  groundInk(11*d*pop,floor,18+22*ramp(t,.13,.35),ramp(t,.36,.585));
+  stoneCuts.forEach(([key,g,vx,vy,spin],i)=>{
+   const p=j[key],a=p.point(g.cx,g.cy),wing=i<5;
+   const gravity=wing?1170:1400;
+   const base=floor-(wing?4:5.8),distance=max(0,base-a.y);
+   const impact=(Math.sqrt(vy*vy+2*gravity*distance)-vy)/gravity;
+   const u=min(t,impact),bounce=clamp((t-impact)/.127);
+   const stop=min(.588,impact+.137+.01*(i%5));
+   const k=(1-ramp(t,stop-.121,stop))*(1-(wing?.34:.24)*ramp(t,.042,impact));
+   const fling=face*vx;
+   const x=a.x+fling*(u+.036*bounce)+d*(3*pop+23*u)+Math.sign(fling)*(3.6+1.4*pop);
+   const split=(wing?-4:i===9||i===10?-2.9:3.4)*(1-ramp(t,.082,.19));
+   const y=a.y+split+vy*u+gravity*u*u*.5-(wing?4.6:3.1)*4*bounce*(1-bounce)+3*bounce;
+   const turn=face*spin*(u+.076*bounce+.025);
+   const color=i===9||i===10||i===5?shade:wing?'#26163147':'#25213a30';
+   piece(p,g,x,y,turn,k,k*(1-.34*bounce),color);
+   if(t>=impact&&i%3===0)scuff(x,floor,t-impact,10,1.12,'#dcba93','#726171')
+  });
+  if(t<.083){
+   c.save();c.globalAlpha=1-ramp(t,.027,.083);
+   seam(j.stoneHead,[[48,34],[61,39],[38,62],[48,72],[34,90]],1.6,'#ffe4a0');
+   seam(j.wingR,[[38,23],[51,44],[38,48],[51,68]],1.15,'#e4bb82');
+   seam(j.wingL,[[84,23],[67,27],[53,45],[34,47]],1.12,'#e4bb82');
+   end()
+  }
+  const center=j.stoneBody.point(52,39);
+  for(let i=0;i<13;i++){
+   const a=i*2.4,vx=21*d+(67+25*sin(i))*cos(a),vy=-16+(57+9*i%7)*sin(a);
+   const x=center.x+vx*(t+.05)*1.55,y=center.y+vy*(t+.075)+436*t*t;
+   const size=(1-ramp(t,.159,.368))*(1.05+.57*(i%3));
+   if(y<floor-1)fleck(x,y,size,4*a+t*6,i%3?'#c4a8a4':'#ffa951','#58445c')
+  }
+ }
+
+ // 德鲁伊 · 按致命命中当时的阶段取拆件，面具树枝断开，持杖手失力，衣摆向根部坠收。
+ const tatters=[
+  cut(9,60,'0 0H18L14 43L19 52L9 78L12 79L4 100H0'),
+  cut(22,58,'18 0H27L23 36L31 46L27 58L28 82L17 100H4L12 79L9 78L19 52L14 43'),
+  cut(31,70,'27 0H35L38 37L29 52L37 72L33 100H17L28 82L27 58L31 46L23 36'),
+  cut(43,55,'35 0H56L47 28L57 50L49 54L55 73L49 100H33L37 72L29 52L38 37'),
+  cut(60,53,'56 0H72L63 35L70 56L57 63L67 91L66 100H49L55 73L49 54L57 50L47 28'),
+  cut(75,57,'72 0H100V33L82 53L92 100H66L67 91L57 63L70 56L63 35'),
+  cut(90,69,'100 33V100H92L82 53')
+ ];
+ const antlers=[
+  cut(13,48,'0 0H43L35 42L22 59L12 62L14 79L0 87'),
+  cut(53,41,'43 0H100V100H44L35 69L19 65L23 57L35 42'),
+  cut(17,77,'11 56L23 47L18 68L24 71L19 77L23 100H0V78'),
+  cut(28,75,'23 47L42 64L33 100H23L19 77L24 71L18 68')
+ ];
+ const staffCuts=[
+  cut(69,21,'0 0H100V28L65 37L55 34L36 51L0 40'),
+  cut(41,48,'0 40L36 51L55 34L65 37L100 28V60L36 55L31 63L16 57L0 74'),
+  cut(18,77,'0 74L16 57L31 63L36 55L100 60V100H0')
+ ];
+ function undoDruid(t,ev,j){
+  const d=ev.dir,f=ev.facing,breakout=1-(1-clamp(t/.17))**3;
+  const pull=ramp(t,.121,.544);
+  const phase=j.mask2?2:1,mask=j['mask'+phase],mantle=j['mantle'+phase];
+  const core=mantle.point(phase===2?36:34,phase===2?59:54);
+  groundInk(d*4,0,50-30*pull,ramp(t,.4,.649));
+  // 衣片中间几条率先下陷，魔核在命中帧断开，外沿迟几帧才坠下。
+  tatters.forEach((g,i)=>{
+   const p=mantle,a=p.point(g.cx,g.cy);
+   const side=Math.sign(i-2.5)*f,delay=abs(i-3)*.021;
+   const v=ramp(t,.018+delay,.452+delay),lift=sin(PI*clamp(t/(.248+delay)));
+   const x=mix(a.x+d*7*breakout+side*(2.6+7*breakout),side*9,v);
+   const y=mix(a.y+abs(i-3)*.5,-1.7,v)-lift*3.2;
+   const turn=side*(.15+.33*lift-.91*v);
+   const sx=(1-.41*breakout)*(1-.96*v),sy=(1-.15*breakout)*(1-v*v);
+   piece(p,g,x,y,turn,sx,sy,(i===2||i===3)?ash:'#2416336d')
+  });
+  for(const key of ['left','right','hand']){
+   const p=j[key+phase],a=p.point(50,50),hand=key==='hand',side=key==='left'?-f:f;
+   const fold=hand?ramp(t,.027,.345):ramp(t,.245,.563),sz=1-ramp(t,hand?.236:.34,hand?.413:.564);
+   piece(p,full,mix(a.x,side*17,fold)+side*6*breakout,mix(a.y,-3,fold),side*(hand?1.19:.46)*fold,sz,sz*(1-.5*fold),'#2613297a')
+  }
+  // 杖首与杖身以握点为参照解体，不复画施法光圈。
+  staffCuts.forEach((g,i)=>{
+   const p=j['staff'+phase],a=p.point(g.cx,g.cy),u=clamp(t/(.422-i*.059));
+   const x=a.x+(a.x-p.ox)*.12*breakout-f*(9+12*(2-i))*u+d*5*breakout+f*(i-1)*4;
+   const y=mix(a.y,-5,u*u)-4*sin(PI*u);
+   const k=1-ramp(t,.287-.041*i,.513-.035*i);
+   piece(p,g,x,y,-f*(i===2?-.9:1.19)*u,k,k,i?'#47263475':ash);
+   if(i===0)scuff(x,0,t-.422,14,1,'#b89daa','#624757')
+  });
+  antlers.forEach((g,i)=>{
+   const p=mask,a=p.point(g.cx,g.cy),side=i%2?f:-f;
+   const u=clamp(t/(i<2?.495:.328)),wide=i<2?29:11;
+   const x=a.x+side*(2+wide*(1-(1-u)**2))+d*9*breakout;
+   const y=mix(a.y-(i<2?3:0),-6,u*u)-sin(PI*u)*(i<2?17:7);
+   const k=(1-ramp(u,.51,1))*(i<2?.98:.87);
+   piece(p,g,x,y,side*(.14+u*(i<2?1.98:.82)),k,k,i<2?'#522b4118':'#38192f7a')
+  });
+  if(t<.135){
+   c.save();c.globalAlpha=1-ramp(t,.018,.135);
+   seam(mask,[[21,53],[18,68],[24,71],[19,77],[22,94]],1.15,'#ffecba');
+   at(core.x,core.y);halo(0,0,17,'#ec9fffcc');line('M-7 -9L-1 -6L-4 0L4 4L9 10','#ffe3bb',1.65);end();end()
+  }
+  // 核心化作带棱面的细叶，亮色收束到根部；无第二次爆发、宝石或可拾取轮廓。
+  for(let i=0;i<18;i++){
+   const delay=.014*(i%7),u=clamp((t-delay)/(.471+.055*(i%4)));
+   if(!u||u>=1)continue;
+   const angle=i*2.4+u*1.35,spread=sin(PI*u);
+   const x=mix(core.x,d*4,u)+cos(angle)*(17+2*i)*spread+d*12*spread;
+   const y=mix(core.y,-2,u*u)+sin(angle)*(9+1.1*i)*spread-6*spread;
+   const k=(1.35+.6*(i%4))*(1-u**3);
+   fleck(x,min(y,-2),k,angle+u*2.85,u<.44?'#e6aeed':'#e6ab72',u<.44?'#804b96':'#884138',true)
+  }
+  scuff(4*d,0,t-.47,33,1.34,'#d1a880','#735353')
+ }
+
+ // 残片在地面战利品、真实技能、活怪与角色之前绘制。每帧用同一套世界到画布坐标。
+ let visible=false;
+ function remains(toSX,toSY,W,H){
+  visible=false;
+  const list=effects.get(B);
+  if(!list||B.ended)return;
+  for(const ev of list){
+   const x=toSX(ev.x),y=toSY(ev.y);
+   if(x< -160||x>W+160||y< -180||y>H+190)continue;
+   if(x>=-48&&x<=W+48&&y>=0&&y<=H+80)visible=true;
+   const t=ev.age,j=takePose(ev),floor=ev.floor??=groundDistance(ev);
+   const fall=ev.mob==='elite'?0:min(floor,480*t*t);
+   grounded=ev.mob==='elite'?floor<114:floor-fall<1;
+   at(x,y+fall);
+   c.beginPath();c.rect(-220,-260,440,262+floor-fall);c.clip();
+   if(ev.mob==='normal')breakImp(t,ev,j);
+   if(ev.mob==='variant')wiltSprout(t,ev,j);
+   if(ev.mob==='elite')fallStone(t,ev,j,floor);
+   if(ev.mob==='boss')undoDruid(t,ev,j);
+   end()
+  }
+ }
+ // 只有还在本局地面列表里的真实掉落才能进入这两层。图标和光柱沿用原坐标。
+ const icons=[],tags=[];
+ function begin(toSX,toSY,W,H){
+  icons.length=tags.length=0;
+  remains(toSX,toSY,W,H)
+ }
+ function frontIcon(gl,cfg,sx,gy,col,img){
+  if(abs(gl.x-B.px)<=30||B.enemies.some(e=>abs(gl.x-e.x)<e.size+(img?21:12)&&abs(gl.y-e.y)<80)
+    ||(B.ally&&abs(gl.x-B.ally.x)<30&&abs(gl.y-B.ally.y)<76))return false;
+  icons.push({cfg,sx,gy,col,img});return true
+ }
+ function front(toSX,toSY){
+  for(const {cfg,sx,gy,col,img} of icons)drawLootIcon(c,cfg,col,sx,gy,img);
+  // 弹体只画一次。仅把已倒下的施法者真正发出的弹体移到挥砍之上。
+  for(const ep of B.enemyProjs)if(inFront(ep)){
+   if(ep.spore)chapterOneFx.drawSpore(ep,toSX(ep.x),toSY(ep.y));
+   if(ep.druidPhase)chapterOneFx.drawOrb(ep,toSX(ep.x),toSY(ep.y))
+  }
+ }
+ function label(sx,floor,tag,col){
+  c.font='bold 11px sans-serif';
+  tags.push({x:sx,floor,w:Math.ceil(c.measureText(tag).width)+12,tag,col})
+ }
+ // 先量当前 HUD 和短提示的下沿。只在本次击败或其可见掉落存在时介入。
+ let header=0,warning;
+ function layout(){
+  header=0;warning=null;
+  if(B.ended||(!tags.length&&!visible))return;
+  const alerts=document.querySelector('.combat-alerts'),t=document.getElementById('toast');
+  // 旧掉落只占铭牌位置，不能让后来无关的提示也跟着它挪动。
+  const notice=(visible||t.classList.contains('defeat-notice'))&&t.classList.contains('show')&&!B.ambush?.active;
+  if(notice&&!t.classList.contains('defeat-notice'))t.classList.add('gallery-notice','defeat-notice');
+  header=alerts.offsetTop+alerts.offsetHeight+4;
+  if(notice){
+   if(t.style.getPropertyValue('--alerts-end')!==header+'px')t.style.setProperty('--alerts-end',header+'px');
+   header+=t.offsetHeight+4
+  }
+ }
+ function warningText(tx,ty,pad,W){
+  if(header&&ty<header+14){
+   tx=tx>W/2?pad:W-pad;
+   ty=header+14
+  }
+  warning={x:tx,y:ty-5,w:pad*2,h:19};
+  return {tx,ty}
+ }
+ function paintTags(W,H,existing,toSX,toSY,plates){
+  if(!tags.length)return;
+  const zones=existing.map(p=>({x:p.x,y:p.y-3,w:p.w,h:16}));
+  // 游戏底部还有背包、地面替换和触控区。先排脚下，短屏再找剑弧上方的空位。
+  const bottom=H-(H>690?211:169),top=max(header,H<550?142:156);
+  if(warning)zones.push(warning);
+  // 连续召唤时血条可能已经为主角和近邻让位。以实际画出的位置避让。
+  for(const p of plates?.placed||[])zones.push({x:p.x,y:p.y-6,w:p.e.kind==='boss'?100:56,h:24});
+  const px=toSX(B.px),py=toSY(B.py);
+  zones.push({x:px,y:py-40,w:54,h:88});
+  if(B.ally)zones.push({x:toSX(B.ally.x),y:toSY(B.ally.y)-41,w:60,h:92});
+  for(const e of B.enemies){
+   const h=e.kind==='boss'?181:e.kind==='elite'?126:86;
+   zones.push({x:toSX(e.x),y:toSY(e.y)-h/2,w:e.kind==='boss'?162:e.kind==='elite'?94:62,h:h+5});
+   if(e.kind==='boss'&&e.castTimer>0&&e.castKind==='shockwave'){
+    const y=toSY(e.y);
+    for(const s of [-1,1])zones.push({x:toSX(e.x),y:y+shockwaveHalfHeight*s,w:2*shockwaveRadius(e.phase),h:4})
+   }
+  }
+  for(const tr of B.traps)if(tr.kind==='dragon_vent')zones.push({x:toSX(tr.x),y:toSY(tr.y)-56,w:56,h:132});
+  for(const p of moonlitGallery.labels)zones.push(p);
+  if(B.ambush?.active)zones.push({x:toSX(B.ambush.gateX),y:min(py,toSY(B.ambush.gateY))-95,w:218,h:38});
+  c.save();c.font='bold 11px sans-serif';c.textAlign='center';c.lineWidth=1.3;
+  // 短屏在同一掉落点按物品顺序排成相邻两格，整排一起向屏内收。
+  if(H<=610)for(let i=0;i+1<tags.length;i++){
+   const a=tags[i],b=tags[i+1],row=a.w+b.w+6;
+   if(abs(a.x-b.x)>75||abs(a.floor-b.floor)>5||row>W-10)continue;
+   const left=max(5,min(W-row-5,(a.x+b.x-row)/2));
+   a.slot=left+a.w/2;b.slot=left+row-b.w/2;i++
+  }
+  for(const item of tags){
+   const {floor,w,tag,col}=item,pad=w/2+5;
+   const cx=item.slot??max(pad,min(W-pad,item.x));
+   let x=cx,y=floor-96,found=false;
+   const levels=[22,41,60,79,-100,-119,-138,-157,-176,-195];
+   for(const dy of levels){
+    const ty=floor+dy;
+    if(ty-11<top||ty+5>bottom)continue;
+    const left=max(pad,cx-w-6),right=min(W-pad,cx+w+6);
+    for(const tx of [cx,left,right,pad,W-pad]){
+     if(abs(tx-cx)>w+20)continue;
+     if(zones.some(p=>abs(tx-p.x)<(w+p.w)/2+3&&abs(ty-3-p.y)<(16+p.h)/2+2))continue;
+     x=tx;y=ty;found=true;break
+    }
+    if(found)break
+   }
+   if(!found){
+    // 极密集处保留每一条原名与价格，不把相同掉落合并成一件。
+    for(const p of existing)if(abs(x-p.x)<(w+p.w)/2+3&&abs(y-p.y)<18)y=p.y-19
+   }
+   existing.push({x,y,w});zones.push({x,y:y-3,w,h:16});
+   c.fillStyle='rgba(10,7,18,.94)';c.strokeStyle=col;
+   c.beginPath();c.roundRect(x-w/2,y-11,w,16,5);c.fill();c.stroke();
+   c.fillStyle=col;c.fillText(tag,x,y+1)
+  }
+  c.restore()
+ }
+ return {advance,capture,replaceDots,registerLoot,follow,inFront,camera,begin,frontIcon,front,label,layout,warningText,paintTags,
+  owns:gl=>drops.has(gl),replaced:p=>hiddenParticles.has(p),
+  bossDown:()=>effects.get(B)?.some(ev=>ev.mob==='boss')};
+}
+const ch01Defeats=createChapterOneDefeats(document.getElementById('game-canvas').getContext('2d'));
+
+function drawLootIcon(ctx,c,col,sx,gy,rImg){
+  if (rImg) {
+    ctx.save(); ctx.shadowColor = col; ctx.shadowBlur = c.isBigRed ? 16 : 9;
+    ctx.drawImage(rImg, sx - 20, gy - 20, 40, 40); ctx.restore();
+  } else {
+    ctx.beginPath(); ctx.arc(sx, gy, c.isBigRed ? 13 : 10, 0, Math.PI * 2);
+    ctx.fillStyle = col; ctx.strokeStyle = '#07050a'; ctx.lineWidth = 2; ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#fff'; ctx.font = '12px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(c.icon, sx, gy + 4);
+  }
+}
+
 // 第一章 · 月光林廊。V3 拱窗远景与 V2 透明拆件共用图集，坐标一律以原图像素计。
 function createMoonlitGallery(c) {
   let sheet, now, gateStart, charged, session;
@@ -7812,7 +8367,7 @@ function createMoonlitGallery(c) {
     for(let i=text;i<B.floats.length;i++)message('reward',p.y,B.floats[i])
   }
   function pickup(gl){
-    if(drops.has(gl))message('pickup',B.py)
+    if(drops.has(gl)||ch01Defeats.owns(gl))message('pickup',B.py)
   }
   function age(p){return max(0,clock()-(openedAt.get(p)??-Infinity))}
   function holdMessage(f){
@@ -8194,7 +8749,9 @@ function createMoonlitGallery(c) {
     return tx
   }
   function groundTip(el,near){
-    const local=B.ch.id===1&&!B.ambush?.active&&near.some(gl=>drops.has(gl));
+    const defeat=B.ch.id===1&&!B.ambush?.active&&near.some(gl=>ch01Defeats.owns(gl));
+    if(defeat!==el.classList.contains('defeat-loot'))el.classList.toggle('defeat-loot',defeat);
+    const local=defeat||B.ch.id===1&&!B.ambush?.active&&near.some(gl=>drops.has(gl));
     if(local!==el.classList.contains('gallery-loot'))el.classList.toggle('gallery-loot',local);
     if(local){
       const brief='脚下'+near.length+'件\n背包替换';
@@ -9246,7 +9803,11 @@ function drawHandDrawnSanctum() {
   }
   const ctx = canvas.getContext('2d'), W = canvas.width, H = canvas.height;
   const now = performance.now() / 1000;
-  const shkX = B.shake > 0 ? (Math.random()-0.5)*9 : 0, shkY = B.shake > 0 ? (Math.random()-0.5)*9 : 0;
+  let shkX = B.shake > 0 ? (Math.random()-0.5)*9 : 0, shkY = B.shake > 0 ? (Math.random()-0.5)*9 : 0;
+  if (B.ch.id === 1 && B.shake > 0) {
+    const offset = ch01Defeats.camera(shkX,shkY);
+    if (offset) { shkX = offset.x; shkY = offset.y; }
+  }
   const toSX = wx => W / 2 + (wx - B.camX) + shkX;
   const hitKick = heroMotion.kick(B.heroFx);
   const toSY = wy => H * 0.56 + (wy - B.camY) + shkY + hitKick;
@@ -9805,6 +10366,8 @@ function drawHandDrawnSanctum() {
   }
 
   // 9. 地面战利品 & 大红冲天红光柱 & 未拾取铭牌提示（自动防重叠加高排布）
+  const defeats = B.ch.id === 1 ? ch01Defeats : null;
+  if (defeats) defeats.begin(toSX,toSY,W,H);
   const drawnLootLabels = [];
   for (const gl of B.loots) {
     if (B.ch.id === 1 && B.rooms[gl.roomId]?.hidden) continue;
@@ -9820,18 +10383,16 @@ function drawHandDrawnSanctum() {
     ctx.fillStyle = bm; ctx.fillRect(sx - beamW / 2, gy - beamH, beamW, beamH);
 
     const rImg = getSprite(gl.lootId);
-    if (rImg) {
-      ctx.save(); ctx.shadowColor = col; ctx.shadowBlur = c.isBigRed ? 16 : 9;
-      ctx.drawImage(rImg, sx - 20, gy - 20, 40, 40); ctx.restore();
-    } else {
-      ctx.beginPath(); ctx.arc(sx, gy, c.isBigRed ? 13 : 10, 0, Math.PI * 2);
-      ctx.fillStyle = col; ctx.strokeStyle = '#07050a'; ctx.lineWidth = 2; ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#fff'; ctx.font = '12px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(c.icon, sx, gy + 4);
-    }
+    const fromDefeat = defeats && defeats.owns(gl) && B.rooms[gl.roomId]?.visited && sx >= 0 && sx <= W && gy > 80 && gy < H-80;
+    if (!fromDefeat || !defeats.frontIcon(gl,c,sx,gy,col,rImg)) drawLootIcon(ctx,c,col,sx,gy,rImg);
     // 靠近或高价值/主动丢弃战利品：绘制清晰暗黑铭牌，相邻物品自动错层堆叠不遮挡
     if (pDist < 240 || c.isBigRed || c.rarity === 'gold' || gl.noAuto) {
       const tag = `${c.name} 💰${fmtGold(c.value)}${gl.noAuto ? ' [已丢]' : ''}`;
       ctx.save();
+      if (fromDefeat) {
+        defeats.label(sx,toSY(gl.y),tag,col);
+        ctx.restore(); continue;
+      }
       ctx.font = 'bold 10px sans-serif';
       const tw = Math.min(180, ctx.measureText(tag).width + 12);
       if (gallery && moonlitGallery.deferTag(gl,tag,col,sx,gy,tw,W,H,drawnLootLabels)) {
@@ -9856,6 +10417,7 @@ function drawHandDrawnSanctum() {
 
   let plates = null;
   if (B.ch.id === 1) {
+    defeats.layout();
     let count = 0;
     for (const e of B.enemies) {
       if (e.variantId === 'vine_spitter' && ++count === 2) { plates = { vines: [] }; break; }
@@ -9908,6 +10470,7 @@ function drawHandDrawnSanctum() {
     ctx.restore();
   }
   for (const pt of B.particles) {
+    if (defeats && defeats.replaced(pt)) continue;
     ctx.fillStyle = pt.col; ctx.globalAlpha = Math.max(0, pt.life * 2.5);
     ctx.beginPath(); ctx.arc(toSX(pt.x), toSY(pt.y), 3.2, 0, Math.PI*2); ctx.fill();
   }
@@ -9929,7 +10492,12 @@ function drawHandDrawnSanctum() {
     }
     drawHandDrawnEnemy(ctx, e, sx, gy, plates);
   }
-  if (plates) drawSummonPlates(ctx, plates, W);
+  if (plates) {
+    if (!plates.boss && defeats.bossDown()) {
+      for (const p of plates.vines) if (Math.abs(p.x-toSX(B.px))<103) p.y=Math.min(p.y,toSY(B.py)-107);
+    }
+    plates.placed = drawSummonPlates(ctx, plates, W);
+  }
   for (const edge of waveOutlines) {
     ctx.save();
     ctx.globalAlpha = edge.alpha;
@@ -9940,7 +10508,9 @@ function drawHandDrawnSanctum() {
     if (s.kind === 'druidWave') chapterOneFx.drawStrike(s, toSX(s.x), toSY(s.y));
     if (s.kind === 'druidBreak' || s.kind === 'druidShot' || s.kind === 'druidHit') chapterOneFx.drawBurst(s, toSX(s.x), toSY(s.y));
   }
+  if (defeats) defeats.paintTags(W,H,drawnLootLabels,toSX,toSY,plates);
   for (const ep of B.enemyProjs) {
+    if (defeats && defeats.inFront(ep)) continue;
     if (ep.druidPhase) chapterOneFx.drawOrb(ep, toSX(ep.x), toSY(ep.y));
     if (ep.spore) chapterOneFx.drawSpore(ep, toSX(ep.x), toSY(ep.y));
   }
@@ -10042,6 +10612,7 @@ function drawHandDrawnSanctum() {
     drawHandDrawnHero(ctx, psx, pgy, B.faceDir, B.walkPhase, B.swingAnim, B.weapons[0], B.stealth > 0, B.dashTimer > 0);
   }
   if (B.ch.id === 1) {
+    ch01Defeats.front(toSX,toSY);
     if (propsReady) ch01Props.foreground(psx,pgy);
     if (gallery) moonlitGallery.front();
     for (const e of B.enemies) if (e.clawFx) chapterOneFx.drawContact(e, toSX, toSY);
