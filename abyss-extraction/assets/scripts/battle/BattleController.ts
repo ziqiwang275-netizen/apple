@@ -2483,7 +2483,7 @@ export class BattleController extends Component {
                 continue;
             }
             const dist = Math.hypot(this._px - e.x, this._py - e.y);
-            if (dist > 640 && e.kind !== 'hunter') continue;
+            if (dist > (e.kind === 'boss' ? 980 : 640) && e.kind !== 'hunter') continue;
             if (this._stealthTimer <= 0 && Math.abs(this._px - e.x) > 8) e.faceDir = this._px >= e.x ? 1 : -1;
 
             // Boss P1/P2 多技能状态机（震荡波 / 扇形弹幕 / P2 召仆 + 魔能护盾）
@@ -2525,13 +2525,13 @@ export class BattleController extends Component {
                     continue;
                 } else if (this._stealthTimer <= 0) {
                     e.skillCd -= dt;
-                    if (e.skillCd <= 0 && dist < 380) {
+                    if (e.skillCd <= 0 && dist < 540) {
                         const isP2 = e.phase >= 2;
                         if (isP2 && e.summonCount < 2 && this._enemies.length < wv.maxMob - 1 && Math.random() < 0.35) {
                             e.castKind = 'summon';
                             e.castTimer = 0.9;
                             this.spawnFloatingText(e.x, e.y - 108, '👹深渊召仆!', '#e879f9');
-                        } else if (dist > 175 && Math.random() < 0.58) {
+                        } else if (dist > 290 || (dist > 175 && Math.random() < 0.58)) {
                             e.castKind = 'barrage';
                             e.castTimer = 0.85;
                             this.spawnFloatingText(e.x, e.y - 108, isP2 ? '🔥五连魔能弹幕!' : '🔮魔能弹幕!', '#ff8095');
@@ -3161,7 +3161,7 @@ export class BattleController extends Component {
             const rw = rm.tw * DC_TILE;
             const rh = rm.th * DC_TILE;
             if (x0 + rw < -400 || x0 > 400 || yBot + rh < -680 || yBot > 680) continue;
-            g.fillColor = hexColor(rm.role === 'vault' ? '#2c0a16' : rm.role === 'boss' ? '#24101d' : this._chapter.bgHex, 255);
+            g.fillColor = hexColor(rm.role === 'vault' ? '#2c0a16' : rm.role === 'boss' ? '#24101d' : rm.role === 'arena' ? '#261224' : this._chapter.bgHex, 255);
             g.rect(x0, yBot, rw, rh);
             g.fill();
         }
@@ -3464,8 +3464,8 @@ export class BattleController extends Component {
             const adj = rm.neighbors.some(nid => this._rooms[nid].visited);
             if (!rm.visited && !adj) continue;
             const col = !rm.visited
-                ? (rm.role === 'vault' ? '#5a0e20' : rm.role === 'secret' ? '#86198f' : '#1e182c')
-                : rm.role === 'start' ? '#13382c' : rm.role === 'vault' ? '#5e1024' : rm.role === 'secret' ? '#701a75' : rm.role === 'boss' ? '#57220d' : '#2a2040';
+                ? (rm.role === 'vault' ? '#5a0e20' : rm.role === 'arena' ? '#52152b' : rm.role === 'secret' ? '#86198f' : '#1e182c')
+                : rm.role === 'start' ? '#13382c' : rm.role === 'vault' ? '#5e1024' : rm.role === 'arena' ? '#52152b' : rm.role === 'secret' ? '#701a75' : rm.role === 'boss' ? '#57220d' : '#2a2040';
             g.fillColor = hexColor(col, rm.visited ? 245 : 150);
             g.rect(ox + rm.tx * scale, oy - (rm.ty + rm.th) * scale, rm.tw * scale, rm.th * scale);
             g.fill();
