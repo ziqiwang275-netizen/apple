@@ -1998,8 +1998,42 @@ export class BattleController extends Component {
             this._shakeTimer = 0.22;
         };
 
+        const gateIdx = this._extractGates.findIndex(g => Math.abs(this._px - g.x) < 58 && Math.abs(this._py - g.y) <= 36);
+        const nearGate = gateIdx >= 0 ? this._extractGates[gateIdx] : null;
+        const startGateAmbush = (idx: number, gate: BiomeExtractGate) => {
+            const baseDur = Math.min(14, Math.max(9, 9 + Math.floor(this._chapter.id * 0.6) + (carry.count > 1 ? 1 : 0)));
+            const effDur = Math.max(6.5, baseDur / this._extractSpeedMult);
+            this._ambush = {
+                active: true,
+                gateIdx: idx,
+                gateX: gate.x,
+                gateY: gate.y,
+                gateName: gate.name,
+                duration: effDur,
+                wavesSpawned: 0,
+                clearedGateIdxs: this._ambush.clearedGateIdxs,
+            };
+            this._extractProgress = 0.05;
+            this._shakeTimer = 0.42;
+            this._slashes.push({ x: gate.x, y: gate.y - 36, radius: 140, dir: 1, full: true, colorHex: '#ff3352', life: 0.5, maxLife: 0.5 });
+            this._onToast(`🚨 携红引爆星门共鸣！死守【${gate.name}】${effDur.toFixed(1)} 秒抵御深渊伏击！`);
+        };
+
+        // 若已触发一处星门后改去其他任意撤离点，立刻解除原星门锁定并无缝切换至当前星门！
+        if (this._ambush.active && nearGate && gateIdx !== this._ambush.gateIdx && this._gateCharged && this._bag.items.length > 0) {
+            if (carry.count > 0 && this._ambush.clearedGateIdxs.indexOf(gateIdx) === -1) {
+                startGateAmbush(gateIdx, nearGate);
+            } else {
+                this._ambush.active = false;
+                this._ambush.gateIdx = -1;
+                this._extractProgress = 0;
+                this._onToast(`🌌 已切换至【${nearGate.name}】开启撤离读条！`);
+            }
+        }
+
         if (this._ambush.active) {
-            const inZone = Math.hypot(this._px - this._ambush.gateX, this._py - this._ambush.gateY) <= 122;
+            const distToAmbush = Math.hypot(this._px - this._ambush.gateX, this._py - this._ambush.gateY);
+            const inZone = distToAmbush <= 122;
             if (inZone) {
                 this._extractProgress += dt;
                 const ratio = this._extractProgress / this._ambush.duration;
@@ -2015,11 +2049,15 @@ export class BattleController extends Component {
                     return;
                 }
             } else {
-                this._extractProgress = Math.max(0, this._extractProgress - dt * 0.35);
+                this._extractProgress = Math.max(0, this._extractProgress - dt * 0.45);
+                if (this._extractProgress <= 0 && distToAmbush > 220) {
+                    const prevName = this._ambush.gateName;
+                    this._ambush.active = false;
+                    this._ambush.gateIdx = -1;
+                    this._onToast(`🌌 已脱离【${prevName}】撤离防区，全图任意星门均可重新撤离！`);
+                }
             }
         } else {
-            const gateIdx = this._extractGates.findIndex(g => Math.abs(this._px - g.x) < 56 && Math.abs(this._py - g.y) <= 28);
-            const nearGate = gateIdx >= 0 ? this._extractGates[gateIdx] : null;
             if (nearGate && !this._gateCharged) {
                 this._extractProgress = 0;
                 if (this._gateHintCd <= 0) {
@@ -2028,22 +2066,7 @@ export class BattleController extends Component {
                 }
             } else if (nearGate && this._bag.items.length > 0) {
                 if (carry.count > 0 && this._ambush.clearedGateIdxs.indexOf(gateIdx) === -1) {
-                    const baseDur = Math.min(14, Math.max(9, 9 + Math.floor(this._chapter.id * 0.6) + (carry.count > 1 ? 1 : 0)));
-                    const effDur = Math.max(6.5, baseDur / this._extractSpeedMult);
-                    this._ambush = {
-                        active: true,
-                        gateIdx,
-                        gateX: nearGate.x,
-                        gateY: nearGate.y,
-                        gateName: nearGate.name,
-                        duration: effDur,
-                        wavesSpawned: 0,
-                        clearedGateIdxs: this._ambush.clearedGateIdxs,
-                    };
-                    this._extractProgress = 0.05;
-                    this._shakeTimer = 0.42;
-                    this._slashes.push({ x: nearGate.x, y: nearGate.y - 36, radius: 140, dir: 1, full: true, colorHex: '#ff3352', life: 0.5, maxLife: 0.5 });
-                    this._onToast(`🚨 携红引爆星门共鸣！死守【${nearGate.name}】${effDur.toFixed(1)} 秒抵御深渊伏击！`);
+                    startGateAmbush(gateIdx, nearGate);
                 } else {
                     const need = this._chapter.extractSec / this._extractSpeedMult;
                     this._extractProgress += dt;
@@ -3541,7 +3564,8 @@ export class BattleController extends Component {
             this._statusBanner.string = `⚔️ 血封角斗厅！坚守 ${Math.max(0, this._arenaTrial.timer).toFixed(1)}s (第${this._arenaTrial.wave}/3波)`;
         } else if (this._ambush.active) {
             const leftS = Math.max(0, this._ambush.duration - this._extractProgress);
-            this._statusBanner.string = `🚨 死守星门伏击！还剩 ${leftS.toFixed(1)}s`;
+            const dAmb = Math.hypot(this._px - this._ambush.gateX, this._py - this._ambush.gateY);
+            this._statusBanner.string = dAmb <= 122 ? `🚨 死守星门伏击！还剩 ${leftS.toFixed(1)}s` : dAmb <= 220 ? `⚠️ 快回星门防御圈继续守点！(${leftS.toFixed(1)}s)` : '🌌 已离开原星门 · 可前往任意撤离点切换';
         } else if (this._extractProgress > 0) {
             const pct = Math.min(100, Math.round((this._extractProgress / (this._chapter.extractSec / this._extractSpeedMult)) * 100));
             this._statusBanner.string = `🌌 星门吟唱中... ${pct}%`;
@@ -3613,8 +3637,9 @@ export class BattleController extends Component {
             if (!this._gateCharged) {
                 this._extractCompassLabel.string = `🔒 星门休眠 · 石碑${this._wildRunesLit}/2 或斩1精英`;
             } else if (this._ambush.active) {
+                const dAmb = Math.hypot(this._px - this._ambush.gateX, this._py - this._ambush.gateY);
                 const pct = Math.min(100, Math.round((this._extractProgress / this._ambush.duration) * 100));
-                this._extractCompassLabel.string = `🚨 星门伏击战 ${pct}% · 坚守红色法阵圈！`;
+                this._extractCompassLabel.string = dAmb <= 220 ? `🚨 星门伏击战 ${pct}% · 坚守红色法阵圈！` : `🌌 ${bestG.name} ${arrow} ${meters}m · 可切换任意星门撤离`;
             } else if (this._extractProgress > 0) {
                 const pct = Math.min(100, Math.round((this._extractProgress / (this._chapter.extractSec / this._extractSpeedMult)) * 100));
                 this._extractCompassLabel.string = `🌌 正在撤离 ${pct}% · 保持站在光圈内！`;
@@ -3645,7 +3670,7 @@ export class BattleController extends Component {
             this._bossBarBox.active = false;
         }
 
-        const nearGateBtn = this._extractGates.find(g => Math.abs(this._px - g.x) < 58 && Math.abs(this._py - g.y) <= 28);
+        const nearGateBtn = this._extractGates.find(g => Math.abs(this._px - g.x) < 58 && Math.abs(this._py - g.y) <= 36);
         const nearCw = this.findNearCrackedWall(98);
         const rune = this.findNearRune(72);
         const obelisk = this.findNearProp('abyss_obelisk', 82);

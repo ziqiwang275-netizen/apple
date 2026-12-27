@@ -5609,8 +5609,32 @@ function stepBattle(dt) {
     SFX.trapWarn(); B.shake = 0.22;
   };
 
+  const nearGate = B.extractGates.find(g => Math.abs(B.px - g.x) < 58 && Math.abs(B.py - g.y) <= 36);
+  const startGateAmbush = (gate) => {
+    const baseDur = Math.min(14, Math.max(9, 9 + Math.floor(B.ch.id * 0.6) + (carry.count > 1 ? 1 : 0)));
+    const effDur = Math.max(6.5, baseDur / B.extractSpd);
+    B.ambush = { active: true, gateId: gate.id, gateX: gate.x, gateY: gate.y, gateName: gate.name, duration: effDur, wavesSpawned: 0, clearedGateIds: B.ambush.clearedGateIds };
+    B.extractProg = 0.05;
+    B.shake = 0.42; SFX.bigRed();
+    B.slashes.push({ x: gate.x, y: gate.y - 36, r: 140, dir: 1, full: true, col: '#ff3352', life: 0.5, max: 0.5 });
+    showToast(`🚨 携红引爆星门共鸣！死守【${gate.name}】${effDur.toFixed(1)} 秒抵御深渊伏击！`);
+  };
+
+  // 若已触发一处星门后改去其他任意撤离点，立刻解除原星门锁定并无缝切换至当前星门！
+  if (B.ambush.active && nearGate && nearGate.id !== B.ambush.gateId && B.gateCharged && B.bag.items.length > 0) {
+    if (carry.count > 0 && !B.ambush.clearedGateIds.includes(nearGate.id)) {
+      startGateAmbush(nearGate);
+    } else {
+      B.ambush.active = false;
+      B.ambush.gateId = null;
+      B.extractProg = 0;
+      showToast(`🌌 已切换至【${nearGate.name}】开启撤离读条！`);
+    }
+  }
+
   if (B.ambush.active) {
-    const inZone = Math.hypot(B.px - B.ambush.gateX, B.py - B.ambush.gateY) <= 122;
+    const distToAmbush = Math.hypot(B.px - B.ambush.gateX, B.py - B.ambush.gateY);
+    const inZone = distToAmbush <= 122;
     if (inZone) {
       B.extractProg += dt;
       const ratio = B.extractProg / B.ambush.duration;
@@ -5626,10 +5650,15 @@ function stepBattle(dt) {
         return;
       }
     } else {
-      B.extractProg = Math.max(0, B.extractProg - dt * 0.35);
+      B.extractProg = Math.max(0, B.extractProg - dt * 0.45);
+      if (B.extractProg <= 0 && distToAmbush > 220) {
+        const prevName = B.ambush.gateName;
+        B.ambush.active = false;
+        B.ambush.gateId = null;
+        showToast(`🌌 已脱离【${prevName}】撤离防区，全图任意星门均可重新撤离！`);
+      }
     }
   } else {
-    const nearGate = B.extractGates.find(g => Math.abs(B.px - g.x) < 56 && Math.abs(B.py - g.y) <= 28);
     if (nearGate && !B.gateCharged) {
       B.extractProg = 0;
       if (B.gateHintCd <= 0) {
@@ -5638,13 +5667,7 @@ function stepBattle(dt) {
       }
     } else if (nearGate && B.bag.items.length > 0) {
       if (carry.count > 0 && !B.ambush.clearedGateIds.includes(nearGate.id)) {
-        const baseDur = Math.min(14, Math.max(9, 9 + Math.floor(B.ch.id * 0.6) + (carry.count > 1 ? 1 : 0)));
-        const effDur = Math.max(6.5, baseDur / B.extractSpd);
-        B.ambush = { active: true, gateId: nearGate.id, gateX: nearGate.x, gateY: nearGate.y, gateName: nearGate.name, duration: effDur, wavesSpawned: 0, clearedGateIds: B.ambush.clearedGateIds };
-        B.extractProg = 0.05;
-        B.shake = 0.42; SFX.bigRed();
-        B.slashes.push({ x: nearGate.x, y: nearGate.y - 36, r: 140, dir: 1, full: true, col: '#ff3352', life: 0.5, max: 0.5 });
-        showToast(`🚨 携红引爆星门共鸣！死守【${nearGate.name}】${effDur.toFixed(1)} 秒抵御深渊伏击！`);
+        startGateAmbush(nearGate);
       } else {
         const need = B.ch.extractSec / B.extractSpd; B.extractProg += dt;
         if (B.extractProg >= need) { finishBattle(true, `成功激活【${nearGate.name}·归途星门】，携秘宝返回魔法学院！`); return; }
@@ -5673,9 +5696,9 @@ function refreshBattleHud() {
     banner.style.color = '#ff4d6d';
   } else if (B.ambush && B.ambush.active) {
     const leftS = Math.max(0, B.ambush.duration - B.extractProg);
-    const inZ = Math.hypot(B.px - B.ambush.gateX, B.py - B.ambush.gateY) <= 122;
-    banner.textContent = inZ ? `🚨 死守星门伏击！还剩 ${leftS.toFixed(1)}s` : `⚠️ 快回星门防御圈继续守点！(${leftS.toFixed(1)}s)`;
-    banner.style.color = '#ff4d6d';
+    const dAmb = Math.hypot(B.px - B.ambush.gateX, B.py - B.ambush.gateY);
+    banner.textContent = dAmb <= 122 ? `🚨 死守星门伏击！还剩 ${leftS.toFixed(1)}s` : dAmb <= 220 ? `⚠️ 快回星门防御圈继续守点！(${leftS.toFixed(1)}s)` : `🌌 已离开原星门 · 可前往任意撤离点切换`;
+    banner.style.color = dAmb <= 220 ? '#ff4d6d' : '#6ee7b7';
   } else if (B.extractProg > 0) {
     banner.textContent = `🌌 星门吟唱中... ${Math.min(100, Math.round(B.extractProg/(B.ch.extractSec/B.extractSpd)*100))}%`;
     banner.style.color = '#f7d277';
@@ -5807,9 +5830,15 @@ function refreshBattleHud() {
       compEl.style.borderColor = '#94a3b8'; compEl.style.color = '#cbd5e1';
       compEl.textContent = `🔒 星门休眠 · 石碑${B.wildRunesLit||0}/2 或斩1精英`;
     } else if (B.ambush && B.ambush.active) {
+      const dAmb = Math.hypot(B.px - B.ambush.gateX, B.py - B.ambush.gateY);
       const pct = Math.min(100, Math.round(B.extractProg / B.ambush.duration * 100));
-      compEl.style.borderColor = '#ff3352'; compEl.style.color = '#fecdd3';
-      compEl.textContent = `🚨 星门伏击战 ${pct}% · 坚守红色法阵圈！`;
+      if (dAmb <= 220) {
+        compEl.style.borderColor = '#ff3352'; compEl.style.color = '#fecdd3';
+        compEl.textContent = `🚨 星门伏击战 ${pct}% · 坚守红色法阵圈！`;
+      } else {
+        compEl.style.borderColor = '#34d399'; compEl.style.color = '#a7f3d0';
+        compEl.textContent = `🌌 ${bestG.name} ${arrow} ${meters}m · 可切换任意星门撤离`;
+      }
     } else if (B.extractProg > 0) {
       const pct = Math.min(100, Math.round(B.extractProg / (B.ch.extractSec / B.extractSpd) * 100));
       compEl.style.borderColor = '#fde047'; compEl.style.color = '#fef08a';
@@ -5841,7 +5870,7 @@ function refreshBattleHud() {
   }
 
   const ctxBtn = document.getElementById('btn-context');
-  const nearGateBtn = B.extractGates.find(g => Math.abs(B.px - g.x) < 58 && Math.abs(B.py - g.y) <= 28);
+  const nearGateBtn = B.extractGates.find(g => Math.abs(B.px - g.x) < 58 && Math.abs(B.py - g.y) <= 36);
   const tgt = getContextTarget();
   if (tgt && tgt.kind === 'cracked_wall') { ctxBtn.className = 'act-circle ward'; ctxBtn.innerHTML = '💥<br>击碎暗壁<br><span style="font-size:8px">(E/翻滚)</span>'; }
   else if (tgt && tgt.kind === 'blood_seal') { ctxBtn.className = 'act-circle blood'; ctxBtn.innerHTML = `🔑<br>破除血印<br><span style="font-size:8px">${B.bossSealsBroken}/${B.bossSealsTotal}</span>`; }
