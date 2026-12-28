@@ -1,0 +1,878 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>月光林廊 · 双猎手动作 V1</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#faf1db,#ead9bb);color:#482725;font:15px/1.65 system-ui;min-height:100svh}main{max-width:1000px;margin:auto;padding:24px 16px}header,.line,.tools,nav{display:flex;align-items:center;gap:8px}header,.line{justify-content:space-between}header{border-bottom:1px solid #b18a57;margin-bottom:18px;padding-bottom:12px}h1,h2{font-family:"Songti SC",serif;letter-spacing:.06em;margin:0}h1{font-size:28px}h2{font-size:20px}small,a{color:#885736;font-size:13px}section{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:22px}figure{margin:0;background:#0d1626;color:#ffdf9a;border-radius:9px;overflow:hidden;box-shadow:0 2px 8px #47252233;align-self:start}canvas{display:block;width:100%}figcaption{padding:12px}button,input{font:inherit;cursor:pointer;min-width:0;touch-action:manipulation}button{background:#ffffff35;color:inherit;border:1px solid #a9774e75;border-radius:5px;min-height:40px;font-size:14px;padding:5px 9px}button:hover{border-color:#bf813b}button[aria-pressed=true]{background:#672a33;color:#ffe3a3;border-color:#b78546}nav{display:grid;grid-template-columns:1fr 1fr;margin:12px 0}nav button{font-weight:600}input{width:100%;accent-color:#ebba66;margin:10px 0}.tools button{flex:1;padding:4px 0}.line{font-variant-numeric:tabular-nums;font-size:14px}#marks{display:flex;flex-wrap:wrap;gap:5px}#marks button{font-size:13px}p{margin:9px 0 13px}article{margin-top:22px;border-top:1px solid #b18a57;padding-top:14px}#phones{display:grid;grid-template-columns:1fr 1fr;gap:12px;text-align:center;font-size:13px;font-weight:600;color:#75502c}#phones canvas{width:auto;max-width:100%;margin:5px auto;border-radius:5px}aside{align-self:start}#time{color:#b2d9ed}#note{font-size:14px}#loop{width:100%;margin-top:12px}a{text-underline-offset:4px}
+@media(max-width:910px){#phones{grid-template-columns:1fr}}@media(max-width:760px){main{padding:10px 0}header,aside,article>h2,article>p{margin-inline:12px}section{grid-template-columns:1fr;gap:12px}h1{font-size:21px}header{margin-bottom:10px}figure,#phones canvas{border-radius:0}nav{margin:6px 0}figcaption{padding:8px}.tools{gap:4px}aside h2{font-size:18px}#loop{margin-top:7px}small,a{font-size:12px}}
+</style>
+<main><header><div><small>第一章　／　月光林廊　 ·　v0.0.12</small><h1>双猎手 · 动作样稿 V1</h1></div><a href="ch01-hunters-v1.html">查看设定稿</a></header>
+<section><figure><canvas id="stage" width="960" height="606"></canvas><figcaption>
+<div class="line"><strong id="phase">载入拆件中…</strong><span id="time"></span></div>
+<input type="range" id="seek" aria-label="当前段落帧" min="0" value="0">
+<div class="tools"><button id="play">暂停</button><button id="back">前一帧</button><button id="next">后一帧</button><button id="rate">1× 速度</button><button id="reset">重播</button></div></figcaption></figure>
+<aside><h2>动作分段</h2><nav></nav><p id="note"></p><small>点击定位关键帧 · 每帧 1/60 秒</small><div id="marks"></div><button id="loop" aria-pressed="false">连续播放四段</button></aside></section>
+<article><h2>手机实战尺寸对照</h2><p>四档同步播放，截取战斗区域。银月猎手约 74 px，堕落猎人约 78 px。主角与石像鬼沿用现有绘制比例。屏幕较窄时较宽的画面会等比缩小。</p>
+<div id="phones"></div><p><small>独立动作演示 · 站位与事件按时间轴编排，石像鬼仅作比例参照。未接入战斗判定或存档。</small></p></article></main>
+<script>
+'use strict';
+const $=s=>document.querySelector(s), sprites={},getSprite=k=>sprites[k],JUMP_V=-525;
+const {sin,cos,PI,abs,min,max}=Math,clamp=x=>max(0,min(1,x)),ease=x=>clamp(x)**2*(3-2*clamp(x));
+const step=(t,a,b)=>ease((t-a)/(b-a)),pulse=(t,a,b,d)=>step(t,a,b)*(1-step(t,b,d));
+const chapters=[
+ ['追击与跳跃',198,'堕落猎人压低重心追击，银月猎手跟随主角越过高差。观察双脚换步、收腿和落地后的披风回摆。',[[0,'待机'],[30,'起跑'],[65,'起跳'],[86,'腾空'],[108,'落地'],[148,'收步']]],
+ ['双刃与救援',192,'前刃切入，后刃随身收回。只在接触时表现一次命中。银月猎手同步闪到身侧拉起主角，震退猎人。',[[0,'接近'],[43,'蓄势'],[55,'切入'],[60,'接触救援'],[71,'震退'],[87,'护印消散'],[112,'收势']]],
+ ['施法与击败',204,'杖尖瞄准后释放冰蓝弹体，两次出手相隔 0.72 秒。第一次受击偏转，第二次双刃垂落、跪倒、消散。',[[0,'瞄准'],[39,'发射'],[61,'受击'],[82,'再发射'],[104,'致命命中'],[123,'跪地'],[143,'倒下'],[161,'余烬']]],
+ ['闪现与修复',174,'远距跟随闪现与结界注魔。修复发生时符文立即亮起，杖尖与结界之间留下短暂的银蓝轨迹。',[[0,'远距跟随'],[36,'闪现'],[48,'落位'],[78,'注魔'],[89,'符文亮起'],[122,'收杖']]]
+];
+// 从击败 V1 样稿沿用主角 V2 绘制和石像鬼 V6 悬停骨架，独立于游戏入口。
+function createHeroMotion(c) {
+  const {sin,cos,PI,hypot,atan2,min,max,abs}=Math, TAU=PI*2, D=PI/180;
+  const clamp=x=>min(1,max(0,x)), mix=(a,b,f)=>a+(b-a)*f, smooth=x=>x*x*(3-2*x);
+  const ramp=(t,a,b)=>smooth(clamp((t-a)/(b-a)));
+  const pulse=(t,a,b,d)=>ramp(t,a,b)*(1-ramp(t,b,d));
+  const vec=(x,y)=>({x,y}), add=(p,x,y)=>vec(p.x+x,p.y+y);
+  const polar=(p,r,a)=>add(p,r*cos(a),r*sin(a));
+  const turn=(p,x,y,a)=>add(p,x*cos(a)-y*sin(a),x*sin(a)+y*cos(a));
+  const origin=vec(0,0);
+  const scale=.14;
+  function path(d,fill,line,width=1){
+    const p=typeof d==='string'?new Path2D(d):d;
+    if(fill){c.fillStyle=fill;c.fill(p)}
+    if(line){c.strokeStyle=line;c.lineWidth=width;c.stroke(p)}
+  }
+  function ellipse(x,y,w,h,fill){
+    c.fillStyle=fill;c.beginPath();c.ellipse(x,y,w,h,0,0,TAU);c.fill()
+  }
+  function glow(x,y,r,col){
+    const g=c.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,col);g.addColorStop(1,'transparent');ellipse(x,y,r,r,g)
+  }
+  function gradient(x,y,u,v,...colors){
+    const g=c.createLinearGradient(x,y,u,v);colors.forEach((k,i)=>g.addColorStop(i/(colors.length-1),k));return g
+  }
+  function at(p,a=0,s=1,sy=s){c.save();c.translate(p.x,p.y);c.rotate(a);c.scale(s,sy)}
+  function end(){c.restore()}
+  // 拆件图集。末四项为原尺寸下的枢轴和宽高，远腿暗色已烘焙。
+  const atlas={
+    sword:[0,0,158,318,138,448,272,548],
+    bow:[161,0,78,310,82,268,134,535],
+    arrow:[242,0,35,251,30,421,60,432],
+    head:[280,0,253,206,237,323,436,356],
+    coat:[0,321,110,116,94,130,190,200],
+    thigh:[113,321,59,82,51,31,102,142],
+    thighFar:[175,321,59,82,51,31,102,142],
+    cape:[237,321,185,80,304,14,319,138],
+    sleeve:[425,321,70,78,69,41,121,134],
+    boot:[0,440,78,75,45,43,134,129],
+    bootFar:[81,440,78,75,45,43,134,129],
+    open:[162,440,88,64,62,52,152,110],
+    bottle:[253,440,37,61,32,21,63,106],
+    tail:[293,440,181,57,300,13,312,98],
+    cuff:[477,440,55,56,40,35,95,96],
+    fist:[0,518,66,49,63,42,114,85],
+    scarf:[69,518,91,45,77,36,157,77],
+    belt:[163,518,103,41,85,33,177,71],
+  };
+  const rig={};
+  for(const name of Object.keys(atlas)){
+    rig[name]=(point,a=0,s=1,sy=s,shade=0)=>{
+      const [u,v,w,h,x,y,dw,dh]=atlas[shade?name+'Far':name];
+      at(point,a,s,sy);
+      c.drawImage(getSprite('hero_v2_v4'),u,v,w,h,-x,-y,dw,dh);end();
+    };
+  }
+  // 肩肘与膝踝按二维侧面投影解算。
+  function ik(start,tip,len1,len2,side){
+    const x=tip.x-start.x,y=tip.y-start.y,l=max(.01,hypot(x,y));
+    const proj=(l*l+len1*len1-len2*len2)/(2*l), bend=Math.sqrt(max(0,len1*len1-proj*proj));
+    return turn(start,l>len1+len2||l<abs(len1-len2)?l*len1/(len1+len2):proj,side*bend,atan2(y,x))
+  }
+  function leg(hip,foot,back){
+    const ankle=turn(foot,0,-73,foot.angle), k=ik(hip,ankle,71,51,-1);
+    const a=atan2(k.y-hip.y,k.x-hip.x), b=atan2(ankle.y-k.y,ankle.x-k.x);
+    at(k,b-PI/2);
+    path('M-34 -12Q-45 16 -26 60L25 60L35 -14Z',gradient(-35,0,33,0,'#311627','#5b3048','#261121'),'#271324',4);end();
+    rig.thigh(hip,a-1.73,.97,(hypot(k.x-hip.x,k.y-hip.y)+21)/100);
+    rig.boot(ankle,foot.angle,.95);
+    if(back){at(ankle,foot.angle);ellipse(0,-7,28,13,'#2d102419');end()}
+  }
+  function arm(shoulder,hand,side,e=ik(shoulder,hand,77,64,side)){
+    const a=atan2(e.y-shoulder.y,e.x-shoulder.x),b=atan2(hand.y-e.y,hand.x-e.x);
+    at(e,b-PI/2);
+    path('M-22 3Q-22 -20 0 -20Q22 -20 22 3L20 53H-20Z',gradient(-23,0,22,0,'#542c32','#b97667','#713948'),'#2c1424',3);end();
+    rig.sleeve(shoulder,a-2.07,.82,(hypot(e.x-shoulder.x,e.y-shoulder.y)+14)/91);
+    rig.cuff(polar(e,hypot(hand.x-e.x,hand.y-e.y)*.42,b),b-1.03,.74);
+    return b
+  }
+  function hand(p,a){rig.fist(p,a,.56)}
+  // 跑动仅用侧身的髋距。落地从后跟过渡到前掌，接地点与台面同速后移。
+  // 离地后以踝点和靴子的角度描出提跟、过膝和送腿，首尾衔接接地速度。
+  const runPeriod=.60,runSpeed=855,contact=.36;
+  function runHeight(f){return 160-13*cos(TAU*(2*f-.30))}
+  function support(f){
+    const r=-.12*(1-ramp(f,0,.075))+.30*ramp(f,.24,.4);
+    const edge=r<0 ? -32 : 72;
+    return [69-f*runPeriod*runSpeed+edge*(1-cos(r))+72*sin(r),
+      -72*cos(r)-edge*sin(r),r];
+  }
+  const flightKeys=[
+    [contact,...support(contact)],
+    [.43,-110,-114,.71],[.515,-110,-138,1.06],[.58,-78,-132,.81],
+    [.66,-22,-118,.36],[.74,32,-109,.09],[.82,85,-103,-.06],
+    [.90,96,-95,-.16],[1,...support(0)]
+  ];
+  function swingFoot(f){
+    if(f<=contact)return support(f);
+    let i=1;while(i<flightKeys.length-1&&f>flightKeys[i][0])i++;
+    const a=flightKeys[i-1],b=flightKeys[i],delta=b[0]-a[0],u=(f-a[0])/delta;
+    const left=flightKeys[i-2]||[contact-.002,...support(contact-.002)];
+    const right=flightKeys[i+1]||[1.002,...support(.002)];
+    return [1,2,3].map(j=>{
+      const m=i===1?(a[j]-left[j])/(a[0]-left[0]):(b[j]-left[j])/(b[0]-left[0]);
+      const n=i===flightKeys.length-1?(right[j]-b[j])/(right[0]-b[0]):(right[j]-a[j])/(right[0]-a[0]);
+      return mix(a[j],b[j],smooth(u))+delta*u*(1-u)*((1-u)*m-u*n)
+    })
+  }
+  function runLeg(f,h){
+    const [x,y,angle]=swingFoot(f),ankle=vec(x*168/(runSpeed*scale),h+y);
+    const hip=vec(4*cos(TAU*f),0);
+    const knee=ik(hip,ankle,68,63,-1);
+    // 收腿过支撑脚时提靴，膝盖仍沿原轨迹前送，避免踝点过近使解算突然翻转。
+    ankle.y-=12*pulse(f,.55,.685,.855);
+    return {ankle,knee,hip,angle}
+  }
+  function drawRunnerLeg({hip,knee,ankle,angle},distant){
+    const shade=distant ? .48 : 0;
+    const a=atan2(knee.y-hip.y,knee.x-hip.x),b=atan2(ankle.y-knee.y,ankle.x-knee.x);
+    at(knee,b-PI/2);
+    path('M-33 -5Q-38 23 -26 66H26L33 -5Z',gradient(-33,0,29,0,'#2d1628','#5b3045','#311126'),'#231121',4);
+    ellipse(0,0,33,29,'#3b1b30');end();
+    rig.thigh(hip,a-1.71,.95,.92,shade);
+    rig.boot(ankle,angle,.94,.94,shade)
+  }
+  function pump(shoulder,swing){
+    // 摆臂与同侧的脚反相，前送时屈肘，后摆时拳头不穿过腰带。
+    const elbow=polar(shoulder,77,1.82+1.12*swing);
+    return polar(elbow,64,.23+1.21*swing)
+  }
+  const impact=.75,stopEnd=impact+4/60;
+  function swordPose(t){
+    // 起势先移重心。落刃前只加速一次，停四帧后由肩带动回收。
+    const hold=min(t,impact)+max(0,t-stopEnd);
+    const prep=ramp(hold,.14,.47),turnBody=ramp(hold,.565,.744);
+    const drive=clamp((hold-.622)/.128);
+    const sweep=drive**2.5;
+    const dip=1-(1-clamp((hold-impact)/.109))**3;
+    const returnBody=ramp(hold,.935,1.424),returnTip=ramp(hold,1.01,1.485);
+    const settle=pulse(hold,1.38,1.50,1.69);
+    const rock=prep*(1-turnBody),strike=turnBody*(1-returnBody);
+    const x=-36*rock+(47+6*dip)*strike;
+    const height=168-21*rock-(31+8*dip)*strike+3*settle;
+    const lean=.025-.232*rock+(.383+.064*dip)*strike;
+    const look=-.035+.104*rock-.235*strike;
+    const push=ramp(hold,.577,.75);
+    const gripX=mix(136-34*prep+72*push-13*dip,136,returnBody);
+    const gripY=mix(-65-72*prep+53*drive**2+29*dip,-65,returnBody);
+    const deg=mix(-48-76*prep-5*ramp(hold,.47,.619)+130*sweep+16*dip,-48,returnTip)-4*settle;
+    const p=vec(gripX,gripY),a=deg*D;
+    const tip=polar(add(p,x,-height),437,a);
+    return {x,height,lean,look,tip,sword:{p,a},wind:1.14*pulse(hold,.58,.75,1.2)}
+  }
+  const jumpLength=2*525/1280;
+  function pose(id,t,aim=0){
+    const phase=t*TAU/2.8,breath=cos(phase);
+    let x=0,height=168+4*breath,air=0,lean=.025,look=-.035,spin=0,tuck=0,wind=0,ground=0;
+    let near={x:-88,y:0,angle:0},far={x:91,y:0,angle:0};
+    let front=vec(-27,-7),back=vec(92,-35),sword,bow;
+    if(id===0){
+      sword={p:vec(136+3*sin(phase),-65-3*breath),a:(-48+2*sin(phase))*D};
+      look-=.025*breath
+    }
+    if(id===1){
+      const f=t/runPeriod%1,swing=cos(TAU*(f+.04));
+      height=runHeight(f);wind=1;
+      lean=.225+.021*cos(TAU*(2*f-.24));look=-.125-.021*cos(TAU*(2*f-.39));
+      near=runLeg(f,height);far=runLeg((f+.5)%1,height);
+      front=pump(turn(origin,-24,-85,lean),swing);
+      back=pump(turn(origin,36,-87,lean),-swing);
+      ground=runSpeed*t
+    }
+    if(id===2){
+      const flight=clamp((t-.31)/jumpLength),u=sin(flight*PI),land=.31+jumpLength;
+      const squat=pulse(t,.08,.235,.32)+pulse(t,land-.038,land+.068,land+.32);
+      air=4*flight*(1-flight)*430;
+      height=168-55*squat+14*pulse(t,.235,.315,.41);
+      lean+=.32*squat+.11*u;look+=.25*squat-.27*sin(flight*TAU);
+      wind=sin(flight*TAU)*.82-.27*u;
+      near={x:-88-44*u,y:-96*u,angle:.94*u};
+      far={x:91+34*u,y:-54*u,angle:.24*u};
+      front=vec(-27-100*u-81*squat,-9-95*u-72*squat);
+      back=vec(92+50*u,-35-144*u-20*squat)
+    }
+    if(id===3){
+      const f=clamp((t-.36)/.26);
+      tuck=pulse(t,.17,.36,.87);
+      if(t>=.36)tuck=1-ramp(t,.62,.92);
+      spin=TAU*f;wind=tuck;lean+=tuck*.89;look+=.45*tuck;
+      height=168-69*tuck;
+      near={x:mix(-88,-34,tuck),y:-22*tuck,angle:tuck*.9};
+      far={x:mix(91,110,tuck),y:-30*tuck,angle:.52*tuck};
+      front=vec(-27+165*tuck,-7-4*tuck);back=vec(92+63*tuck,-35-25*tuck);
+      ground=f*865
+    }
+    if(id===4){
+      const swing=swordPose(t);
+      ({x,height,lean,look,wind,sword}=swing);
+      near.x=-100-x;far.x=119-x;
+    }
+    if(id===5){
+      bow=archery(t,aim);
+      const {reach,up,kick}=bow;
+      height=168-13*up;x=-12*reach;lean-=.061*reach;look+=.052*reach;
+      near.x=-100-x;far.x=103-x;wind=.53*reach+.15*kick;
+      front=bow.fore;back=bow.grip
+    }
+    if(sword){front=polar(sword.p,-23,sword.a);back=polar(sword.p,23,sword.a)}
+    return {x,height,air,lean,look,spin,tuck,wind,near,far,front,back,sword,bow,ground}
+  }
+  // 沿真实剑尖轨迹截取余辉。停帧期间火星继续飞散，人物不重复命中。
+  function slash(t,q){
+    if(t<.635||t>=.994)return;
+    const endTime=min(impact,t),age=t-impact;
+    const startTime=max(.636,endTime-.093)+.071*ramp(age,.02,.242);
+    if(startTime>=endTime)return;
+    const bright=ramp(t,.635,.73)*(1-ramp(age,.018,.244));
+    const points=[];
+    for(let i=0;i<=32;i++)points.push(swordPose(mix(startTime,endTime,i/32)));
+    const tip=points[32].tip;
+    at(vec(-q.x,q.height));c.globalAlpha*=bright;
+    for(const [outer,width,col] of [[18,118,'#fe54189c'],[10,76,'#ff9f20e8'],[3,26,'#fff7c3'],[38,6,'#ffd28dbd']]){
+      const arc=new Path2D();
+      for(let i=0;i<=32;i++){
+        const {tip:p,sword:{a}}=points[i];
+        const v=polar(p,outer,a);arc.lineTo(v.x,v.y)
+      }
+      for(let i=32;i>=0;i--){
+        const {tip:p,sword:{a}}=points[i],f=i/32;
+        const v=polar(p,outer-width*(sin(f*PI)**.8)*f**.45,a);
+        arc.lineTo(v.x,v.y)
+      }
+      arc.closePath();
+      path(arc,gradient(points[0].tip.x,points[0].tip.y,tip.x,tip.y,'#ff650000',col,col))
+    }
+    glow(tip.x,tip.y,87,'#ffaf2fb0');
+    end()
+  }
+  function bladeBurst(t,tip){
+    const age=t-impact;
+    if(age<0||age>.315)return;
+    const flash=(1-clamp(age/.118))**2,life=age/.315;
+    at(tip);
+    if(flash>0){
+      c.save();c.globalAlpha=flash;
+      glow(0,0,131,'#ff7d1bdf');glow(0,0,76,'#ffe795');
+      path('M-56 -6L-17 -14L-44 -103L0 -27L47 -65L16 -10L100 2L19 10L58 116L-4 23L-44 58L-19 8Z','#ff9b18');
+      path('M-65 0L-9 -8L-29 -75L3 -10L88 0L10 5L34 86L-3 10Z','#ffffdc');
+      end()
+    }
+    for(let j=0;j<15;j++){
+      const a=2.4*j,range=(61+97*(.5+.5*cos(7*j))),f=1-(1-life)**2;
+      const vx=range*cos(a)*.81+24,vy=range*sin(a)-29;
+      const p=vec(vx*f,vy*f+98*life*life);
+      at(p,atan2(vy*(1-life)+98*life,vx*(1-life)),(1-life)*(.64+(.53+.28*sin(j))));
+      c.globalAlpha=1-life;path('M-25 0L-1 -3L8 0L-1 3Z',j%3?'#ffaf36':'#fffac1');end()
+    }
+    end()
+  }
+  const loose=.95,leave=loose+.044;
+  const bowScale=.765,brace=53,drawLength=138,gripX=165,gripY=-144,restY=7;
+  function archery(t,aim){
+    // 远侧手握弓把，近侧手的指节、箭尾和弦共用扣弦点。肩肘路径按侧面投影给定。
+    const up=ramp(t,.06,.58)*(1-ramp(t,1.24,1.79));
+    const draw=ramp(t,.246,.833),relax=ramp(t,1.19,1.65);
+    const reach=draw*(1-relax),kick=pulse(t,leave,1.046,1.20);
+    const grip=vec(mix(139,gripX,up)+3*kick,mix(-84,gripY,up)-4*kick);
+    const angle=.14*(1-up)-.03*kick;
+    const travel=clamp((t-loose)/(leave-loose))**1.28;
+    const vibration=t>leave ? sin((t-leave)*129)*9*Math.exp(-25*(t-leave)) : 0;
+    const pull=draw*(1-travel);
+    const nock=turn(grip,-brace-drawLength*pull+vibration,restY,angle);
+    const anchor=turn(grip,-brace-drawLength*reach,restY,angle);
+    const release=ramp(t,loose,1.068)*(1-ramp(t,1.15,1.53));
+    const open=t>=loose&&t<1.60;
+    const fingers=add(anchor,-26*release,-2*release+20*pulse(t,1.23,1.43,1.72));
+    const fore=vec(fingers.x-9,fingers.y+2);
+    // 避免拉满时手腕靠近肩关节引起反向折肘。肘尖先向后再抬至箭轴。
+    const ex=fore.x-31-37*reach-8*sin(PI*reach)+10*release;
+    const ey=-62+24*sin(PI*reach)-65*reach**4-7*release;
+    const elbow=vec(ex,ey);
+    const palmAngle=atan2(fore.y-ey,fore.x-ex)*.56+angle*.25;
+    // 围绕发射点旋转整套弓、手与弦。离弦时箭尾对齐实际弹体起点。
+    const pitch=aim*up;
+    const pivot=vec(12*reach,168-13*up-28/scale);
+    const aimPoint=p=>turn(pivot,p.x-pivot.x,p.y-pivot.y+(155-gripY-restY-28/scale)*up,pitch);
+    return {grip:aimPoint(grip),angle:angle+pitch,nock:aimPoint(nock),fore:aimPoint(fore),
+      elbow:aimPoint(elbow),palmAngle:palmAngle+pitch,open,pull,up,reach,kick}
+  }
+  const arrowLength=222, shaftLength=411;
+  function shot(t,b,show){
+    const {nock,angle,pull}=b;
+    if(t<leave||t>1.69){
+      // 松指到离弦的 44ms 内弦追上箭尾，箭尖留在弓前，接下一帧的真实飞弹。
+      const length=arrowLength-(t>=loose && t<leave ? drawLength*(1-pull) : 0);
+      c.save();if(t>1.69)c.globalAlpha*=ramp(t,1.69,1.84);
+      rig.arrow(nock,angle+PI/2,.7,length/shaftLength);end();
+      const tip=polar(nock,length,angle);
+      if(show){
+        glow(tip.x,tip.y,46*pull+.01,'#94ff8070');
+        at(nock,angle,length/arrowLength,1);c.globalAlpha*=pull;
+        path('M42 0H182',null,'#e9ffc1',2.3);end()
+      }
+      return
+    }
+  }
+  // 翻滚的支撑点会在靴底、肩、帽檐与帽尖之间切换。以各部件的外轮廓求转动中心的高度。
+  function rollSupport(q,neck,mid){
+    const {near,far,spin,lean,look,height,tuck}=q;
+    let low=-Infinity;
+    function project(p){
+      low=max(low, (p.x-mid.x)*sin(spin)+(p.y-mid.y)*cos(spin))
+    }
+    for(const [x,y] of [[-230,-181],[-185,-279],[-94,-317],[3,-276],[66,-196],[104,-149],[192,-123],[144,-71],[75,-34],[-180,0],[-208,-116]]){
+      project(turn(neck,x*.79,y*.79,lean+look))
+    }
+    for(const foot of [near,far]){
+      const ankle=turn(vec(foot.x,height+foot.y),0,-73,foot.angle);
+      for(const [x,y] of [[-36,71],[75,72],[74,51],[-34,-25],[40,-25]])project(turn(ankle,x,y,foot.angle))
+    }
+    for(const [x,y] of [[-89,24],[-67,-36],[65,42],[160,10],[85,90]])project(vec(x,y));
+    return mix(height-mid.y,low,tuck)
+  }
+  function character(id,t,q,show,otherWeapon){
+    const {x,height,lean,look,spin,tuck,near,far,front,back,sword,bow,wind}=q;
+    const clothTime=id===4 ? min(t,impact)+max(0,t-stopEnd) : t;
+    const wobble=sin(clothTime*TAU/(id===0?2.8:.6));
+    const body=(x,y)=>turn(origin,x,y,lean);
+    const neck=body(0,-130);
+    const mid=vec(97*tuck,-61*tuck);
+    at(vec(x+mid.x,tuck?-rollSupport(q,neck,mid):-height),spin);
+    c.translate(-mid.x,-mid.y);
+    const shoulder=body(-24,-85),other=body(36,-87);
+    const tail=body(-29,-123);
+    const drag=-spin+.27*sin(spin);
+    rig.tail(tail,-.15+.27*wind+.12*wobble+.17*tuck+drag,.73);
+    rig.cape(tail,-.49+.46*wind+.088*sin(clothTime*TAU/(id===0?2.8:.6)-.9)+.13*tuck+drag,.78);
+    const bAngle=arm(other,back,1);
+    if(!sword&&!bow)hand(back,bAngle);
+    if(near.ankle){
+      drawRunnerLeg(far,true);drawRunnerLeg(near,false)
+    }else{
+      leg(vec(36,-2),{...far,y:far.y+height},true);
+      leg(vec(-35,-1),{...near,y:near.y+height},false);
+    }
+    rig.coat(body(0,-25),lean,1.01);
+    rig.belt(body(0,-30),lean+.05,.92);
+    rig.bottle(body(-60,-34),lean+.23+wind*.29+.09*wobble,.82);
+    // 剑从远肩上方绕出，固定在帽檐后面，避免挥动时前后层突然切换。
+    if(sword){
+      if(show&&id===4&&t<impact)slash(t,q);
+      rig.sword(sword.p,sword.a+PI/2,.99);
+      hand(back,sword.a+.41)
+    }
+    if(otherWeapon){
+      const img=getSprite(otherWeapon.id);
+      if(img){
+        const w=425*img.naturalWidth/img.naturalHeight;
+        at(back,otherWeapon.rotate);
+        c.drawImage(img,-w/2,-332,w,425);end();
+      }
+    }
+    rig.head(neck,lean+look,.79);
+    rig.scarf(neck,lean,.995);
+    if(bow){
+      const {grip,angle,nock}=bow;
+      const top=turn(grip,-brace,-222*bowScale,angle),base=turn(grip,-brace,220*bowScale,angle);
+      path('M'+top.x+' '+top.y+'L'+nock.x+' '+nock.y+'L'+base.x+' '+base.y,null,'#764219',5);
+      path('M'+top.x+' '+top.y+'L'+nock.x+' '+nock.y+'L'+base.x+' '+base.y,null,'#ffdf7e',2.6);
+      rig.bow(grip,angle,bowScale);hand(back,angle);
+      arm(shoulder,front,1,bow.elbow);
+      shot(t,bow,show);
+      if(bow.open)rig.open(front,bow.palmAngle,.44);
+      else hand(front,bow.palmAngle)
+    }else{
+      const a=arm(shoulder,front,1);
+      hand(front,sword?sword.a+.7:a)
+    }
+    end()
+  }
+  function debris(p,age,kind){
+    if(age<0||age>.36)return;
+    at(p);const f=age/.36;
+    c.globalAlpha*=1-f*f;
+    for(let k=0;k<11;k++){
+      const a=k*2.39,l=sin(a)*.6+1.4;
+      let x=(cos(a)*146-(kind==='run'?190:0))*f,y=-l*161*f+211*f*f;
+      if(kind==='edge'){x+=126*f;y-=82*f}
+      if(y>2&&kind!=='edge')continue;
+      at(vec(x,y),a+f*6);
+      path('M-10 0L-1 -4L9 0L-2 3Z',kind==='edge'?(k%2?'#ffb421':'#fff3ac'):(k%2?'#ffd878':'#afb670'));
+      end()
+    }
+    end()
+  }
+
+  function kick(m){
+    const age=m.clock-m.lastHit;
+    return age<.11?2.2*cos(age*59)*(1-age/.11):0;
+  }
+  function drawEvents(m,toSX,toSY,front){
+    for(const ev of m.events){
+      const age=m.clock-ev.start;
+      const spark=ev.kind==='spark',pierce=ev.kind==='pierce';
+      if(front!==(spark||pierce))continue;
+      at(vec(toSX(ev.x),toSY(ev.y)),0,scale*ev.dir,scale);
+      if(spark)bladeBurst(impact+age,origin);
+      else if(pierce){
+        if(age<.18){
+          const u=age/.18;
+          c.globalAlpha*=1-u;
+          glow(0,0,100,'#89ffc4bf');
+          for(let i=0;i<7;i++){
+            at(polar(origin,19+u*83,i*2.4),i*2.4,1-u);
+            path('M-42 0L0 -7L24 0L0 7Z',i%2?'#74ffb4':'#fcffd0');end();
+          }
+        }
+      }else if(ev.kind==='arc'){
+        // 落刃固定在出手时的世界坐标，定姿期间余辉照常收束。
+        slash(impact+age,originPose);
+        if(ev.both){c.scale(-1,1);c.globalAlpha*=.57;slash(impact+age,originPose)}
+      }else debris(origin,age,ev.kind);
+      end();
+    }
+  }
+  const originPose={x:0,height:0};
+  function arrow(p,x,y){
+    // 头部始终落在原弹体碰撞圆上。尾迹仅使用飞弹自身的速度和已飞距离。
+    const travel=max(0,.65-p.life)*hypot(p.vx,p.vy);
+    const len=min(arrowLength*scale,travel+p.rad);
+    at(vec(x,y),atan2(p.vy,p.vx));
+    const tail=min(77,travel);
+    at(origin,0,tail/77,1);
+    path('M0 -1.9L-77 0L0 1.9Z',gradient(-77,0,0,0,'#75fac500','#92ffa9c0','#f0ffae'));
+    end();
+    glow(p.rad-3,0,10,'#4cffbfbb');
+    rig.arrow(vec(p.rad-len,0),PI/2,.7*scale,len/shaftLength);
+    end();
+  }
+
+  function draw(b,x,y){
+    const m=b.heroFx,w=b.weapons[0],a=m.action,age=a?m.clock-a.start:Infinity;
+    const roll=m.clock-m.rollEnd;
+    let id=0,t=m.clock,dir=b.faceDir,aim=0;
+    if(b.dashTimer>0 || (roll>=0 && roll<.095)){
+      id=3;t=b.dashTimer>0 ? .36+.26*clamp(1-b.dashTimer/m.rollDuration) : .62+.3*roll/.095;
+    }else if(!b.onGround){
+      id=2;t=.31+jumpLength*clamp((b.vy-JUMP_V)/(-2*JUMP_V));
+    }else if(m.clock-m.land<.19){
+      id=2;t=.31+jumpLength+(m.clock-m.land)*1.7;
+    }else if(m.running){
+      id=1;t=m.stride/168;
+    }
+    const base=pose(id,t);
+    let q=base,other=null;
+    const bow=w?.id==='bow_elf',sword=w?.id==='sword_dragon';
+    if(id!==3 && (bow||sword)){
+      if(age<.39 && a.id===(bow?5:4)){
+        dir=bow && age>.11 ? b.faceDir : a.dir;aim=a.aim;id=a.id;
+        // 视觉回收不延长 0.22s 挥动事件，巨剑保留 V2 落刃四帧定姿。
+        t=bow ? leave+age+(1.88-leave-.39)*ramp(age,.08,.39)
+              : impact+age+.63*ramp(age,.105,.39);
+      }else if(m.wind>.01){
+        dir=m.dir;aim=m.aim;id=bow?5:4;
+        t=bow ? m.wind*loose+(leave-loose)*m.approach : m.wind*.622+.128*m.approach;
+      }else if(bow&&id===0){id=5;t=0}
+      if(id===4||id===5){
+        q=pose(id,t,aim);
+        if(base.near.ankle){
+          q.near=runLeg((m.stride/168/runPeriod)%1,q.height);
+          q.far=runLeg((m.stride/168/runPeriod+.5)%1,q.height);
+          for(const leg of [q.near,q.far]){leg.ankle.x-=q.x;leg.knee.x-=q.x*.5}
+        }else if(!b.onGround){
+          q.near=base.near;q.far=base.far;
+        }
+      }
+    }else if(id!==3 && w){
+      q.sword=null;
+      q.back=vec(104,-39);q.front=vec(17,-24);
+      other={id:w.id,rotate:b.swingAnim>0?1.35-b.swingAnim/.22*1.95:-.22};
+    }
+    at(vec(x,y),0,scale*dir,scale);
+    if(b.stealth>0)c.globalAlpha*=.47;
+    if(b.onGround)ellipse(0,0,146,22,'#100b1a87');
+    if(id===3){c.beginPath();c.rect(-600,-800,1200,804);c.clip()}
+    character(id,t,q,true,other);
+    end();
+  }
+  return {kick,drawEvents,arrow,draw};
+}
+function createChapterOneFx(c) {
+  const {sin,cos,PI,atan2,min,max,abs,hypot}=Math, TAU=PI*2;
+  const clamp=x=>min(1,max(0,x)), mix=(a,b,f)=>a+(b-a)*f, smooth=x=>x*x*(3-2*x);
+  const ramp=(t,a,b)=>smooth(clamp((t-a)/(b-a)));
+  const pulse=(t,a,b,d)=>ramp(t,a,b)*(1-ramp(t,b,d));
+  const vec=(x,y)=>({x,y}), add=(p,x,y)=>vec(p.x+x,p.y+y);
+  const polar=(p,r,a)=>add(p,r*cos(a),r*sin(a));
+  const turn=(p,x,y,a)=>add(p,x*cos(a)-y*sin(a),x*sin(a)+y*cos(a));
+  const origin=vec(0,0);
+  const paths = new Map();
+  function at(p,a=0,s=1,sy=s){c.save();c.translate(p.x,p.y);c.rotate(a);c.scale(s,sy)}
+  function end(){c.restore()}
+  function track(t,keys){
+    for(let i=1;i<keys.length;i++){
+      const [a,x,m=0]=keys[i-1],[b,y,n=0]=keys[i];
+      if(t>b)continue;
+      const u=clamp((t-a)/(b-a));
+      return mix(x,y,smooth(u))+(b-a)*u*(1-u)*((1-u)*m-u*n)
+    }
+    return keys[keys.length-1][1]
+  }
+  const monsters = {
+    stoneBody: [0, 0, 127, 150, 92, 71, 182, 214],
+    wingR: [130, 0, 165, 118, 29, 122, 235, 169],
+    wingL: [0, 153, 120, 112, 159, 115, 172, 160],
+    closeClaw: [123, 153, 88, 106, 69, 34, 126, 152],
+    stoneHead: [214, 153, 89, 106, 59, 108, 127, 151],
+    impHead: [0, 268, 115, 97, 62, 122, 165, 138],
+    farClaw: [118, 268, 81, 70, 89, 19, 116, 100],
+    rank: [202, 268, 40, 53, 28, 37, 57, 76],
+    talon: [245, 268, 37, 40, 40, 36, 53, 57],
+  };
+  function part(name, point, angle=0, scale=1, sy=scale) {
+    const [u,v,w,h,px,py,dw,dh] = monsters[name];
+    at(point, angle, scale, sy);
+    c.drawImage(getSprite('ch01_monsters_fx'), u,v,w,h, -px,-py,dw,dh);
+    end();
+  }
+
+  const diveAngle=height=>-.25-.44*clamp(height/36)+.3*clamp(-height/36);
+  function drawStone({clock,time,strike,height}) {
+    const wave=clock*TAU*5/2.777;
+    const hover=1-ramp(time,-.62,-.34)+ramp(time,.32,.5);
+    const flap=hover*sin(wave-.55)+track(time,[[-.62,0],[-.38,-.83],[-.218,.74],[-.04,.25],
+      [0,0],[.111,-1],[.294,1],[.4,-.52],[.5,0]]);
+    const fold=pulse(time,-.315,-.12,.10);
+    const y=-189+18*hover*cos(wave+.31)+track(time,[[-.62,0],[-.292,-81],[0,6],[.084,33],[.32,-59],[.50,0]]);
+    at(vec(0,y),diveAngle(height)*strike,1.24);
+    const span=1-.13*abs(flap)-.15*strike-.23*fold;
+    part('wingL',vec(-82,-30),-.53*flap+.36*strike,span,1);
+    part('wingR',vec(12,-46),.56*flap-.35*strike,span,1);
+    part('stoneBody',origin);part('farClaw',vec(-67,12),.24*strike+.08*flap);
+    part('stoneHead',vec(-49,-13),.09*flap+.10*strike);
+    const armP=vec(32-24*strike,-11-9*strike);
+
+    part('closeClaw',armP,.12*sin(clock*6)+.95*strike);
+    end();
+    part('rank',vec(0,y-249+4*sin(clock*4)),0,.86);
+    return (249-y)*.196+12;
+  }
+  return t=>drawStone({clock:t,time:-1,strike:0,height:0});
+}
+function renderer(canvas,w,zoom){
+ const c=canvas.getContext('2d'),hero=createHeroMotion(c),stone=createChapterOneFx(c);
+ const h=zoom?202:186, floor=zoom?166:151,scale=zoom?3:1;
+ canvas.width=w*scale; canvas.height=h*scale;c.scale(scale,scale);c.imageSmoothingQuality='high';
+ const at=(x,y,a=0,s=1,v=s)=>{c.save();c.translate(x,y);c.rotate(a);c.scale(s,v)},end=()=>c.restore();
+ function stamp(...args){c.drawImage(sprites.ch01_environment,...args)}
+
+function background(w,h,t,cam){
+ const dx=sin(cam/370+.6),dy=.3,now=t;
+    const cx=w*.5, cy=h*.56-100-8*dy;
+    const span=Math.max(w+110,500);
+    c.save();
+    c.fillStyle='#0d2638'; c.fillRect(0,0,w,h);
+    // 雾林从画面两侧延伸，中央留出原画的月牙和桥。各层独立随镜头偏移。
+    stamp(499,118,123,190,cx-span/2-8*dx,cy-214,span,496);
+    stamp(4,4,362,486,cx-139-14*dx,cy-171-5*dy,252,338);
+    stamp(742,111,234,199,cx-262-26*dx,cy-186-14*dy,482,377);
+    const shade=c.createLinearGradient(0,cy-210,0,cy+240);
+    shade.addColorStop(0,'#081828'); shade.addColorStop(.25,'rgba(8,27,42,.08)');
+    shade.addColorStop(.46,'rgba(24,68,87,.04)'); shade.addColorStop(.70,'rgba(10,33,51,.32)');
+    shade.addColorStop(1,'#0a1c2d'); c.fillStyle=shade; c.fillRect(0,0,w,h);
+    const rim=c.createRadialGradient(cx,cy,65,cx,cy,Math.max(w*.67,255));
+    rim.addColorStop(0,'transparent'); rim.addColorStop(1,'rgba(3,13,27,.72)');
+    c.fillStyle=rim; c.fillRect(0,0,w,h);
+
+    c.fillStyle='#d2ffff';
+    for(let i=0;i<26;i++) {
+      const x=(i*137.1+now*3+w)%w+6*Math.sin(now*.6+i);
+      const y=cy+173-(i*83+now*7)%336;
+      c.globalAlpha=.28+.24*Math.sin(i*11+now*1.7);
+      c.fillRect(x,y,1.4,1.4);
+    }
+    c.restore();
+  }
+ function ellipse(x,y,r,b,color){c.beginPath();c.ellipse(x,y,r,b,0,0,PI*2);c.fillStyle=color;c.fill()}
+ function line(points,width,color){c.beginPath();for(const p of points)c.lineTo(...p);c.lineWidth=width;c.lineCap='round';c.strokeStyle=color;c.stroke()}
+ function sparks(x,y,u,color,n=11,r=30){
+  if(u<=0||u>=1)return;
+  at(x,y);c.globalAlpha*=1-u;
+  for(let i=0;i<n;i++){
+   let a=i*2.4,d=r*(.5+.5*sin(i*4)**2)*(1-(1-u)**3),g=u*u*r*.45;
+   line([[cos(a)*d,sin(a)*d+g],[cos(a)*(d+7*(1-u)),sin(a)*(d+7*(1-u))+g]],1.5,color)
+  }end()
+ }
+ function part(box,x,y,a=0,s=1,v=s,ox=.5,oy=.5){
+  at(x,y,a,s,v);c.drawImage(sprites.parts,...box,-box[2]*ox,-box[3]*oy,box[2],box[3]);end()
+ }
+ // Foot placement and shoulder pivots use local artwork pixels. Weapon sockets follow the wrist.
+ function rig(blue,x,y,t,q){
+  const {run=0,jump=0,land=0,wind=0,cut=0,hit=0,knee=0,fall=0,fade=0,cast=0,release=0,save=0}=q;
+  const breath=sin(t*3.6), stride=t*(blue?15:13), sw=sin(stride)*run;
+  const size=blue?.151:.156;
+  at(x,y,0,size);c.globalAlpha*=1-fade;
+  let hip=-162+land*41+knee*64+fall*23+wind*19+cut*12+run*(8*cos(2*stride)+5);
+  const chestX=(blue?9:-18)+run*(blue?22:-34)+wind*39-cut*24+hit*46-fall*47;
+  function leg(side){
+   const back=side<0;
+   let fx=side*(blue?91:132)*(1-run)*(1-.67*knee)+side*sw*120+side*65*jump+side*50*knee;
+   let fy=-4-max(0,cos(stride)*side)*(blue?61:73)*run-jump*(side<0?73:39);
+   if(knee){fx+=side*50*knee;fy-=side>0?10*knee:0}
+   const hx=side*44,hy=hip-11,dx=fx-hx,dy=fy-67-hy;
+   const ang=-Math.atan2(dx,dy);
+   part([blue?(back?671:781):(back?39:147),960,106,140],hx,hy,ang,.96,(Math.hypot(dx,dy)+55)/140,.5,.18);
+   part([blue?(back?938:1083):(back?309:452),965,129,135],fx,fy,side*(jump*.27+fall*.64),back?-1:1,.81,.5,.96)
+  }
+  leg(-1);leg(1);
+  at(chestX,hip+breath*4,(blue?.04:-.13)+(blue?.09:-.13)*run+.23*wind-.18*cut+.34*hit-.73*fall);
+  const cloth=sin(5*t-.7)*.055+sw*.09;
+  if(!blue)part([289,558,310,213],-62,-125,cloth-.46*run-.21*jump+.19*land+.18*hit,1.15,1.28,.1,.15);
+  else part([912,566,291,184],-12,-122,.35+cloth+.4*run,1,1.5,.76,.16);
+  function arm(left,angle,weapon){
+   const sx=left?-66:66,sy=-121;
+   const box=blue?(left?[904,770,157,176]:[1068,772,154,173]):(left?[286,767,133,176]:[434,768,155,186]);
+   at(sx,sy,angle,left?-1:1,1);
+   if(weapon==='blade'){
+    at(80,119, left?(2.47+wind*.49-cut*.85-hit*.39+1.08*knee+.82*fall):(-.57+.59*wind-.42*cut-.62*knee+.61*fall));
+    part([346,1136,245,87],0,0,0,.86,.87,.78,.45);end()
+   }
+   part(box,0,0,0,1,1,.28,.18);
+   if(weapon==='staff'){
+    at(81,111,-1.28-angle-.38*cast+.20*release-.45*save);
+    part([665,1100,545,148],0,0,0,.89,.89,.36,.51);
+    const matrix=c.getTransform(),pt=matrix.transformPoint(new DOMPoint(245,0));
+    gem=[pt.x/scale,pt.y/scale];
+    if(cast+save>0){c.globalAlpha*=min(1,cast+save);ellipse(245,0,18,30,'#edffff');}
+    end()
+   }
+   end()
+  }
+  if(!blue)arm(true,.24-.59*sw-.7*wind+.48*cut+.64*knee+.53*fall,'blade');
+  part(blue?[669,752,205,208]:[42,752,207,205],0,-64,0,1,1.05);
+  if(blue)arm(true,.39+.48*sw-.33*cast+.27*save);
+  if(blue)part([912,566,291,184],0,-138,cloth*.6,.86,.67);
+  arm(false,blue?(-.7+.36*sw-.5*cast+.16*release-.48*save):(-.07+.48*sw-.51*wind+.32*cut+.56*hit+.33*knee),blue?'staff':'blade');
+  part(blue?[670,547,234,205]:[42,547,217,204],blue?6:-45,-222+breath*3+land*14+hit*10+fall*28,
+    (blue?-.04:.03)+cloth*.4+.09*jump+.19*hit-.28*knee,blue?1.05:1.19,1.13);
+  end();end()
+ }
+ // 沿用机关 V2 的受损与修复帘幕。
+ const tunnel=120;
+function path(d,fill,edge,width=1){
+ const p=new Path2D(d);
+ if(fill){c.fillStyle=fill;c.fill(p)}
+ if(edge){c.strokeStyle=edge;c.lineWidth=width;c.stroke(p)}
+}
+function oval(x,y,w,h,color,border,lw=1){
+ c.beginPath();c.ellipse(x,y,w,h,0,0,PI*2);c.fillStyle=color;c.fill();
+ if(border){c.strokeStyle=border;c.lineWidth=lw;c.stroke()}
+}
+function halo(x,y,r,color){
+ const g=c.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,color);g.addColorStop(1,"transparent");oval(x,y,r,r,g)
+}
+function grad(y1,y2,...colors){
+ const g=c.createLinearGradient(0,y1,0,y2);colors.forEach((a,i)=>g.addColorStop(i/(colors.length-1),a));return g
+}
+function sigil(x,y,w,h,rim,fill,core,line){
+ c.save();c.translate(x,y);
+ const d='M0 -'+h+'L'+w+' 0L0 '+h+'L-'+w+' 0Z';
+ path(d,fill,'#0a1426c9',line+1.6);
+ path(d,null,rim,line);
+ if(core)path('M0 -'+h*.29+'L'+w*.3+' 0L0 '+h*.29+'L-'+w*.3+' 0Z',core);
+ c.restore()
+}
+function veil(hp,limit,t,heal=Infinity,hit=Infinity){
+ const q=hp/limit,fray=(1-q)**1.5;
+ c.save();
+ const shade=c.createLinearGradient(-10,0,10,0);
+ shade.addColorStop(0,'#59effabb');shade.addColorStop(.18,'#0dabd09c');
+ shade.addColorStop(.55,'#28c2d0af');shade.addColorStop(.81,'#13a7cbaf');shade.addColorStop(1,'#6cf3ffcb');
+ c.beginPath();c.rect(-10,-tunnel,20,tunnel);c.clip();
+ c.globalAlpha=.42+.58*q;
+ c.fillStyle=shade;c.fillRect(-10,-tunnel,20,tunnel);
+ for(let i=0;i<4;i++){
+   const x=-6.9+4.5*i;
+   const y=26-(t*(17+5*i)+i*54)%172;
+   c.fillStyle=grad(y-34,y,'#b5fffe00','#b0ffffcc','#b5fffe00');
+   c.fillRect(x+.65*sin(t*2+i),y-34,.75,min(34,34-y))
+ }
+ for(const side of [-1,1]){
+   c.save();c.scale(side,1);
+   const h=side===1?19:8;
+   path('M9.4 -120L9.4 0',null,'#aaffff',1.3);
+   // 破损沿帘幕外缘加深，保留细线，避免缺口被读成可以穿越。
+   for(let j=0;j<3;j++){
+     const y=-h-42*j;
+     c.save();c.translate(10,y);c.scale(fray,fray);
+     path('M1 -18L-4 -9L-3 -2L-7 4L-3 11L1 18Z','#07263c');
+     path('M0 -18L-4 -9L-3 -2L-7 4L-3 11L0 18',null,'#91ffff',1);
+     c.restore()
+   }
+   c.restore()
+ }
+ c.restore();
+ const rim='rgb('+Math.round(99+144*q)+','+Math.round(211+44*q)+','+Math.round(228+27*q)+')';
+ halo(0,-60,20,'#1df3ff62');
+ sigil(0,-60,8,11.3,rim,'#095570',rim,1.2+q*1.65);
+ oval(0,-.4,11,1.4,rim);
+ if(heal<.48){
+   const y=-tunnel*clamp(heal/.46);
+   c.save();c.globalAlpha=clamp((.48-heal)*9);
+   c.beginPath();c.rect(-10,-120,20,120);c.clip();
+   c.fillStyle=grad(y-3,y+23,'#cbffff00','#ffffffc9','#3fffff00');
+   c.fillRect(-10,y-3,20,26);
+   path('M-10 '+y+'q10 -4 20 0',null,'#fffadc',1.5);c.restore()
+ }
+}
+ let gem;
+ const launches=[];
+ function moon(x,y,r,u){
+  if(u<=0||u>=1)return;
+  at(x,y);c.globalAlpha*=sin(PI*u)**.55;
+  c.beginPath();c.arc(0,0,r,0,PI*2);c.strokeStyle='#80edff';c.lineWidth=1.3;c.stroke();
+  c.beginPath();c.arc(0,0,r*.72,-.98,2.54);c.quadraticCurveTo(r*.15,r*.53,r*.39,-r*.6);c.fillStyle='#efffff';c.fill();
+  for(let i=0;i<4;i++){at(0,0,i*PI/2+u*.77);line([[-3,-r],[0,-r-6],[3,-r],[0,-r+5],[-3,-r]],1,'#f4d798');end()}end()
+ }
+
+ return (scene,f)=>{
+  const t=f/60,move=scene===0,attack=scene===1,shoot=scene===2,repair=scene===3;
+  const run=move?step(f,23,40)*(1-step(f,128,150)):0;
+  const close=attack?step(f,4,56):0, repel=attack?step(f,60,79):0;
+  const travel=move?step(f,25,146):0;
+  const ax=repair?(f<36?42:112-33*step(f,39,58)):attack&&f>=60?w*.39-28-22*step(f,61,83):move?48+29*travel:46;
+  const hx=repair?149:w*.39+(move?travel*26:0);
+  const ex=attack?w*.69+(hx+37-w*.69)*close+84*repel:move?w*.78-28*travel:w*.695;
+  const jump=u=>max(0,1-((f-u)/21)**2);
+  const aj=move?jump(86):0,ej=move?jump(92):0;
+  const hurt=shoot?pulse(f,61,65,78)+pulse(f,104.2,109,121):0;
+  const fade=shoot?step(f,139,166):0,save=attack?pulse(f,59,67,88):0;
+  const cast=shoot?pulse(f,15,36,42)+pulse(f,61,80,85):repair?pulse(f,58,76,82):0;
+  const release=shoot?pulse(f,36,39,51)+pulse(f,79.2,82.2,94):repair?pulse(f,74,78,94):0;
+  const wind=attack?pulse(f,27,46,58):0,cut=attack?pulse(f,51,60,76):0;
+  at(0,0);background(w,(floor+6)/.56,t,travel*80);
+  for(let i=0;i<w/40;i++)stamp([1186,1315,1240][i%3],387,80,77,i*40,floor-7.8,40.4,40);
+  c.fillStyle='#10182b';c.fillRect(0,floor+32,w,h);
+  end();
+  if(!zoom){at(w-48,floor-52,0,.196);stone(t);end()}
+  const wx=210;
+  if(repair){
+   at(wx,floor);veil(f<78?96:186,540,t,f<78?Infinity:(f-78)/60);end()
+  }
+  const flash=attack?60:repair?36:-100;
+  if(attack||repair){
+   const origin=attack?46:42;
+   sparks(origin,floor-34,(f-flash)/17,'#acdbff');
+   sparks(ax,floor-37,(f-flash)/18,'#c8ffff',13,39)
+  }
+  function mainHero(){const heroHit=attack?pulse(f,59,64,77):0;
+  at(hx,floor,-.17*heroHit);
+  hero.draw({onGround:true,faceDir:1,heroFx:{clock:t+2,land:-1,rollEnd:-1,wind:0},weapons:[{id:'sword_dragon'}]},0,0);end()}
+  ellipse(ax,floor,18-6*aj,3,'#08051ba6');ellipse(ex,floor,(21-5*ej)*(1-fade),4,'#10071888');
+  rig(true,ax,floor-42*aj,t,{run,jump:aj,land:move?pulse(f,105,109,119):0,cast,release,save});
+  const fx=ex+hurt*6;
+  if(!repair||!zoom)rig(false,repair?w-51:fx,floor-37*ej,t,{run:attack?pulse(f,1,16,47):run,jump:ej,land:move?pulse(f,111,115,126):0,wind,cut,hit:hurt+.53*repel*(1-step(f,80,101)),knee:shoot?step(f,111,126):0,fall:shoot?step(f,125,144):0,fade});
+  mainHero();
+  if(move){sparks(ax,floor,(f-107)/13,'#e2c595',6,11);sparks(ex,floor,(f-113)/13,'#dfbd8c',7,12)}
+  if(attack){
+   const u=clamp((f-53)/12);
+   if(u>0&&u<1){
+    at(hx+56,floor-41);c.globalAlpha=sin(PI*u);
+    const arc=[];for(let i=0;i<=18;i++){const a=2.11+1.91*u+i*.048;arc.push([47*cos(a),36*sin(a)])}
+    line(arc,4,'#ce2938');line(arc,1.5,'#ffdfb0');end()
+   }
+   sparks(hx+9,floor-36,(f-60)/13,'#ffaf68',12,23);
+   {const u=(f-60)/27;
+   if(u>=0&&u<1){at(hx,floor-28);c.globalAlpha=(1-u)**1.5;c.strokeStyle='#acffff';c.lineWidth=2;
+    c.beginPath();c.arc(0,0,190*(1-(1-u)**2),0,PI*2);c.stroke();end()}
+   }moon(hx,floor-91,16,(f-60)/38)
+  }
+  if(shoot){
+   for(const start of [39,82.2]){
+    const u=(f-start)/22;
+    if(u>=0&&u<=1){
+     if(!launches[start]){
+      c.save();c.globalAlpha=0;
+      rig(true,ax,floor,start/60,{release:1,cast:start===39?pulse(39,15,36,42):pulse(82.2,61,80,85)});
+      launches[start]=gem;c.restore()
+     }
+     const p=launches[start],dest=[ex-7,floor-38],x=p[0]+(dest[0]-p[0])*u,y=p[1]+(dest[1]-p[1])*u;
+     const a=Math.atan2(dest[1]-p[1],dest[0]-p[0]);
+     at(x,y,a);line([[-21,0],[0,0]],4,'#4bacf6aa');ellipse(0,0,8,6,'#38bdf8');ellipse(1,0,6,3,'#ecffff');end()
+    }
+    sparks(ex-7,floor-38,(u-1)*1.5,'#b3faff',13,23)
+   }
+   for(let i=0;i<24;i++){let u=(f-133-i*.82)/30;if(u<=0||u>=1)continue;
+    at(ex+sin(i*3.7)*31+13*u,floor-7-u*(24+19*cos(i)),i+u*4);
+    c.globalAlpha=sin(PI*u);ellipse(0,0,1,2.8,i%4?'#c64334':'#ffc980');end()}
+  }
+  if(repair&&f>=78&&f<106){
+   const u=(f-78)/28;at(0,0);c.globalAlpha=1-u;
+   for(let j=-1;j<=1;j++){c.beginPath();c.moveTo(...gem);c.quadraticCurveTo(wx-31,floor-68+j*14*sin(PI*u),wx,floor-60);c.strokeStyle=j?'#78dbff':'#fffbe6';c.lineWidth=j?1:2;c.stroke()}end();
+   sparks(wx,floor-60,u,'#ccffff')
+  }
+ }
+}
+let index=0,frame=0,playing=true,rate=1,loop=false,last,draws=[];
+function focusStage(){
+ const stage=$('#stage');
+ if(stage.getBoundingClientRect().top<0)stage.scrollIntoView({block:'start'})
+}
+function choose(i){
+ index=i;frame=0;const [title,length,note,marks]=chapters[i];
+ $('#seek').max=length-1;$('#note').textContent=note;
+ document.querySelectorAll('nav button').forEach((b,k)=>b.setAttribute('aria-pressed',i===k));
+ $('#marks').replaceChildren();for(const [f,label] of marks){
+  const b=document.createElement('button');b.textContent=label;b.onclick=()=>{seek(f);focusStage()};$('#marks').append(b)
+ }
+ render()
+}
+function render(){
+ const f=Math.floor(frame),ch=chapters[index];for(const draw of draws)draw(index,frame);
+ $('#seek').value=f;$('#phase').textContent=ch[3].filter(a=>a[0]<=f).at(-1)[1];
+ $('#time').textContent=(f/60).toFixed(2)+' s · '+f+' 帧';
+ $('#play').textContent=playing?'暂停':'播放'
+}
+function seek(v){playing=false;frame=max(0,min(chapters[index][1]-1,v));render()}
+function tick(now){
+ if(playing){
+  frame+=min(100,now-(last??now))*.06*rate;
+  if(frame>=chapters[index][1])choose(loop?index:(index+1)%chapters.length);
+  else render()
+ }
+ last=now;requestAnimationFrame(tick)
+}
+async function init(){
+ await Promise.all(['parts','hero_v2_v4','ch01_monsters_fx','ch01_environment'].map(async k=>{
+  const im=new Image();im.src=k==='parts'?'references/ch01-hunters-parts-v1.png':'../../preview/sprites/'+k+'.png';await im.decode();sprites[k]=im
+ }));
+ draws.push(renderer($('#stage'),320,true));
+ for(const [w,h] of [[320,568],[360,640],[393,852],[430,932]]){
+  const div=document.createElement('div'),canvas=document.createElement('canvas');div.textContent=w+' × '+h;div.append(canvas);$('#phones').append(div);draws.push(renderer(canvas,w,false))
+ }
+ chapters.forEach(([title],i)=>{const b=document.createElement('button');b.textContent='0'+(i+1)+'　'+title;b.onclick=()=>{playing=true;choose(i);focusStage()};$('nav').append(b)});
+ $('#seek').oninput=e=>seek(+e.target.value);$('#next').onclick=()=>seek(Math.floor(frame)+1);$('#back').onclick=()=>seek(Math.floor(frame)-1);
+ $('#play').onclick=()=>{playing=!playing;render()};$('#reset').onclick=()=>{playing=true;choose(index)};
+ $('#rate').onclick=e=>{rate=rate===1?.5:rate===.5?.25:1;e.target.textContent=rate+'× 速度'};
+ $('#loop').onclick=e=>{loop=!loop;e.target.setAttribute('aria-pressed',loop);e.target.textContent=loop?'单段循环':'连续播放四段'};
+ choose(0);requestAnimationFrame(tick)
+}
+init().catch(e=>{$('#phase').textContent='载入失败，请检查图集';console.error(e)});
+</script></html>
