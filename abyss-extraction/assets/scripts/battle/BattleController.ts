@@ -55,7 +55,7 @@ const WEAPON_TAGLINES: Record<string, string> = {
     staff_arcane: '远程高频\n奥术飞弹',
     bow_elf: '超远狙杀\n全殿穿透',
     whip_crimson: '双向横扫\n击退吸血',
-    tome_necro: '双生游魂\n自动追踪',
+    tome_necro: '常驻亡灵\n自主追杀',
     shield_holy: '圣盾环绕\n贴身护体',
     dagger_shadow: '极速飞刃\n25%暴击',
     flask_thunder: '投掷雷池\n持续群伤',
@@ -404,6 +404,7 @@ export class BattleController extends Component {
     private _enemies: EnemyEntity[] = [];
     private _projectiles: ProjectileEntity[] = [];
     private _enemyProjs: EnemyProjectileEntity[] = [];
+    private _minions: { id: number; slot: number; x: number; y: number; atkCd: number; anim: number; strikeFlash: number; faceDir: number }[] = [];
     private _groundLoots: GroundLootEntity[] = [];
     private _slashes: SlashVfx[] = [];
     private _floats: FloatingText[] = [];
@@ -2218,7 +2219,22 @@ export class BattleController extends Component {
                 }
                 continue;
             }
-            const allowPierce = rw.cfg.attackType === 'pierce_arrow' || rw.cfg.attackType === 'summon_skull' || rw.isSuper;
+            if (rw.cfg.attackType === 'summon_skull') {
+                const cap = 2 + rw.extraCount + (rw.isSuper ? 1 : 0) + (rw.isMythicAwakened ? 1 : 0);
+                if (this._minions.length < cap) {
+                    rw.timer = rw.cfg.cooldown * 0.75;
+                    const slot = this._minions.length;
+                    this._minions.push({
+                        id: this._nextId++, slot,
+                        x: this._px - this._faceDir * 24 + (Math.random() - 0.5) * 28,
+                        y: this._py - 42 + (Math.random() - 0.5) * 18,
+                        atkCd: 0.2, anim: Math.random() * 6, strikeFlash: 0, faceDir: this._faceDir,
+                    });
+                    this._slashes.push({ x: this._px, y: this._py - 36, radius: 46, dir: 1, full: true, colorHex: rw.isMythicAwakened ? '#ff3b4e' : '#a78bfa', life: 0.25, maxLife: 0.25 });
+                }
+                continue;
+            }
+            const allowPierce = rw.cfg.attackType === 'pierce_arrow' || rw.isSuper;
             const isMelee = rw.cfg.attackType === 'flame_cleave' || rw.cfg.attackType === 'whip_arc';
             let best: EnemyEntity | null = null;
             let bd = isMelee ? rng + 12 : rng;
@@ -2297,14 +2313,6 @@ export class BattleController extends Component {
                 for (let i = 0; i < shots; i++) {
                     this._projectiles.push({ x: best.x + (Math.random() - 0.5) * 34, y: best.y - 8, vx: 0, vy: 0, damage: dmg * 0.42, radius: 66 * rw.rangeMult, life: 1.65, tickAcc: 0, colorHex: rw.isMythicAwakened ? '#fde047' : '#38bdf8', pierce: 99, isPool: true, srcTag: rw.isMythicAwakened ? 'mythic_flask' : '', hitIds: [] });
                 }
-            } else if (rw.cfg.attackType === 'summon_skull') {
-                const skullCnt = 2 + rw.extraCount + (rw.isMythicAwakened ? 1 : 0);
-                const synBlood = this.hasSynergy('syn_blood_legion');
-                for (let i = 0; i < skullCnt; i++) {
-                    const ang = Math.atan2(uy, ux) + (i - (skullCnt - 1) / 2) * 0.16;
-                    const spdP = (340 + i * 18) * (synBlood ? 1.25 : 1);
-                    this._projectiles.push({ x: this._px + ux * 14, y: this._py - 28 + uy * 14, vx: Math.cos(ang) * spdP, vy: Math.sin(ang) * spdP, damage: Math.round(dmg * (synBlood ? 1.35 : 1)), radius: rw.isMythicAwakened ? 12 : 9, life: 0.85, colorHex: synBlood ? '#f43f5e' : rw.isMythicAwakened ? '#ff3b4e' : rw.cfg.colorHex, pierce: rw.isSuper ? 4 : 2, homing: true, ghostWall: true, hitIds: [] });
-                }
             } else {
                 const spdP = rw.cfg.attackType === 'pierce_arrow' ? 560 : 460;
                 for (let i = 0; i < shots; i++) {
@@ -2322,6 +2330,64 @@ export class BattleController extends Component {
                         venomSplit: rw.id === 'bow_elf' && this.hasSynergy('syn_venom_rain'),
                         hitIds: [],
                     });
+                }
+            }
+        }
+        // 常驻亡灵大军（死灵魔典）AI：持续在场自主索敌追杀，无敌怪时环绕守护主角！
+        const necroW = this._weapons.find(w => w.cfg.attackType === 'summon_skull');
+        if (necroW && this._minions.length > 0) {
+            const synBlood = this.hasSynergy('syn_blood_legion');
+            const eclipseBoost = this._biomeEventKind === 'blood_eclipse' ? 1.25 : 1;
+            const mDmg = Math.round(necroW.cfg.baseDamage * necroW.damageMult * 0.65 * (this._curseBuffTimer > 0 ? 1.22 : 1) * eclipseBoost * globalDmgMult * (synBlood ? 1.35 : 1));
+            const mCol = synBlood ? '#f43f5e' : necroW.isMythicAwakened ? '#ff3b4e' : necroW.cfg.colorHex;
+            const mSpd = (necroW.isMythicAwakened ? 290 : 255) * (synBlood ? 1.22 : 1);
+            const mAtkInt = Math.max(0.32, (0.72 / Math.max(0.5, necroW.speedMult)) * (synBlood ? 0.80 : 1));
+            for (let mi = 0; mi < this._minions.length; mi++) {
+                const m = this._minions[mi];
+                m.anim += dt * 5;
+                if (m.atkCd > 0) m.atkCd -= dt;
+                if (m.strikeFlash > 0) m.strikeFlash -= dt;
+                if (Math.hypot(m.x - this._px, m.y - (this._py - 28)) > 520) {
+                    m.x = this._px - this._faceDir * 28 + (Math.random() - 0.5) * 32;
+                    m.y = this._py - 42 + (Math.random() - 0.5) * 20;
+                }
+                let tgt: EnemyEntity | null = null;
+                let bestD = 380;
+                for (const e of this._enemies) {
+                    if (!this.isInBattleView(e.x, e.y - 24, 40)) continue;
+                    const dP = Math.hypot(e.x - this._px, (e.y - 24) - (this._py - 24));
+                    const dM = Math.hypot(e.x - m.x, (e.y - 24) - m.y);
+                    if (dP < 420 && dM < bestD) { bestD = dM; tgt = e; }
+                }
+                if (tgt) {
+                    const dx = tgt.x - m.x;
+                    const dy = (tgt.y - 26) - m.y;
+                    const dd = Math.max(1, Math.hypot(dx, dy));
+                    if (Math.abs(dx) > 4) m.faceDir = dx >= 0 ? 1 : -1;
+                    if (dd > tgt.size + 14) {
+                        m.x += (dx / dd) * mSpd * dt;
+                        m.y += (dy / dd) * mSpd * dt;
+                    }
+                    if (dd <= tgt.size + 30 && m.atkCd <= 0) {
+                        m.atkCd = mAtkInt;
+                        m.strikeFlash = 0.22;
+                        this.damageEnemy(tgt, mDmg, mCol, 'necro_minion', m.x);
+                        this._slashes.push({ x: tgt.x, y: tgt.y - 24, radius: necroW.isMythicAwakened ? 54 : 30, dir: m.faceDir, full: necroW.isMythicAwakened, colorHex: mCol, life: 0.18, maxLife: 0.18 });
+                        if (necroW.isMythicAwakened) {
+                            for (const o of [...this._enemies]) {
+                                if (o.id !== tgt.id && Math.hypot(o.x - tgt.x, o.y - tgt.y) < 56) {
+                                    this.damageEnemy(o, Math.round(mDmg * 0.65), mCol, 'necro_minion', m.x);
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    const ang = this._orbitAngle * 0.75 + mi * ((Math.PI * 2) / Math.max(1, this._minions.length));
+                    const hx = this._px - this._faceDir * 26 + Math.cos(ang) * 34;
+                    const hy = this._py - 44 + Math.sin(ang * 1.3) * 14;
+                    m.x += (hx - m.x) * Math.min(1, dt * 6);
+                    m.y += (hy - m.y) * Math.min(1, dt * 6);
+                    m.faceDir = this._faceDir;
                 }
             }
         }
@@ -3474,6 +3540,22 @@ export class BattleController extends Component {
             fx.fillColor = hexColor('#e62e49', 255); fx.rect(sx - bw / 2, sy + halfH * 2 + 6, bw * Math.max(0, e.hp / e.maxHp), 6); fx.fill();
             if (e.shield > 0 && e.maxShield > 0) {
                 fx.fillColor = hexColor('#38bdf8', 255); fx.rect(sx - bw / 2, sy + halfH * 2 + 13, bw * Math.max(0, e.shield / e.maxShield), 4); fx.fill();
+            }
+        }
+
+        // 常驻亡灵大军（死灵魔典）渲染
+        if (this._minions.length > 0) {
+            const necroW = this._weapons.find(w => w.cfg.attackType === 'summon_skull');
+            const synBlood = this.hasSynergy('syn_blood_legion');
+            const isMyth = !!(necroW && necroW.isMythicAwakened);
+            const mCol = synBlood ? '#f43f5e' : isMyth ? '#ff3b4e' : '#a78bfa';
+            const rad = isMyth ? 13 : 10;
+            for (const m of this._minions) {
+                const mx = toSX(m.x);
+                const my = toSY(m.y) + Math.sin(m.anim) * 4;
+                fx.fillColor = hexColor(mCol, 110); fx.circle(mx, my, rad + 5); fx.fill();
+                fx.fillColor = hexColor('#140b24', 240); fx.circle(mx, my, rad); fx.fill();
+                fx.strokeColor = hexColor(mCol, 240); fx.lineWidth = 2; fx.circle(mx, my, rad); fx.stroke();
             }
         }
 

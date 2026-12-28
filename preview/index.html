@@ -951,8 +951,8 @@ const WEAPONS = [
     branches:[{name:'齐射箭雨',desc:'额外穿透箭 +1',k:'count',v:1},{name:'穿心毒锋',desc:'伤害 +40%',k:'damage',v:0.40},{name:'疾风拉弦',desc:'射速 +25%',k:'speed',v:0.25}] },
   { id:'whip_crimson', name:'猩红恶魔鞭', short:'恶魔鞭', icon:'🩸', theme:'恶魔城', attackType:'whip_arc', baseDamage:44, cooldown:0.74, range:142, colorHex:'#f43f5e', unlockCostGold:6000, defaultUnlocked:true, superName:'德古拉血月长鞭', superDesc:'左右双向血刃狂抽，强力击退+吸血', mythicName:'血月原罪·猩红鞭', mythicSkillName:'血月原罪爆破', mythicSkillDesc:'吸血翻倍并击杀触发范围猩红血爆', bigRedId:'red_dracula_grail',
     branches:[{name:'嗜血倒刺',desc:'吸血+4且增伤20%',k:'vamp',v:4},{name:'双面长鞭',desc:'抽击范围 +35%',k:'range',v:0.35},{name:'猩红狂舞',desc:'攻速 +25%',k:'speed',v:0.25}] },
-  { id:'tome_necro', name:'死灵魔典', short:'死灵典', icon:'💀', theme:'亡灵墓园', attackType:'summon_skull', baseDamage:36, cooldown:1.18, range:200, colorHex:'#a78bfa', unlockCostGold:12000, defaultUnlocked:true, superName:'深渊亡灵天灾', superDesc:'每次召唤双生冥界游魂穿透追杀敌人', mythicName:'冥界主宰·天灾典', mythicSkillName:'暗黑骑士奴役', mythicSkillDesc:'亡灵游魂化为高爆冥界死骑并额外多召1只', bigRedId:'red_abyss_crown',
-    branches:[{name:'招魂扩编',desc:'召唤灵体 +1',k:'count',v:1},{name:'深渊怨念',desc:'伤害 +40%',k:'damage',v:0.40},{name:'急速通灵',desc:'冷却 -25%',k:'speed',v:0.25}] },
+  { id:'tome_necro', name:'死灵魔典', short:'死灵典', icon:'💀', theme:'亡灵墓园', attackType:'summon_skull', baseDamage:36, cooldown:1.18, range:200, colorHex:'#a78bfa', unlockCostGold:12000, defaultUnlocked:true, superName:'深渊亡灵天灾', superDesc:'亡灵上限 +1，常驻冥界游魂持续自主追杀全场敌人', mythicName:'冥界主宰·天灾典', mythicSkillName:'暗黑骑士奴役', mythicSkillDesc:'常驻亡灵化为范围斩击冥界死骑且上限再 +1', bigRedId:'red_abyss_crown',
+    branches:[{name:'招魂扩编',desc:'常驻亡灵上限 +1',k:'count',v:1},{name:'深渊怨念',desc:'亡灵伤害 +40%',k:'damage',v:0.40},{name:'急速通灵',desc:'亡灵攻速 +25%',k:'speed',v:0.25}] },
   { id:'shield_holy', name:'圣殿审判盾', short:'审判盾', icon:'🛡️', theme:'暗黑圣光', attackType:'orbit_shield', baseDamage:25, cooldown:0.40, range:88, colorHex:'#fde047', unlockCostGold:10000, defaultUnlocked:true, superName:'炽天使圣光壁垒', superDesc:'高伤环绕圣光盾环，贴身旋转绞杀', mythicName:'神罚降临·天使光翼', mythicSkillName:'炽天使锁血复活', mythicSkillDesc:'受致命伤自动圣光清屏锁血1次', bigRedId:'red_seraph_wing',
     branches:[{name:'环绕增幅',desc:'环绕圣盾 +1',k:'count',v:1},{name:'审判灼烧',desc:'碰撞伤害 +35%',k:'damage',v:0.35},{name:'圣光护界',desc:'环绕半径 +25%',k:'range',v:0.25}] },
   { id:'dagger_shadow', name:'暗影飞刃', short:'影飞刃', icon:'🔪', theme:'暗影刺客', attackType:'shadow_dagger', baseDamage:19, cooldown:0.36, range:175, colorHex:'#cbd5e1', unlockCostGold:15000, defaultUnlocked:false, superName:'千影瞬杀飞刃', superDesc:'极速连发暗影飞刀，自带 25% 背刺暴击', mythicName:'潮汐夜刃·幻影杀', mythicSkillName:'千影连环暴击', mythicSkillDesc:'飞刃必触发高额暴击并提升移速 15%', bigRedId:'red_tide_tear',
@@ -2489,7 +2489,7 @@ function startBattle(chapterId, isNightmare, isCoop) {
     grid: Array.from({length: MAP_H}, () => new Uint8Array(MAP_W).fill(1)),
     rooms: [], edges: [], corridors: [], runes: [], shaftDrops: [], extractGates: [],
     wards: [], crackedWalls: [], props: [], traps: [],
-    enemies: [], projs: [], enemyProjs: [], loots: [], slashes: [], floats: [], particles: [],
+    enemies: [], projs: [], enemyProjs: [], minions: [], loots: [], slashes: [], floats: [], particles: [],
     ambientEmbers: Array.from({length: 54}, () => ({ x: Math.random()*WORLD_W, y: Math.random()*WORLD_H, vy: -14 - Math.random()*18, phase: Math.random()*6 })),
     starGateX: 200, starGateY: 400, extractProg: 0, currentRoomName: '', currentRoomDepth: 0,
     gateCharged: !!SAVE.isFirstRun, wildRunesLit: 0, bossSealsTotal: 2, bossSealsBroken: 0,
@@ -3136,7 +3136,7 @@ const WEAPON_TAGLINES = {
   staff_arcane: '远程高频\n奥术飞弹',
   bow_elf: '超远狙杀\n全殿穿透',
   whip_crimson: '双向横扫\n击退吸血',
-  tome_necro: '双生游魂\n自动追踪',
+  tome_necro: '常驻亡灵\n自主追杀',
   shield_holy: '圣盾环绕\n贴身护体',
   dagger_shadow: '极速飞刃\n25%暴击',
   flask_thunder: '投掷雷池\n持续群伤'
@@ -5101,7 +5101,23 @@ function stepBattle(dt) {
       });
       continue;
     }
-    const allowPierce = rw.cfg.attackType === 'pierce_arrow' || rw.cfg.attackType === 'summon_skull' || rw.isSuper;
+    if (rw.cfg.attackType === 'summon_skull') {
+      const cap = 2 + rw.extra + (rw.isSuper ? 1 : 0) + (rw.isMythic ? 1 : 0);
+      if (B.minions.length < cap) {
+        rw.timer = rw.cfg.cooldown * 0.75;
+        SFX.warp();
+        const slot = B.minions.length;
+        B.minions.push({
+          id: B.nextId++, slot,
+          x: B.px - B.faceDir * 24 + (Math.random() - 0.5) * 28,
+          y: B.py - 42 + (Math.random() - 0.5) * 18,
+          atkCd: 0.2, anim: Math.random() * 6, strikeFlash: 0, faceDir: B.faceDir
+        });
+        B.slashes.push({ x: B.px, y: B.py - 36, r: 46, dir: 1, full: true, col: rw.isMythic ? '#ff3b4e' : '#a78bfa', life: 0.25, max: 0.25 });
+      }
+      continue;
+    }
+    const allowPierce = rw.cfg.attackType === 'pierce_arrow' || rw.isSuper;
     const isMelee = rw.cfg.attackType === 'flame_cleave' || rw.cfg.attackType === 'whip_arc';
     let best = null, bd = isMelee ? rng + 12 : rng;
     for (const e of B.enemies) {
@@ -5173,15 +5189,6 @@ function stepBattle(dt) {
       for (let i = 0; i < shots; i++) {
         B.projs.push({ x: best.x + (Math.random()-0.5)*34, y: best.y - 8, vx: 0, vy: 0, dmg: dmg * 0.42, rad: 66 * rw.rngMult, life: 1.65, tickAcc: 0, col: rw.isMythic ? '#fde047' : '#38bdf8', pool: true, srcTag: rw.isMythic ? 'mythic_flask' : '', hits: [] });
       }
-    } else if (rw.cfg.attackType === 'summon_skull') {
-      SFX.shoot();
-      const skullCnt = 2 + rw.extra + (rw.isMythic ? 1 : 0);
-      const synBlood = hasSynergy('syn_blood_legion');
-      for (let i = 0; i < skullCnt; i++) {
-        const ang = Math.atan2(uy, ux) + (i - (skullCnt - 1) / 2) * 0.16;
-        const spdP = (340 + i * 18) * (synBlood ? 1.25 : 1);
-        B.projs.push({ x: B.px + ux * 14, y: B.py - 28 + uy * 14, vx: Math.cos(ang)*spdP, vy: Math.sin(ang)*spdP, dmg: Math.round(dmg * (synBlood ? 1.35 : 1)), rad: rw.isMythic ? 12 : 9, life: 0.85, col: synBlood ? '#f43f5e' : (rw.isMythic ? '#ff3b4e' : rw.cfg.colorHex), pierce: rw.isSuper ? 4 : 2, homing: true, ghostWall: true, hits: [] });
-      }
     } else {
       SFX.shoot();
       const spdP = rw.cfg.attackType === 'pierce_arrow' ? 560 : 460;
@@ -5199,6 +5206,59 @@ function stepBattle(dt) {
           venomSplit: (rw.id === 'bow_elf' && hasSynergy('syn_venom_rain')),
           hits: []
         });
+      }
+    }
+  }
+
+  // 常驻亡灵大军（死灵魔典）AI：持续在场自主索敌追杀，无敌怪时环绕守护主角！
+  const necroW = B.weapons.find(w => w.cfg.attackType === 'summon_skull');
+  if (necroW && B.minions.length > 0) {
+    const synBlood = hasSynergy('syn_blood_legion');
+    const eclipseBoost = B.biomeEventKind === 'blood_eclipse' ? 1.25 : 1;
+    const mDmg = Math.round(necroW.cfg.baseDamage * necroW.dmgMult * 0.65 * (B.curseBuffTimer > 0 ? 1.22 : 1) * eclipseBoost * globalDmgMult * (synBlood ? 1.35 : 1));
+    const mCol = synBlood ? '#f43f5e' : necroW.isMythic ? '#ff3b4e' : necroW.cfg.colorHex;
+    const mSpd = (necroW.isMythic ? 290 : 255) * (synBlood ? 1.22 : 1);
+    const mAtkInt = Math.max(0.32, (0.72 / Math.max(0.5, necroW.spdMult)) * (synBlood ? 0.80 : 1));
+    for (let mi = 0; mi < B.minions.length; mi++) {
+      const m = B.minions[mi];
+      m.anim += dt * 5;
+      if (m.atkCd > 0) m.atkCd -= dt;
+      if (m.strikeFlash > 0) m.strikeFlash -= dt;
+      if (Math.hypot(m.x - B.px, m.y - (B.py - 28)) > 520) {
+        m.x = B.px - B.faceDir * 28 + (Math.random() - 0.5) * 32;
+        m.y = B.py - 42 + (Math.random() - 0.5) * 20;
+      }
+      let tgt = null, bestD = 380;
+      for (const e of B.enemies) {
+        if (!isInBattleView(e.x, e.y - 24, 40)) continue;
+        const dP = Math.hypot(e.x - B.px, (e.y - 24) - (B.py - 24));
+        const dM = Math.hypot(e.x - m.x, (e.y - 24) - m.y);
+        if (dP < 420 && dM < bestD) { bestD = dM; tgt = e; }
+      }
+      if (tgt) {
+        const tx = tgt.x, ty = tgt.y - 26;
+        const dx = tx - m.x, dy = ty - m.y, dd = Math.max(1, Math.hypot(dx, dy));
+        if (Math.abs(dx) > 4) m.faceDir = dx >= 0 ? 1 : -1;
+        if (dd > tgt.size + 14) {
+          m.x += (dx / dd) * mSpd * dt;
+          m.y += (dy / dd) * mSpd * dt;
+        }
+        if (dd <= tgt.size + 30 && m.atkCd <= 0) {
+          m.atkCd = mAtkInt;
+          m.strikeFlash = 0.22;
+          damageEnemy(tgt, mDmg, mCol, 'necro_minion', m.x);
+          B.slashes.push({ x: tgt.x, y: tgt.y - 24, r: necroW.isMythic ? 54 : 30, dir: m.faceDir, full: necroW.isMythic, col: mCol, life: 0.18, max: 0.18 });
+          if (necroW.isMythic) {
+            B.enemies.slice().forEach(o => { if (o.id !== tgt.id && Math.hypot(o.x - tgt.x, o.y - tgt.y) < 56) damageEnemy(o, Math.round(mDmg * 0.65), mCol, 'necro_minion', m.x); });
+          }
+        }
+      } else {
+        const ang = B.orbitAng * 0.75 + mi * ((Math.PI * 2) / Math.max(1, B.minions.length));
+        const hx = B.px - B.faceDir * 26 + Math.cos(ang) * 34;
+        const hy = B.py - 44 + Math.sin(ang * 1.3) * 14;
+        m.x += (hx - m.x) * Math.min(1, dt * 6);
+        m.y += (hy - m.y) * Math.min(1, dt * 6);
+        m.faceDir = B.faceDir;
       }
     }
   }
@@ -6755,6 +6815,29 @@ function drawHandDrawnSanctum() {
       ctx.beginPath(); ctx.arc(sx, gy - 24, 28, 0, Math.PI*2); ctx.stroke(); ctx.setLineDash([]);
     }
     drawHandDrawnEnemy(ctx, e, sx, gy);
+  }
+
+  // 11.5 常驻亡灵大军渲染（死灵魔典：冥界游魂 / 冥界死骑）
+  if (B.minions && B.minions.length > 0) {
+    const necroW = B.weapons.find(w => w.cfg.attackType === 'summon_skull');
+    const synBlood = hasSynergy('syn_blood_legion');
+    const isMyth = !!(necroW && necroW.isMythic);
+    const col = synBlood ? '#f43f5e' : isMyth ? '#ff3b4e' : '#a78bfa';
+    for (const m of B.minions) {
+      const mx = toSX(m.x), my = toSY(m.y) + Math.sin(m.anim) * 4;
+      if (mx < -40 || mx > W + 40 || my < -40 || my > H + 40) continue;
+      ctx.save();
+      ctx.translate(mx, my);
+      ctx.shadowColor = col; ctx.shadowBlur = m.strikeFlash > 0 ? 18 : 10;
+      const rad = isMyth ? 13 : 10;
+      ctx.fillStyle = col + '44';
+      ctx.beginPath(); ctx.arc(0, 0, rad + 5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#140b24'; ctx.strokeStyle = col; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(0, 0, rad, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#fde047';
+      ctx.beginPath(); ctx.arc(-3.5, -1.5, 2.2, 0, Math.PI * 2); ctx.arc(3.5, -1.5, 2.2, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
   }
 
   // 12. 双排 AI 幻影队友 & 暗黑猎人主角 + 环绕圣盾
