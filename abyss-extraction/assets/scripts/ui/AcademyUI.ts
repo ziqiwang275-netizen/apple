@@ -230,7 +230,18 @@ export class AcademyUI extends Component {
 
         // 中央法阵石台手绘猎人 + 悬浮本命手绘魔器
         SpriteLoader.createSpriteNode('hero', this._root, 240, 310, -14, -58);
-        SpriteLoader.createSpriteNode(mainW.id, this._root, 128, 170, 96, -24);
+        const wSizeMap: Record<string, [number, number]> = {
+            sword_dragon: [102, 156],
+            staff_arcane: [96, 168],
+            bow_elf: [96, 148],
+            whip_crimson: [94, 126],
+            shield_holy: [92, 106],
+            tome_necro: [78, 86],
+            dagger_shadow: [70, 78],
+            flask_thunder: [68, 76],
+        };
+        const [ww, wh] = wSizeMap[mainW.id] || [100, 130];
+        SpriteLoader.createSpriteNode(mainW.id, this._root, ww, wh, 96, -24);
 
         // 新手前 10 分钟引导卡片（仅在未完成且未跳过时显示）
         if (!save.onboardingDismissed && (save.onboardingStep || 0) < 6) {

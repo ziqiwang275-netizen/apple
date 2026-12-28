@@ -1762,12 +1762,23 @@ function drawLobbyStageCanvas(t) {
     ctx.drawImage(heroImg, -hW / 2, -hH, hW, hH);
     ctx.restore();
 
-    // 身侧悬浮/持握的暗黑手绘本命武器
+const WEAPON_VISUAL_SCALE = {
+  sword_dragon:  { lobbyH: 132, ox: 58, oy: -94, battleH: 56 },
+  staff_arcane:  { lobbyH: 142, ox: 58, oy: -98, battleH: 58 },
+  bow_elf:       { lobbyH: 124, ox: 56, oy: -92, battleH: 50 },
+  whip_crimson:  { lobbyH: 108, ox: 56, oy: -88, battleH: 46 },
+  shield_holy:   { lobbyH: 92,  ox: 54, oy: -84, battleH: 40 },
+  tome_necro:    { lobbyH: 72,  ox: 56, oy: -86, battleH: 30 },
+  dagger_shadow: { lobbyH: 66,  ox: 54, oy: -82, battleH: 28 },
+  flask_thunder: { lobbyH: 64,  ox: 54, oy: -82, battleH: 28 }
+};
+    // 身侧悬浮/持握的暗黑手绘本命武器（按武器类型校正比例，魔典/药瓶/飞刃不再比人还大！）
     if (wImg) {
-      const wH = 152, wW = wH * (wImg.naturalWidth / wImg.naturalHeight);
+      const ws = WEAPON_VISUAL_SCALE[mainW.id] || { lobbyH: 112, ox: 56, oy: -88, battleH: 46 };
+      const wH = ws.lobbyH, wW = wH * (wImg.naturalWidth / wImg.naturalHeight);
       ctx.save();
-      ctx.translate(cx + 58, pedY - 86 + Math.sin(t * 2.8) * 6);
-      ctx.rotate(0.26 + Math.sin(t * 1.9) * 0.05);
+      ctx.translate(cx + ws.ox, pedY + ws.oy + Math.sin(t * 2.8) * 6);
+      ctx.rotate(0.22 + Math.sin(t * 1.9) * 0.05);
       ctx.shadowColor = gf > 0 ? '#ff3352' : mainW.colorHex;
       ctx.shadowBlur = gf > 0 ? 24 : 14;
       ctx.drawImage(wImg, -wW / 2, -wH / 2, wW, wH);
@@ -6050,7 +6061,8 @@ function drawHandDrawnHero(ctx, x, y, faceDir, walkPhase, swingAnim, mainWeapon,
   ctx.translate(15, -28);
   ctx.rotate(swingRot);
   if (wImg) {
-    const wH = 60, wW = wH * (wImg.naturalWidth / wImg.naturalHeight);
+    const bScaleMap = { sword_dragon: 56, staff_arcane: 58, bow_elf: 50, whip_crimson: 46, shield_holy: 40, tome_necro: 30, dagger_shadow: 28, flask_thunder: 28 };
+    const wH = bScaleMap[wId] || 46, wW = wH * (wImg.naturalWidth / wImg.naturalHeight);
     ctx.shadowColor = wCol;
     ctx.shadowBlur = (mainWeapon && mainWeapon.isMythic) ? 14 : 6;
     ctx.drawImage(wImg, -wW / 2, -wH * 0.78, wW, wH);
