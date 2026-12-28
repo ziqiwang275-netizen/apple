@@ -332,6 +332,7 @@
     background: #0b080f;
   }
   #game-canvas { width: 100%; height: 100%; display: block; touch-action: none; }
+  #damage-layer { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
   /* V3 战斗层。图集一格一个图形，文字、数值与操作热区独立。 */
   #battle-view, .armory {
     --reading: "Source Han Sans SC","Noto Sans CJK SC","PingFang SC","Microsoft YaHei",sans-serif;
@@ -729,6 +730,7 @@
   }
   #ground-loot-pill:hover { filter: brightness(1.12); }
 </style>
+<link rel="stylesheet" href="typography.css">
 </head>
 <body>
 <div id="device-shell">
@@ -746,6 +748,7 @@
   <!-- 手绘 2D 魔幻多层圣殿搜打撤界面 -->
   <div id="battle-view">
     <canvas id="game-canvas"></canvas>
+    <canvas id="damage-layer" aria-hidden="true" hidden></canvas>
 
     <div class="battle-top">
       <div class="vitals">
@@ -1866,6 +1869,7 @@ function showAcademy() {
   startLobbyAnim();
 }
 function renderAcademy() {
+  document.documentElement.toggleAttribute('data-ch01', SAVE.selectedChapterId === 1);
   const bl = BLOODLINES.find(b => b.id === SAVE.selectedBloodlineId) || BLOODLINES[0];
   const curTitle = getActiveTitle();
   document.getElementById('academy-top').innerHTML = `
@@ -1876,7 +1880,7 @@ function renderAcademy() {
   `;
   document.getElementById('academy-nav').innerHTML = [
     {k:'lobby',t:'🏰 启程'},{k:'forge',t:'🔥 圣物熔炉'},{k:'warehouse',t:'🎒 仓库鉴定'},{k:'alchemy',t:'⚗️ 炼金设施'}
-  ].map(t => `<div class="nav-tab ${currentTab===t.k?'active':''}" onclick="currentTab='${t.k}';renderAcademy()">${t.t}</div>`).join('');
+  ].map(t => `<div class="nav-tab ${currentTab===t.k?'active':''}" onclick="currentTab='${t.k}';renderAcademy()">${SAVE.selectedChapterId === 1 ? '<span>'+t.t.replace(' ','</span><span>')+'</span>' : t.t}</div>`).join('');
   const body = document.getElementById('academy-body');
   body.className = 'academy-body ' + (currentTab === 'lobby' ? 'is-lobby' : 'is-subtab');
   if (currentTab==='lobby') body.innerHTML = renderLobbyHTML();
@@ -2441,6 +2445,8 @@ function roomAtPos(x, y) {
 }
 
 function startBattle(chapterId, isNightmare, isCoop) {
+  document.documentElement.toggleAttribute('data-ch01', chapterId === 1);
+  document.getElementById('damage-layer').hidden = true;
   document.getElementById('academy-view').style.display = 'none';
   document.getElementById('battle-view').style.display = 'block';
   SFX.init();
@@ -6018,7 +6024,7 @@ function finishBattle(success, reason) {
   persist(); window._lostCache = lost;
   openModal(`
     <h2 style="text-align:center;color:${success?'#f7d277':'#ff788e'}">${success?'🌌 星门归来 · 满载而归！':'💀 陨落深渊 · 撤离失败'}</h2>
-    <div style="margin:10px 0;background:#1c1529;padding:12px;border-radius:12px;font-size:13px;line-height:1.8">
+    <div class="settlement" style="margin:10px 0;background:#1c1529;padding:12px;border-radius:12px;font-size:13px;line-height:1.8">
       <div>${reason}</div>
       <div style="color:#f7d277">💰 古董变现：<b>+${fmtGold(soldGold)} 金币</b></div>
       <div style="color:#ff8ca0">🔴 带出顶级大红：<b>${reds} 个</b>（可去圣物熔炉永久神铸！）</div>
@@ -7026,11 +7032,16 @@ function drawHandDrawnEnemy(ctx, e, sx, gy, plates) {
   ctx.restore();
 }
 
+// 与 CSS 使用同一套字库，量宽和落笔共用同一字号。
+function galleryFont(size, weight=700) {
+  return weight+' '+size+'px GalleryDigits,GallerySans,"PingFang SC","Microsoft YaHei",sans-serif';
+}
+
 function drawEnemyPlate(ctx, e, topH) {
   const bw = e.kind === 'boss' ? 88 : e.size * 2.3;
   if (B.ch.id===1 && (e.kind==='elite' || e.variantId==='vine_spitter') && ctx.getTransform) {
     const m=ctx.getTransform(), vine=e.variantId==='vine_spitter';
-    moonlitGallery.monsterPlates.push({x:m.e,y:m.f-topH+(vine?-6:6),w:vine?62:54,h:vine?24:16});
+    moonlitGallery.monsterPlates.push({x:m.e,y:m.f-topH+(vine?-7:6),w:vine?78:54,h:vine?28:16});
   }
   ctx.fillStyle = '#0d0912'; ctx.fillRect(-bw/2, -topH, bw, 5);
   ctx.fillStyle = e.kind === 'variant' ? e.col : '#e62e49';
@@ -7041,18 +7052,24 @@ function drawEnemyPlate(ctx, e, topH) {
   }
   if (e.kind === 'boss' || e.kind === 'hunter' || e.kind === 'variant') {
     ctx.fillStyle = e.kind === 'variant' ? e.col : '#f7d277';
-    ctx.font = `bold ${e.kind==='variant'?10:11}px "KaiTi", serif`; ctx.textAlign = 'center';
-    if (B.ch.id===1 && e.variantId==='vine_spitter') {
-      ctx.strokeStyle='#101621';ctx.lineWidth=2.6;ctx.strokeText(e.name,0,-topH-5);
+    ctx.font = B.ch.id===1 ? galleryFont(14) : `bold ${e.kind==='variant'?10:11}px "KaiTi", serif`; ctx.textAlign = 'center';
+    const name=e.kind === 'boss' && e.phase >= 2 ? `🔥${e.name}[P2]` : e.name;
+    const baseline=-topH-(e.shield>0?8:5);
+    if (B.ch.id===1) {
+      if (e.kind==='boss'||e.kind==='hunter') {
+        const m=ctx.getTransform();
+        moonlitGallery.monsterPlates.push({x:m.e,y:m.f-topH-9,w:Math.max(bw,ctx.measureText(name).width+6),h:32});
+      }
+      ctx.strokeStyle='#101621';ctx.lineJoin='round';ctx.lineWidth=2.6;ctx.strokeText(name,0,baseline);
     }
-    ctx.fillText(e.kind === 'boss' && e.phase >= 2 ? `🔥${e.name}[P2]` : e.name, 0, -topH - (e.shield > 0 ? 8 : 5));
+    ctx.fillText(name,0,baseline);
   }
 }
 
 // 连续召仆时只移动毒芽的整组名牌，锚点来自本帧画面，不写回敌人。
 function drawSummonPlates(ctx, { boss, vines, warning }, width) {
   ctx.save();
-  ctx.font = 'bold 10px "KaiTi", serif';
+  ctx.font = galleryFont(14);
   const gap = vines.length && Math.ceil(Math.max(46, ctx.measureText(vines[0].e.name).width)) + 4;
   const placed = [];
   // 同一高度的近邻平分重叠量。同一像素内按生成顺序排，避免跟随镜头抖动换位。
@@ -7134,7 +7151,7 @@ function drawBossWarnings(ctx, toSX, toSY, W, H, plates) {
       for (const px of positions) drawSummonWarning(ctx, toSX(px), y, progress);
     }
     // 文字随施法结束或中断撤除。仅将文字留在视口内，不移动实际落点。
-    ctx.font = 'bold 13px "KaiTi", serif';
+    ctx.font = B.ch.id===1 ? galleryFont(14) : 'bold 13px "KaiTi", serif';
     ctx.textAlign = 'center';
     const text = wave ? '⚠️震荡波!跳跃/翻滚躲避' : barrage ? (e.phase >= 2 ? '五连魔能弹幕!' : '魔能弹幕!') : '👹深渊召仆!';
     const pad = ctx.measureText(text).width / 2 + 8;
@@ -7154,6 +7171,7 @@ function drawBossWarnings(ctx, toSX, toSY, W, H, plates) {
     }
     if (B.ch.id === 1) ({tx,ty}=ch01Defeats.warningText(tx,ty,pad,W));
     if (plates) plates.warning = { x: tx, y: ty, pad };
+    if (B.ch.id===1) moonlitGallery.monsterPlates.push({x:tx,y:ty-5,w:pad*2,h:20,cast:true});
     ctx.lineWidth = 3;
     ctx.strokeStyle = '#160c22';
     ctx.strokeText(text, tx, ty);
@@ -8822,7 +8840,7 @@ function createChapterOneDefeats(c){
   }
  }
  function label(sx,floor,tag,col){
-  c.font='bold 11px sans-serif';
+  c.font=galleryFont(12);
   tags.push({x:sx,floor,w:Math.ceil(c.measureText(tag).width)+12,tag,col})
  }
  // 先量当前 HUD 和短提示的下沿。只在本次击败或其可见掉落存在时介入。
@@ -8870,7 +8888,7 @@ function createChapterOneDefeats(c){
   for(const tr of B.traps)if(tr.kind==='dragon_vent')zones.push({x:toSX(tr.x),y:toSY(tr.y)-56,w:56,h:132});
   for(const p of moonlitGallery.labels)zones.push(p);
   if(B.ambush?.active)zones.push({x:toSX(B.ambush.gateX),y:min(py,toSY(B.ambush.gateY))-95,w:218,h:38});
-  c.save();c.font='bold 11px sans-serif';c.textAlign='center';c.lineWidth=1.3;
+  c.save();c.font=galleryFont(12);c.textAlign='center';c.lineWidth=1.3;
   // 短屏在同一掉落点按物品顺序排成相邻两格，整排一起向屏内收。
   if(H<=610)for(let i=0;i+1<tags.length;i++){
    const a=tags[i],b=tags[i+1],row=a.w+b.w+6;
@@ -9035,7 +9053,7 @@ function createMoonlitGallery(c) {
   }
 
   function caption(text,x,y,color,size=10) {
-    c.save(); c.textAlign='center'; c.font='bold '+size+'px "KaiTi", sans-serif';
+    c.save(); c.textAlign='center'; c.font=galleryFont(size);
     c.strokeStyle='rgba(6,15,27,.87)'; c.lineWidth=3; c.lineJoin='round';
     c.strokeText(text,x,y); c.fillStyle=color; c.fillText(text,x,y); c.restore();
   }
@@ -9467,14 +9485,14 @@ function createMoonlitGallery(c) {
     const title=g.name+(sleep?' · 休眠':' · 归途星门');
     const sub=sleep?'点亮石碑 '+(B.wildRunesLit||0)+'/2 或击杀精英':hasLoot?'站入光圈读条撤离':'拾取战利品后站立撤离';
     c.save();
-    c.font='bold 12px "Microsoft YaHei",sans-serif';
+    c.font=galleryFont(13);
     const head=c.measureText(title).width;
-    c.font='bold 10px "Microsoft YaHei",sans-serif';
+    c.font=galleryFont(12);
     const w=max(88,head,c.measureText(sub).width)+14;
     const tx=fitted(x,w,{left:0,right:W});
     panel(tx,y-103,w,32,sleep?'#657492':'#599b8d','#091321e5');
-    caption(title,tx,y-106,sleep?'#eef0fc':'#8ffada',12);
-    caption(sub,tx,y-92,sleep?'#c7d2e2':hasLoot?'#ffdf83':'#c1ffec',10);
+    caption(title,tx,y-106,sleep?'#eef0fc':'#8ffada',13);
+    caption(sub,tx,y-92,sleep?'#c7d2e2':hasLoot?'#ffdf83':'#c1ffec',12);
     at(max(tx-w/2+6,min(x,tx+w/2-6)),y-86);
     path('M-3 -1L0 2L3 -1Z',sleep?'#a6b1cc':'#69d9ae','#0c1022',.7);end();
     c.restore();
@@ -9487,16 +9505,19 @@ function createMoonlitGallery(c) {
     if(defeat!==el.classList.contains('defeat-loot'))el.classList.toggle('defeat-loot',defeat);
     const local=defeat||B.ch.id===1&&!B.ambush?.active&&near.some(gl=>drops.has(gl));
     if(local!==el.classList.contains('gallery-loot'))el.classList.toggle('gallery-loot',local);
-    if(local){
+    if(B.ch.id===1 && near.length){
       const brief='脚下'+near.length+'件\n背包替换';
       if(el.dataset.brief!==brief)el.dataset.brief=brief
     }
   }
   function deferTag(gl,tag,col,x,y,w,W,H,existing){
-    if(!drops.has(gl)||!B.rooms[gl.roomId]?.visited||x<0||x>W||abs(B.px-gl.x)>150||abs(B.py-gl.y)>110)return false;
-    // 仍由原地面物品绘制图标和光柱。只有本次掉落的近身文字上移至剑尖以上。
+    if((!drops.has(gl)&&!gl.noAuto)||!B.rooms[gl.roomId]?.visited||x<0||x>W||abs(B.px-gl.x)>150||abs(B.py-gl.y)>110)return false;
+    // 近身掉落和玩家放下的物品共用避让规则。图标与光柱仍在原位。
     x=fitted(x,w,{left:0,right:W});
     y+=18-(B.curseKillsLeft>0?102:92)-2.6*sin(gl.bob);
+    for(const a of labels){
+      if(abs(x-a.x)<(w+a.w)/2+4 && abs(y-a.y)<a.h/2+12)y=a.y-a.h/2-11
+    }
     const prev=badges.at(-1);
     if(H<540&&prev&&!prev.paired&&abs(prev.y-y)<5&&abs(x-prev.x)<72&&prev.w+w+16<=W){
       // 同排相邻的两件掉落，各自保留原色和价格。图标和光柱不动。
@@ -9515,7 +9536,7 @@ function createMoonlitGallery(c) {
     return true
   }
   function paintTag({x,y,w,tag,col}){
-    c.save();c.font='bold 10px sans-serif';c.textAlign='center';
+    c.save();c.font=galleryFont(12);c.textAlign='center';
     c.fillStyle='rgba(10,7,18,.88)';c.strokeStyle=col;c.lineWidth=1.3;
     c.beginPath();c.roundRect(x-w/2,y-11,w,16,5);c.fill();c.stroke();
     c.fillStyle=col;c.fillText(tag,x,y+1);c.restore()
@@ -9559,16 +9580,19 @@ function createMoonlitGallery(c) {
       while((clash=obstacles.find(a=>abs(x-a.x)<(w+a.w)*.5+3&&abs(y-a.y)<(h+a.h)*.5+2))){
         y=clash.y-(h+clash.h)/2-3
       }
-      obstacles.push({x,y,w,h});return [x,y]
+      const rect={x,y,w,h};
+      obstacles.push(rect);
+      labels.push(rect);
+      return [x,y]
     };
     function objectHint(name,x,y,on,hue){
-      c.font='bold 11px "Microsoft YaHei",sans-serif';
+      c.font=galleryFont(12);
       const w=c.measureText(name).width+(on?31:5);
       const [tx,ty]=reserve(x,y,w,on?18:13);
-      if(!on){caption(name,tx,ty+3,hue,11);return}
+      if(!on){caption(name,tx,ty+3,hue,12);return}
       panel(tx,ty,w,18,'#d39c53');
       at(tx-w/2+11,ty);path('M-7 0L-4 -6H5L7 0L5 6H-4Z','#70472c','#f8c468',.8);
-      caption('E',0,3.5,'#ffe394',10);end();caption(name,tx+8,ty+4,'#ffebbd',11);
+      caption('E',0,3.5,'#ffe394',11);end();caption(name,tx+8,ty+4,'#ffebbd',12);
       at(x,ty+12);path('M-3 -1H3L0 2Z','#fad676','#4e2915',.7);end()
     }
     function title(o){
@@ -9587,7 +9611,7 @@ function createMoonlitGallery(c) {
         objectHint('猩红试炼碑',x,y-91,on,'#ffbbbf')
       }else if(k==='cursed_reliquary'){
         const [tx,ty]=reserve(x,y-115,112,26);
-        caption('诅咒圣匣',tx,ty-4,'#ffbfc9',11);caption('无伤杀 5 怪解咒',tx,ty+10,'#f6c9fc',10)
+        caption('诅咒圣匣',tx,ty-4,'#ffbfc9',12);caption('无伤杀 5 怪解咒',tx,ty+10,'#f6c9fc',12)
       }
     }
     c.save();c.lineJoin='round';c.lineCap='round';c.textAlign='center';c.textBaseline='alphabetic';
@@ -9610,7 +9634,7 @@ function createMoonlitGallery(c) {
   }
   function paintNotes(view,H,toSX,toSY,obstacles){
     const rows=[],small=H<540;
-    c.font=small?'bold 11.5px "KaiTi",serif':'bold 13px "KaiTi",serif';
+    c.font=galleryFont(small?12:13);
     for(const {f,owner} of notes){
       const w=c.measureText(f.text).width,sx=toSX(f.x),floor=toSY(owner.base);
       if(sx < -w*.5||sx>view.right+w*.5||floor<45||floor>H+130)continue;
@@ -10140,7 +10164,7 @@ function createChapterOneMechanisms(c) {
     const cost=B.runestones?'消耗 1 符石':'缺少符石';
     const text=wall?'暗壁 '+obj.hp+'/'+obj.maxHp:locked?(obj.shattered?'残印 · ':'')+cost:'结界 '+obj.hp+'/'+obj.maxHp;
     const edge=wall?'#dfb1ff':locked?'#ff9981':'#8bf7f6';
-    c.save();c.font='bold 11.5px "Source Han Sans SC","Microsoft YaHei",sans-serif';
+    c.save();c.font=galleryFont(12);
     const width=Math.ceil(c.measureText(text).width)+32;
     const x=min(W-width/2-4,max(width/2+4,toSX(obj.x)));
     const y=toSY(obj.y)+(obj.horizontal?24:-obj.h-14);
@@ -10487,7 +10511,7 @@ function createChapterOneProps(c) {
       reserved.push({x,y,w,h});return [x,y]
     }
     c.save();c.lineJoin='round';c.lineCap='round';
-    c.textAlign='center';c.textBaseline='middle';c.font='bold 11px "Microsoft YaHei",sans-serif';
+    c.textAlign='center';c.textBaseline='middle';c.font=galleryFont(12);
     if(altar){
       const {x,y,failed}=altar;
       const [tx,ty]=place(x,y-65,48,18);
@@ -10536,6 +10560,116 @@ function createChapterOneProps(c) {
   return {begin,prop,foreground,hints,interacting,denied(p){rejected.set(p,B.heroFx.clock)}}
 }
 const ch01Props=createChapterOneProps(document.getElementById('game-canvas').getContext('2d'));
+
+// 主画布像素尺寸参与视野判定。只给首章伤害飘字单独分配高清画布。
+const damageLayer = document.getElementById('damage-layer');
+// 原位置被挡时，从各行空位取最近位置。向下更容易挡住角色，优先向上。
+function damagePosition(x,y,w,h,W,top,bottom,blocks) {
+  const minY=top+h/2, maxY=bottom-h/2;
+  if (maxY<minY) return null;
+  x=Math.max(w/2+1,Math.min(x,W-w/2-1));
+  y=Math.max(minY,Math.min(y,maxY));
+  const hit={x,y,w,h};
+  const collides=r=>Math.abs(x-r.x)<(r.w+w)/2 && Math.abs(y-r.y)<(r.h+h)/2;
+  if (!blocks.some(collides)) return hit;
+  let best=Infinity;
+  function row(cy) {
+    const dy=cy-y, cost=dy*dy*(dy>0?7:1);
+    if(cy<minY || cy>maxY || cost>=best)return;
+    let left=w/2+1;
+    const right=W-w/2-1;
+    function gap(end) {
+      if(left>end)return;
+      const cx=Math.max(left,Math.min(x,end)), score=cost+(cx-x)**2;
+      if(score<best){best=score;hit.x=cx;hit.y=cy}
+    }
+    for(const r of blocks){
+      if(Math.abs(cy-r.y)>=(h+r.h)/2)continue;
+      gap(Math.min(right,r.x-(w+r.w)/2));
+      left=Math.max(left,r.x+(w+r.w)/2);
+      if(left>right)return;
+    }
+    gap(right);
+  }
+  // 仅排序本次绘制的副本。
+  blocks.sort((a,b)=>(a.x-a.w/2)-(b.x-b.w/2));
+  row(y);row(minY);row(maxY);
+  for(const r of blocks){
+    row(r.y-(r.h+h)/2-.5);
+    row(r.y+(r.h+h)/2+.5);
+  }
+  return best<Infinity?hit:null;
+}
+function drawDamageNumbers(W,H,toSX,toSY,obstacles) {
+  if (!B.floats.length || B.ended) {
+    damageLayer.hidden=true;
+    return;
+  }
+  const hits=[],notes=[];
+  for (const f of B.floats) {
+    const x=toSX(f.x),y=toSY(f.y);
+    if (x<0||x>W||y<0||y>H) continue;
+    (isDamageNumber(f)?hits:notes).push({f,x,y});
+  }
+  damageLayer.hidden=!hits.length;
+  if (!hits.length) return;
+  const scale=Math.min(3,window.devicePixelRatio||1);
+  const width=Math.round(W*scale),height=Math.round(H*scale);
+  if (damageLayer.width!==width || damageLayer.height!==height) {
+    damageLayer.width=width;damageLayer.height=height;
+  }
+  const c=damageLayer.getContext('2d');
+  c.setTransform(width/W,0,0,height/H,0,0);
+  c.clearRect(0,0,W,H);
+  c.lineJoin='round';c.textAlign='center';c.textBaseline='middle';
+  c.strokeStyle='#100d1e';c.lineWidth=3.2;
+
+  // 只在有可见伤害时，按本帧完整提示与操作区量一次高度。
+  const origin=damageLayer.parentElement.getBoundingClientRect().top;
+  let top=Math.ceil(document.querySelector('.combat-alerts').getBoundingClientRect().bottom-origin)+2;
+  let bottom=H;
+  for (const el of document.querySelectorAll('#hud-weapons,#ground-loot-pill,.pack-zone,#btn-context,#toast.show')) {
+    const box=el.getBoundingClientRect();
+    if (!box.height) continue;
+    if (el.id==='toast' && box.top-origin<H/2) top=Math.max(top,box.bottom-origin+2);
+    else bottom=Math.min(bottom,box.top-origin-2);
+  }
+  const blocks=[...moonlitGallery.monsterPlates,...moonlitGallery.labels],placed=[];
+  for (const a of obstacles) blocks.push({x:a.x,y:a.y-3,w:a.w,h:18});
+  c.font=galleryFont(13);
+  for (const {f,x,y} of notes) blocks.push({x,y:y-5,w:c.measureText(f.text).width+5,h:18});
+
+  // 每条按两块三位暴击文字的空间估算，短屏密集时给名牌留位。
+  const compact=(bottom-top)*W<2*76*25*(hits.length+notes.length);
+  for (const {f,x,y} of hits) {
+    const critical=f.text.startsWith('💥');
+    const sizes=critical?(compact?[16]:[22,18,16]):(compact?[14]:[16,14]);
+    let pos,w,h;
+    for (const size of sizes) {
+      c.font=galleryFont(size,critical?800:700);
+      const m=c.measureText(f.text);
+      w=Math.ceil(m.width)+5;
+      h=Math.ceil(m.actualBoundingBoxAscent+m.actualBoundingBoxDescent)+3;
+      pos=damagePosition(x,y-(critical?12:9),w,h,W,top,bottom,blocks);
+      if (pos) break;
+    }
+    // 空间不足时，优先保证施法预警与同帧伤害可见。
+    if (!pos) {
+      const casts=moonlitGallery.monsterPlates.filter(r=>r.cast);
+      pos=damagePosition(x,y-h/2,w,h,W,top,bottom,placed.concat(moonlitGallery.monsterPlates))
+        || damagePosition(x,y-h/2,w,h,W,top,bottom,placed.concat(casts))
+        || damagePosition(x,y-h/2,w,h,W,top,bottom,casts)
+        || {x:Math.max(w/2,Math.min(W-w/2,x)),y:top+h/2,w,h};
+    }
+    placed.push(pos);blocks.push(pos);
+    c.globalAlpha=Math.min(1,f.life*1.8);
+    c.strokeText(f.text,pos.x,pos.y);
+    c.fillStyle=f.col;c.fillText(f.text,pos.x,pos.y);
+  }
+}
+function isDamageNumber(f) {
+  return /^(?:💥|🛡️)?-?\d+!?$/u.test(f.text);
+}
 
 function drawHandDrawnSanctum() {
   const canvas = document.getElementById('game-canvas');
@@ -10627,7 +10761,7 @@ function drawHandDrawnSanctum() {
     // 房间名暗纹水印 + 深度收益梯度标识 (#4)
     const rmTier = getDepthTier(rm.depth || 0);
     ctx.fillStyle = rm.depth >= 6 ? 'rgba(255,130,150,0.75)' : rm.depth >= 3 ? 'rgba(253,224,71,0.58)' : 'rgba(241,234,220,0.44)';
-    ctx.font = 'bold 11px "KaiTi", serif'; ctx.textAlign = 'left';
+    ctx.font = B.ch.id===1 ? galleryFont(12) : 'bold 11px "KaiTi", serif'; ctx.textAlign = 'left';
     const roomTitle = `${rm.name} · ${rmTier.tag}`;
     const eye = B.ch.id === 1 && B.traps.find(tr => tr.roomId === rm.id && tr.kind === 'watcher_eye');
     if (eye && eye.x - rm.tx*TILE < ctx.measureText(roomTitle).width + 60) {
@@ -10748,7 +10882,7 @@ function drawHandDrawnSanctum() {
     if (sx < -60 || sx > W + 60 || sy < -40 || sy > H + 40) continue;
     const pulse = 0.5 + 0.45 * Math.sin(now * 4);
     ctx.save(); ctx.globalAlpha = pulse;
-    ctx.fillStyle = '#7dd3fc'; ctx.font = 'bold 10px "KaiTi", serif'; ctx.textAlign = 'center';
+    ctx.fillStyle = '#7dd3fc'; ctx.font = B.ch.id===1 ? galleryFont(12) : 'bold 10px "KaiTi", serif'; ctx.textAlign = 'center';
     ctx.fillText('▼ 下穿(S)', sx, sy + 20);
     ctx.restore();
   }
@@ -10821,7 +10955,7 @@ function drawHandDrawnSanctum() {
       // 左右贴边时只内收文字与读条。跳到圈顶时避开脚底，落到下方时避开顶部状态栏。
       const left = Math.max(0, defense.duration - B.extractProg).toFixed(1);
       const label = `${g.name} · ${inside ? '圈内' : '圈外'} ${left}s`;
-      ctx.font = 'bold 11px "Microsoft YaHei", sans-serif';
+      ctx.font = B.ch.id===1 ? galleryFont(12) : 'bold 11px "Microsoft YaHei", sans-serif';
       const pad = Math.max(44, ctx.measureText(label).width / 2) + 6;
       barX = Math.max(pad, Math.min(W - pad, ex));
       const footY = toSY(B.py);
@@ -11136,7 +11270,7 @@ function drawHandDrawnSanctum() {
         defeats.label(sx,toSY(gl.y),tag,col);
         ctx.restore(); continue;
       }
-      ctx.font = 'bold 10px sans-serif';
+      ctx.font = B.ch.id===1 ? galleryFont(12) : 'bold 10px sans-serif';
       const tw = Math.min(180, ctx.measureText(tag).width + 12);
       if (gallery && moonlitGallery.deferTag(gl,tag,col,sx,gy,tw,W,H,drawnLootLabels)) {
         ctx.restore(); continue;
@@ -11335,7 +11469,7 @@ function drawHandDrawnSanctum() {
   if (B.curseKillsLeft > 0) {
     ctx.strokeStyle = 'rgba(255,30,66,0.95)'; ctx.lineWidth = 3; ctx.setLineDash([5, 4]);
     ctx.beginPath(); ctx.ellipse(psx, pgy - 28, 34, 42, 0, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
-    ctx.fillStyle = '#ff4d6d'; ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillStyle = '#ff4d6d'; ctx.font = B.ch.id===1 ? galleryFont(12) : 'bold 11px sans-serif'; ctx.textAlign = 'center';
     ctx.fillText(`☠️×${B.curseKillsLeft}`, psx, pgy - 80);
   } else if (B.curseBuffTimer > 0) {
     ctx.strokeStyle = 'rgba(253,224,71,0.85)'; ctx.lineWidth = 2.5;
@@ -11397,16 +11531,21 @@ function drawHandDrawnSanctum() {
     ctx.fillStyle = 'rgba(6, 4, 10, 0.9)';
     ctx.fillRect(rx, ry, rm.tw * TILE, rm.th * TILE);
     ctx.fillStyle = rm.role === 'vault' ? '#ff5975' : '#9688a8';
-    ctx.font = 'bold 12px "KaiTi", serif';
+    ctx.font = B.ch.id===1 ? galleryFont(13) : 'bold 12px "KaiTi", serif';
     ctx.fillText(rm.role === 'vault' ? '🩸 古神封印密藏' : '🌑 未知深渊区域', rx + rm.tw * TILE / 2, ry + rm.th * TILE / 2);
   }
 
   // 14. 飘字与受击/血月暗角
   for (const f of B.floats) {
     if (gallery && moonlitGallery.holdMessage(f)) continue;
+    if (B.ch.id===1 && isDamageNumber(f)) continue;
     ctx.save(); ctx.globalAlpha = Math.min(1, f.life * 1.8);
-    ctx.font = 'bold 13px "KaiTi", serif'; ctx.textAlign = 'center';
-    ctx.fillStyle = '#000'; ctx.fillText(f.text, toSX(f.x) + 1, toSY(f.y) + 1);
+    ctx.font = B.ch.id===1 ? galleryFont(13) : 'bold 13px "KaiTi", serif'; ctx.textAlign = 'center';
+    if (B.ch.id===1) {
+      ctx.lineJoin='round';ctx.strokeStyle='#100d1e';ctx.lineWidth=3;ctx.strokeText(f.text,toSX(f.x),toSY(f.y));
+    } else {
+      ctx.fillStyle = '#000'; ctx.fillText(f.text, toSX(f.x) + 1, toSY(f.y) + 1);
+    }
     ctx.fillStyle = f.col; ctx.fillText(f.text, toSX(f.x), toSY(f.y));
     ctx.restore();
   }
@@ -11459,6 +11598,7 @@ function drawHandDrawnSanctum() {
       if (toast.style.getPropertyValue('--cast-notice-y') !== y) toast.style.setProperty('--cast-notice-y', y);
     }
   }
+  if (B.ch.id===1) drawDamageNumbers(W,H,toSX,toSY,drawnLootLabels);
   if (dying) { heroStates.finishFrame(B,psx,pgy); return; }
   if (B.hurtFlash > 0 || B.bloodMoon) {
     const alpha = B.hurtFlash > 0 ? B.hurtFlash * 1.4 : 0.30;

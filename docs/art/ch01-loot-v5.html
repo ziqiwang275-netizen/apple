@@ -1,0 +1,636 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>月光林廊 · 圣物鉴定与撤离结算 V1</title>
+<style>
+*{box-sizing:border-box}
+:root{--paper:#fff1d6;--ink:#49262a;--wine:#72313b;--serif:"Songti SC",STSong,SimSun,serif;--gold:#ffdb93;--safe:#9ce8cd;--warn:#ff9c93}
+body{margin:0;min-height:100svh;font:14px/1.55 "Microsoft YaHei",sans-serif;background:radial-gradient(ellipse at 60% 20%,#fff9ee,#ecd8bb);color:var(--ink)}
+[hidden]{display:none!important}
+main{margin:auto;padding:22px 14px;display:flex;gap:clamp(24px,5vw,68px);align-items:center;justify-content:center;min-height:100svh}
+h1,h2,h3,p,figure{margin:0}
+h1,h2,h3{font-family:var(--serif)}
+button,select{font:inherit;color:inherit;min-width:0;max-width:100%;cursor:pointer;touch-action:manipulation}
+button{background:none;border:0;padding:0}
+button:disabled{opacity:.52;cursor:default}
+button:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid #f3b455;outline-offset:1px}
+button:active:not(:disabled,.piece){transform:translateY(1px)}
+
+.row,nav,header,footer,.stats,.line,.item,.detail,.action,.sub,.caps,.holder,.ledger{display:flex;align-items:center;justify-content:space-between;gap:6px}
+figure{--pad:13px;--space:10px;--price:13px;--btn:43px;--body:13px;--small:12px;
+ background:#08162a;isolation:isolate;position:relative;overflow:hidden;color:#ffefd2;flex:none;display:flex;flex-direction:column;font-variant-numeric:tabular-nums;font-size:var(--body);border-radius:15px;box-shadow:0 16px 44px #4c282050,0 0 0 2px #583226,0 0 0 5px #ce9e63;user-select:none}
+#sky{position:absolute;inset:0;z-index:-2}
+figure:before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(#060b1aea,#070e2059 27%,#070615af 93%)}
+header{padding:7px 9px;background:#170f20e0;border-bottom:1px solid #967347}
+header select,header button{font-size:12px;color:#fae6bf;background:#251826;border:1px solid #936347;border-radius:6px;height:34px;padding:0 7px}
+#scene{flex:1}#level{color:#eac4ff}
+.stats{margin:6px 12px;justify-content:space-evenly;gap:3px}
+.stats b,.coin{display:flex;align-items:center;gap:5px}
+.stats b{font:700 14px Georgia,serif;color:#ffe5a5;background:#0d071bcc;border-radius:20px;border:1px solid #a2745688;min-width:25%;padding:2px 8px;justify-content:center}
+.stats i,.key{display:inline-block;width:21px;height:21px;background:url('../../preview/sprites/battle_ui_v3.png') 66.667% 66.667%/400% 400%}
+.stats .heal{background-position:0 100%}
+.dia{display:block;width:15px;height:16px;background:conic-gradient(from 45deg,#8ff5ff,#57acdc,#6360dc,#a9e8ff,#defbff,#589ddd,#a9fcff);clip-path:polygon(25% 6%,75% 6%,100% 38%,50% 100%,0 38%)}
+nav{justify-content:center;margin:0 var(--pad);align-items:end;gap:4px}
+nav button{display:flex;align-items:center;justify-content:center;gap:6px;flex:1;min-height:39px;border-radius:13px 13px 2px 2px;border:1px solid #876042;border-bottom:0;color:#ceb8b3;font-weight:bold;background:linear-gradient(#371d2a,#211524)}
+nav button[aria-pressed=true]{background:linear-gradient(#884433,#492134);border-color:#ebbe75;color:#ffeaab;box-shadow:inset 0 2px 2px #ffe6a436}
+.key{background-position:33.333% 66.667%}
+.lens{width:14px;height:14px;display:inline-block;background:radial-gradient(circle at 29% 29%,#fff 6%,#afc6fa 14%,#7856b6 44%,#282142);border-radius:50%;border:2px solid #f8c37b;position:relative;margin-right:3px}
+.lens:after{content:'';width:4px;height:9px;position:absolute;left:11px;top:8px;background:#dda35b;border-radius:1px;transform:rotate(-44deg)}
+#badge{font:700 12px/18px Georgia;min-width:18px;padding:0 4px;border-radius:20px;background:#8e3251;color:#fff1c6;box-shadow:0 0 0 1px #e99b79}
+#wrap{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;padding:0 7px max(8px,env(safe-area-inset-bottom))}
+#panel{border:13px solid transparent;border-image:url("../../preview/sprites/battle_frame_v3.png") 60 fill / 21px;box-shadow:0 12px 24px #090311bd;flex:1;min-height:0;display:flex;position:relative}
+.page{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:space-evenly;gap:var(--space);padding:4px;overflow:auto;scrollbar-width:thin;scrollbar-color:#d19667 #120b16}
+.page>*{flex-shrink:0}
+.head{text-align:center;color:var(--gold)}
+.head h2{display:flex;white-space:nowrap;align-items:center;justify-content:center;gap:12px;font-size:22px;line-height:1.3;letter-spacing:.08em;text-shadow:0 2px #371320}
+.head h2:before,.head h2:after{content:"";height:7px;width:39px;clip-path:polygon(0 50%,80% 36%,89% 0,100% 50%,89% 100%,80% 64%);background:linear-gradient(90deg,#d69a5800,#f9ce83)}
+.head h2:after{transform:scaleX(-1)}
+.head small,.sub,.caps,.detail small,.item small,.hint,.progress{font-size:var(--small);color:#ddc7be}
+.head small{display:block;margin-top:3px}
+.down h2,.bad{color:#ff9a9f}
+.good{color:var(--safe)}
+.gold{color:var(--gold)}
+.box,.detail,.item{border:1px solid #94604790;background:#140d1dc7;border-radius:10px;padding:var(--space)}
+.box{text-align:center;background:linear-gradient(115deg,#3a202b,#201121 56%,#321b2a);box-shadow:inset 0 0 0 2px #200e1e}
+.box .line{justify-content:center;gap:12px}
+#total{font:700 26px Georgia,serif;letter-spacing:.02em;color:#ffdb83;text-shadow:0 1px 4px #a9531a}
+.box p{font-size:var(--small);margin-top:3px;color:#efdbc9}
+#extra{color:#94f2ce}
+#list{display:grid;grid-template-columns:repeat(4,1fr);gap:8px 5px;align-content:center}
+.piece{padding:5px 0 3px;border-radius:8px;display:grid;justify-items:center;border:1px solid #704c556e;background:#100a1cb0;position:relative;gap:3px}
+.piece[aria-pressed=true]{border-color:#ffda80;box-shadow:inset 0 0 9px #ffce634d,0 0 0 1px #ffe8a644;background-color:#4f2d33}
+.price{font:700 var(--price)/1.2 Georgia,serif;color:#ffe0a3;white-space:nowrap}
+.piece.lost .price{text-decoration:line-through;color:#f5a1a4}
+.piece.lost canvas{opacity:.65}
+.piece mark{position:absolute;right:0;top:-2px;background:#21554b;border:1px solid #81cead;color:#e7ffed;font:600 10px/15px sans-serif;padding:0 3px;border-radius:5px}
+.piece.lost mark{background:#712a38;border-color:#dd727a;color:#ffe5d4}
+.detail,.item{gap:10px;line-height:1.55}
+.body{flex:1;min-width:0}
+.body strong{font-size:calc(var(--body) + 1px)}
+.body small{display:block}
+.detail{border-color:var(--tone);background:linear-gradient(110deg,#170e20,#2f172e)}
+.detail .line{align-items:baseline}
+.detail small{color:#f0dcca}
+.quality{color:var(--tone);font-weight:bold;font-size:var(--small)}
+.caps{color:#e9cda5;border-bottom:1px solid #d8a66d42;padding-bottom:5px}
+.caps strong{color:#ffe2b2;font-size:var(--body)}
+.progress{text-align:center;font-size:var(--small);line-height:1.6}
+.progress span{white-space:nowrap}
+.action button,.action>div,#identify,#sell{height:var(--btn);font-weight:700;position:relative;border-radius:9px;padding:0 8px}
+.action button{flex:1}
+.primary{background:linear-gradient(#ffe5a5,#f3bc5f 56%,#cc803b);box-shadow:inset 0 0 0 2px #ffe9a659,0 2px 4px #100616;border:1px solid #ffe9a3;color:#482024;font-size:calc(var(--body) + 1px)}
+.primary:not(:disabled):before{content:'';position:absolute;top:-7px;left:calc(50% - 6px);width:12px;height:14px;background:#fff2bc;clip-path:polygon(50% 0,67% 37%,100% 50%,67% 63%,50% 100%,33% 63%,0 50%,33% 37%)}
+.secondary,#sell{background:linear-gradient(#532938,#301625);color:#ffdb97;border:1px solid #b77a4f}
+.primary:disabled{opacity:1;filter:grayscale(.9);background:#392837;color:#c6b8b4;border:1px solid #70555a;box-shadow:none}
+#altar{position:relative;isolation:isolate;display:grid;text-align:center;justify-items:center;border-radius:13px;overflow:hidden;padding:var(--space) 2px;background:radial-gradient(ellipse at 50% 32%,#64446480,#120c1f 73%);border:1px solid #9d6d6591}
+#orbit{position:absolute;top:0;left:0;z-index:-1;width:100%;height:100%}
+#art{filter:drop-shadow(0 3px 4px #06030e)}
+#artifact{font:700 18px/1.45 var(--serif);margin-top:5px;color:var(--tone)}
+#amount{color:#ffe39e;font-weight:bold;font-size:calc(var(--body) + 2px)}
+#basis{color:#dccce1;font-size:var(--small)}
+#route{text-align:center;color:#cda4fc;font-size:var(--small)}
+#shelf{display:grid;gap:var(--space)}
+.item{padding:8px;gap:8px}
+.item canvas{flex:none}
+.item .count{font:bold 15px Georgia;white-space:nowrap}
+#sell{height:34px;font-size:var(--small)}
+.hint{display:grid;place-items:center;min-height:2.65em;text-align:center;line-height:1.36;color:#a8efd3}
+#vault .head small{color:#cbb7ec}
+#vault .head h2{font-size:20px}
+@keyframes reward{from{opacity:.2;transform:translateY(5px)}to{opacity:1;transform:none}}
+@keyframes focusItem{0%{opacity:.35;transform:scale(.76)}55%{transform:scale(1.07)}100%{opacity:1;transform:scale(1)}}
+.new #art{animation:focusItem .48s ease-out both}
+.new #amount,.new #artifact,.new #basis{animation:reward .34s ease-out both}
+.stats .pulse{animation:focusItem .42s ease-out}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+figure.mid{--space:7px;--btn:38px;--price:12px}
+.mid .head h2,.mid #vault .head h2{font-size:18px}
+.mid #list{gap:5px}
+.mid #total{font-size:22px}
+.mid .piece{padding:3px 0}
+.mid #artifact{font-size:16px}
+.mid .page{padding:1px}
+.mid .detail,.mid .item{padding:6px}
+.mid header{padding:4px 7px}
+.mid nav button{min-height:34px}
+figure.short{--space:5px;--btn:36px;--small:11px;--body:12px;--pad:7px}
+.short .page{padding:0}
+.short #panel{border-width:11px}
+.short #wrap{padding:0 4px 5px}
+.short .stats{margin:3px 7px}
+.short .stats b{font-size:12px;padding:1px 8px}
+.short .head small,.short .box p{margin-top:0}
+.short .caps{padding-bottom:2px}
+.short .piece{padding:2px 0;gap:1px}
+.short .item,.short .detail{padding:4px}
+.short .progress{line-height:1.4}
+.short #sell{height:31px}
+.short .page{gap:4px}
+.short #vault .head small{margin:0}
+figure.narrow{--price:11px;--body:12px;--small:11px}
+.narrow header{gap:3px;padding-inline:4px}
+.narrow header select,.narrow header button{padding:0 3px;font-size:11px}
+.narrow .action button{padding:0 3px}
+.narrow .item,.narrow .detail{gap:5px}
+.narrow #sell{padding:0 5px}
+.narrow nav button{gap:4px}
+.narrow .progress{font-size:11px}
+.narrow .head h2:before,.narrow .head h2:after{width:22px}
+.narrow #vault .head h2{font-size:16px;gap:7px}
+.narrow #artifact{font-size:15px}
+.narrow .detail small{letter-spacing:-.025em}
+.short .action{padding-top:3px}
+#artifact{position:relative;text-shadow:0 1px 3px #080611}
+#orbit{mask-image:linear-gradient(black 45%,transparent 67%)}
+#go:disabled{opacity:.7}
+.short .hint{min-height:1.55em}
+.short #vault{gap:4px}
+.short #route{padding-bottom:2px}
+.mid:not(.short) #vault{gap:6px}
+.mid:not(.short) #vault .hint{min-height:1.65em}
+.paid .hint{color:#ffe09e}
+
+#vault.paid .item:last-child{border-color:#cf9262}
+#route{padding-bottom:3px}
+aside{width:min(435px,45vw)}
+.kicker{font:600 13px Georgia,var(--serif);color:#925930;letter-spacing:.12em}
+h1{font-size:clamp(25px,3.4vw,36px);line-height:1.34;margin:8px 0 18px}
+aside .row,footer{border-top:1px solid #945c304f;padding-top:14px;margin-top:15px}
+aside p{margin:9px 0;line-height:1.7}
+aside select{background:#fff5df;border:1px solid #b69065;border-radius:4px;padding:5px 7px}
+
+.ledger{border-bottom:1px solid #92655240;padding:8px 0}
+.ledger b{color:var(--wine)}
+#instructions,footer{color:#774e3c;font-size:13px}
+#scope{font-size:12px;color:#865f4c}
+footer{flex-wrap:wrap}
+a{color:var(--wine)}
+@media(max-width:870px){
+ main{padding:0;display:flex;flex-direction:column;gap:0}
+ figure{border-radius:0;box-shadow:none}
+ aside{padding:26px 14px;width:min(100%,480px)}
+}
+</style>
+</head>
+<body>
+<main>
+<figure id="phone">
+<canvas id="sky"></canvas>
+<header><select id="scene" aria-label="审阅场景"></select><select id="level" aria-label="鉴定室等级预设"><option value="1">Lv.1</option><option value="2">Lv.2</option><option value="3">Lv.3</option><option value="4">Lv.4</option><option value="5">Lv.5</option></select><button id="reset">重置</button></header>
+<div class="stats"><b title="金币"><i></i><span id="money"></span></b><b title="钻石"><span class="dia"></span><span id="diamonds"></span></b><b title="精灵甘露"><i class="heal"></i><span id="potion"></span></b></div>
+<nav><button id="back"><i class="key"></i>撤离结算</button><button id="go"><i class="lens"></i>仓库鉴定<b id="badge"></b></button></nav>
+<div id="wrap"><div id="panel">
+<section id="result" class="page">
+<div class="head"><h2 id="verdict"></h2><small id="story"></small></div>
+<div class="box"><div class="line"><b>本局到账</b><b id="total"></b></div><p id="breakdown"></p><p id="extra"></p></div>
+<div class="caps"><strong>战利品明细</strong><span id="summary"></span></div>
+<div id="list"></div>
+<div id="detail" class="detail"></div>
+<div id="trial" class="progress"></div>
+<div class="action"><button id="rescue" class="secondary">圣光抢救 1 件</button><button id="enter" class="primary"></button></div>
+</section>
+<section id="vault" class="page" hidden>
+<div class="head"><h2 id="room"></h2><small id="pool"></small></div>
+<div id="altar"><canvas id="orbit"></canvas><canvas id="art"></canvas><h3 id="artifact"></h3><div id="amount"></div><div id="basis"></div></div>
+<div id="route"></div>
+<button id="identify" class="primary"></button>
+<div class="caps"><strong>学院仓库</strong><span id="codex"></span></div>
+<div id="shelf"></div>
+<div id="note" role="status" class="hint"></div>
+</section>
+</div></div>
+</figure>
+<aside>
+<div class="kicker">月光林廊　/　v0.0.13　·　第五批</div>
+<h1>圣物鉴定与撤离结算</h1>
+<div class="row"><h3 id="title"></h3><span id="mode"></span></div>
+<p id="example"></p>
+<div id="book"></div>
+<div class="row"><h3>竖屏原寸</h3><select id="size" aria-label="预览尺寸"><option>跟随窗口</option><option>320 × 568</option><option>360 × 640</option><option>393 × 852</option><option>430 × 932</option><option>280 × 568</option></select></div>
+<p id="instructions">轻点战利品看品质和估值。切到仓库后可以逐匣鉴定、变现树心。返回结算只回看本局记录。切换场景或鉴定室等级会重置临时数据。</p>
+<p id="scope">独立审阅稿 · 首章限定。定向演示使用指定抽取值，随机场景沿用原概率。抢救只模拟激励后的结果，未连接广告、战斗或存档。</p>
+<footer><a href="ch01-loot-v1.html">资源与品质框 ↗</a><a href="ch01-loot-v3.html">背包与魔匣 ↗</a><a href="ch01-loot-v4.html">快捷栏 ↗</a></footer>
+</aside>
+</main>
+<script src="ch01-loot-v1/frames.js"></script>
+<script>
+'use strict';
+
+// 第一章独立试算。取自 preview/index.html 的配置与结算分支，只在内存中演示。
+const $=id=>document.getElementById(id);
+const number=n=>n.toLocaleString('en-US');
+const RARITY_COLORS = { white:'#d4d4d8', green:'#4ade80', blue:'#60a5fa', purple:'#c084fc', gold:'#fbbf24', red:'#ff3b4e' };
+const RARITY_NAMES  = { white:'普通', green:'精良', blue:'稀有', purple:'史诗', gold:'传说', red:'暗黑大红' };
+const CHAPTERS=[
+  { id:1, name:'迷雾精灵古树', subtitle:'手绘翡翠世界树 · 0门票免费摸金', style:'forest', ticketCost:0, durationSec:330, monsterMult:1.0, monsterDmgMult:1.0, bossName:'枯萎德鲁伊', bossHp:1750, extractSec:6.0, bigRedChance:0.018, exclusiveBigRedIds:['red_tree_heart'], unlockGoalValue:12000, conquestGoldGoal:35000, conquestExtractGoal:2, firstClearRewardGold:8000, firstClearRewardDiamond:50, unlockWeaponId:'whip_crimson', wallHex:'#131e18', roomHex:'#1b2c23', floorHex:'#2c4235', accentHex:'#4ad69b', wardHex:'#4ad69b', warpName:'精灵风脉', floorNames:['第1域·树根圣所','第2域·月光林廊','第3域·翡翠秘殿','第4域·古藤禁庭','第5域·古树王冠'] },
+];
+const LOOT_ITEMS=[
+  { id:'loot_coin_pouch', name:'精灵古银币', rarity:'white', w:1, h:1, value:350, chapterId:1, desc:'【第1章专属】古树石龛遗落的银币', icon:'🪙' },
+  { id:'loot_moon_herb', name:'月光灵草', rarity:'green', w:1, h:1, value:850, chapterId:1, desc:'【第1章专属】月光泉畔生长的草药', icon:'🌿' },
+  { id:'loot_elf_branch', name:'翡翠灵枝', rarity:'blue', w:1, h:2, value:2400, chapterId:1, desc:'【第1章专属】蕴含生命露珠的世界树枝', icon:'🌱' },
+  { id:'loot_tree_amber', name:'古树琥珀', rarity:'purple', w:2, h:2, value:7200, chapterId:1, desc:'【第1章专属】封存千年灵蝶的翡翠琥珀', icon:'🟡' },
+  { id:'loot_elf_crown', name:'精灵王冠', rarity:'gold', w:2, h:2, value:18000, chapterId:1, desc:'【第1章专属】镶嵌翠钻的古代精灵王冠', icon:'👑' },
+  { id:'loot_unid_chest', name:'未鉴定圣物匣', rarity:'purple', w:2, h:2, value:10000, chapterId:0, desc:'带回魔法学院鉴定，严格产出当前选中章节的专属宝物！', isUnidentified:true, icon:'🎁' },
+  { id:'red_tree_heart', name:'生命古树之心', rarity:'red', w:2, h:2, value:95000, chapterId:1, desc:'【第1章独占大红】融合/神铸[精灵月神弓]', isBigRed:true, fuseWeaponId:'bow_elf', carryEffect:'携带缓慢回血', icon:'💚' },
+];
+const [silver,herb,branch,amber,crown,chest,heart]=LOOT_ITEMS;
+const byLoot=id=>LOOT_ITEMS.find(t=>t.id===id);
+const byChapter=id=>CHAPTERS.find(ch=>ch.id===id);
+const getChapterRegularLoots = chId => LOOT_ITEMS.filter(l => !l.isBigRed && !l.isUnidentified && l.chapterId === chId);
+const SAFEBOX_TIERS = [
+  { lv:1, cols:2, rows:2, clearChapter:0, costGold:0,      costDia:0,   desc:'初始即可稳装 1 件 2×2 顶级大红' },
+  { lv:2, cols:3, rows:2, clearChapter:2, costGold:25000,  costDia:80,  desc:'可装入 1×3 禁咒魔导书 + 额外古董' },
+  { lv:3, cols:3, rows:3, clearChapter:4, costGold:70000,  costDia:120, desc:'可装入 2×3 炽天使断翼或双大红' },
+  { lv:4, cols:4, rows:3, clearChapter:6, costGold:180000, costDia:180, desc:'12 格豪华保险匣，稳保多件大红' },
+  { lv:5, cols:4, rows:4, clearChapter:8, costGold:400000, costDia:260, desc:'16 格古神终极保险匣，同时稳保 4 件 2×2 大红' }
+];
+const CODEX_MILESTONES=[
+  { id:'ms_1',  count:1,  title:'初见猩红',        badge:'🩸', colorHex:'#fb7185', bonusDesc:'最大生命 +5%',             hpPct:0.05, atkPct:0,    redRatePct:0,    extractSpdPct:0    },
+];
+function computeChapterSafeLv(cleared) {
+  let lv = 1;
+  SAFEBOX_TIERS.forEach(t => { if (t.clearChapter > 0 && cleared.includes(t.clearChapter)) lv = Math.max(lv, t.lv); });
+  return lv;
+}
+function getChapterProgress(chId) {
+  if (!SAVE.chapterProgress) SAVE.chapterProgress = {};
+  if (!SAVE.chapterProgress[chId]) SAVE.chapterProgress[chId] = { goldAccum: 0, bossKilled: false, extracts: 0 };
+  return SAVE.chapterProgress[chId];
+}
+function isChapterConquered(chId) {
+  const ch = byChapter(chId), p = getChapterProgress(chId);
+  return p.goldAccum >= ch.conquestGoldGoal && p.bossKilled && p.extracts >= ch.conquestExtractGoal;
+}
+function advanceOnboarding(targetStep) {
+  if (SAVE.onboardingDismissed || (SAVE.onboardingStep || 0) >= targetStep) return { advanced: false, rewardMsg: '' };
+  SAVE.onboardingStep = targetStep;
+  let rewardMsg = '';
+  if (targetStep === 2) { SAVE.gold += 500; rewardMsg = '🎓 新手指引奖励：+500 金币！'; }
+  else if (targetStep === 4) { SAVE.gold += 1500; rewardMsg = '🎓 首撤达成奖励：+1,500 金币！'; }
+  else if (targetStep === 5) { SAVE.gold += 2000; SAVE.consumables.item_heal = (SAVE.consumables.item_heal || 0) + 2; rewardMsg = '🎓 学院成长奖励：+2,000 金币 + 精灵甘露×2！'; }
+  else if (targetStep >= 6) { SAVE.diamond += 50; rewardMsg = '🎓 恭喜毕业！新手试炼全通奖励：+50 钻石！'; }
+
+  return { advanced: true, rewardMsg };
+}
+let SAVE,B,receipt,scene,view,selected,output,index,notice;
+function settle(success){
+  const start=SAVE.gold;
+  const kept = success ? B.bag.items : B.bag.items.filter(i => i.inSafeBox);
+  const lost = success ? [] : B.bag.items.filter(i => !i.inSafeBox);
+  let soldGold = B.bonusGold || 0, reds=0, unids=0, totalVal = B.bonusGold || 0;
+  const prevCodexCnt = SAVE.codexUnlocked.length;
+  kept.forEach(it => {
+    const c = byLoot(it.lootId);
+    const val = c.value;
+    totalVal += val;
+    if (c.isBigRed) { SAVE.warehouse[it.lootId]=(SAVE.warehouse[it.lootId]||0)+1; reds++; if(!SAVE.codexUnlocked.includes(it.lootId))SAVE.codexUnlocked.push(it.lootId); }
+    else if (c.isUnidentified) { SAVE.warehouse[it.lootId]=(SAVE.warehouse[it.lootId]||0)+1; unids++; }
+    else soldGold += val;
+  });
+  const newMilestone = CODEX_MILESTONES.find(m => prevCodexCnt < m.count && SAVE.codexUnlocked.length >= m.count) || null;
+  if (newMilestone && !SAVE.activeTitleId) SAVE.activeTitleId = newMilestone.id;
+  SAVE.gold += soldGold; SAVE.isFirstRun = false;
+  if (success) SAVE.totalExtractions = (SAVE.totalExtractions || 0) + 1;
+  const obRet = (success && (SAVE.onboardingStep || 0) < 4) ? advanceOnboarding(4) : { advanced: false, rewardMsg: '' };
+  let firstClear=false, nextUnl=false;
+  // 章节征服 3 项试炼累计（古董变现不含大红、领主击杀永久记录、安全撤离次数）
+  const chProg = getChapterProgress(B.ch.id);
+  if (soldGold > 0) chProg.goldAccum += soldGold;
+  if (B.bossKilled) chProg.bossKilled = true;
+  if (success) chProg.extracts += 1;
+  const conqueredNow = isChapterConquered(B.ch.id);
+  if (conqueredNow) {
+    if (!SAVE.clearedChapters.includes(B.ch.id)) {
+      SAVE.clearedChapters.push(B.ch.id); SAVE.gold += B.ch.firstClearRewardGold; SAVE.diamond += B.ch.firstClearRewardDiamond;
+      if (B.ch.unlockWeaponId && !SAVE.unlockedWeapons.includes(B.ch.unlockWeaponId)) SAVE.unlockedWeapons.push(B.ch.unlockWeaponId);
+      firstClear = true;
+    }
+    const chSafeLv = computeChapterSafeLv(SAVE.clearedChapters);
+    if (chSafeLv > (SAVE.safeBoxLevel || 1)) {
+      SAVE.safeBoxLevel = chSafeLv;
+
+    }
+    if (SAVE.unlockedChapterMax < Math.min(12, B.ch.id + 1)) { SAVE.unlockedChapterMax = Math.min(12, B.ch.id + 1); nextUnl = true; }
+  }
+  const doneTrialsAfter = (chProg.goldAccum >= B.ch.conquestGoldGoal ? 1 : 0) + (chProg.bossKilled ? 1 : 0) + (chProg.extracts >= B.ch.conquestExtractGoal ? 1 : 0);
+  return {success,kept,lost,soldGold,reds,unids,bonus:B.bonusGold,totalVal,
+    firstClear,nextUnl,newMilestone,guide:obRet.advanced,doneTrialsAfter,
+    delta:SAVE.gold-start,after:SAVE.gold,claimed:null,closed:false}
+}
+// 定向预览只替换两次随机输入。随机预览用原阈值与本章池。
+function appraise(random){
+  const before=SAVE.gold,step=SAVE.onboardingStep;
+  let result;
+  if((SAVE.warehouse['loot_unid_chest']||0)<=0)return; SAVE.warehouse['loot_unid_chest']--;
+  const ch = byChapter(SAVE.selectedChapterId);
+  const redRate = 0.04 + (SAVE.appraisalLevel - 1) * 0.015;
+  if(random() < redRate){
+    const rid = ch.exclusiveBigRedIds[Math.floor(random()*ch.exclusiveBigRedIds.length)];
+    const p = byLoot(rid);
+    SAVE.warehouse[p.id]=(SAVE.warehouse[p.id]||0)+1; if(!SAVE.codexUnlocked.includes(p.id))SAVE.codexUnlocked.push(p.id);
+    result={item:p,gain:0};
+  } else {
+    const gs = getChapterRegularLoots(ch.id).filter(l=>l.rarity==='gold'||l.rarity==='purple');
+    const p = gs[Math.floor(random()*gs.length)] || getChapterRegularLoots(ch.id)[0];
+    const gain=Math.round(p.value*(1+(SAVE.appraisalLevel-1)*0.08)); SAVE.gold+=gain;
+    result={item:p,gain};
+  }
+  if(step===4)advanceOnboarding(5);
+  return {...result,guide:step===4&&SAVE.onboardingStep===5,delta:SAVE.gold-before}
+}
+function stashOrSell(p){
+  if(p.isBigRed||p.isUnidentified){
+    SAVE.warehouse[p.id]=(SAVE.warehouse[p.id]||0)+1;
+    if(p.isBigRed&&!SAVE.codexUnlocked.includes(p.id))SAVE.codexUnlocked.push(p.id);
+  }else SAVE.gold+=p.value
+}
+function rescue(){
+  if(view!=='result'||receipt.closed||!receipt.lost.length)return;
+  const best=receipt.lost.slice().sort((a,b)=>byLoot(b.lootId).value-byLoot(a.lootId).value)[0];
+  stashOrSell(byLoot(best.lootId));
+  receipt.claimed=best;
+  notice='抢救成功 · '+byLoot(best.lootId).name+(byLoot(best.lootId).isBigRed||byLoot(best.lootId).isUnidentified?'入库 ×1':' +'+number(byLoot(best.lootId).value)+' 金');
+  navigate('vault')
+}
+function sell(){
+  if(view!=='vault'||count(heart)<1)return;
+  SAVE.warehouse[heart.id]--;
+  SAVE.gold+=heart.value;
+  output=null;
+  notice='树心变现 ×1　+'+number(heart.value)+' 金';
+  render('sale')
+}
+const count=item=>SAVE.warehouse[item.id]||0;
+const five=[silver,herb,branch,amber,crown];
+// 每个场景只在初始化时结算一次。库存、等级、试炼进度和背包是审阅预设。
+const scenes={
+  return:{title:'携红撤离 · 六档品质',bag:[...five,heart],safe:chest,gate:true,stock:2,
+    hint:'点七件战利品核对单价与去向。圣物匣和树心入库，五种古董折现。守门赏金按整包估值的 15% 计入本局金币。仓库原有 2 匣。'},
+  chain:{title:'定向鉴定 · 紫、金、红',safe:chest,stock:2,vault:true,lv:3,
+    hint:'连续鉴定 3 匣，依次查看古树琥珀、精灵王冠和生命古树之心。前两件按等级折现，树心入库后可单独变现。'},
+  random:{title:'随机鉴定 · 本章池',safe:chest,stock:11,vault:true,random:true,
+    hint:'以当前等级随机鉴定。先判定本章大红，其余结果从紫、金古董中等概率抽取。单次样本不用于估算概率。'},
+  guide:{title:'首撤 · 引导奖励',bag:[silver,herb],safe:chest,guide:true,
+    hint:'从引导第 3 步开始。首撤额外获得 1,500 金，随后鉴定首匣另获 2,000 金和精灵甘露 2 瓶。'},
+  clear:{title:'征服 · 首通奖励',bag:[...five],safe:chest,boss:true,bonus:350,prior:10000,
+    hint:'此前已变现 10,000 金并安全撤离 1 次，本次击败领主。征服达成后另获 8,000 金、50 钻，并解锁猩红恶魔鞭与下一章。'},
+  loss:{title:'陨落 · 保匣救树心',bag:[...five,heart],safe:chest,fail:true,bonus:25,
+    hint:'魔匣内的圣物匣保留，背包内未保护物品遗失。抢救只取遗失物中最贵的一件。战斗所得的 25 金仍计入变现。'},
+  saved:{title:'陨落 · 保树心救匣',bag:[branch,amber,chest],safe:heart,fail:true,
+    hint:'安全魔匣保住树心，遗失物中以圣物匣估值最高。抢救后可以鉴定。'},
+  sell:{title:'陨落 · 抢救古董',bag:five,fail:true,
+    hint:'空魔匣。抢救最高价的精灵王冠后直接获得 18,000 金，结算时的征服进度保持原值。'},
+  empty:{title:'空仓 · 无待鉴定匣',bag:[silver,herb],vault:true,
+    hint:'两件古董已全部变现。没有待鉴定匣或大红时，仓库不提供领取或出售。'},
+  heavy:{title:'多位库存 · 重复大红',bag:[heart],safe:chest,stock:127,reds:11,lv:5,vault:true,redFirst:true,
+    hint:'重复入库累加件数，同一图鉴只解锁一次。满级鉴定的紫、金结果额外折现 32%，树心变现仍按原价。'}
+};
+function reset(key,lv){
+  scene=Object.hasOwn(scenes,key)?key:'return';
+  const s=scenes[scene];
+  $('scene').value=scene;
+  $('level').value=lv||s.lv||1;
+  SAVE={gold:12000,diamond:0,appraisalLevel:Number($('level').value),selectedChapterId:1,
+    consumables:{item_heal:3},warehouse:{[chest.id]:s.stock||0,[heart.id]:s.reds||0},
+    onboardingStep:s.guide?3:6,codexUnlocked:s.reds?[heart.id]:[],clearedChapters:[],unlockedWeapons:[],
+    safeBoxLevel:1,unlockedChapterMax:1,totalExtractions:s.prior?1:0,
+    chapterProgress:{1:{goldAccum:s.prior||0,bossKilled:false,extracts:s.prior?1:0}}};
+  const items=(s.bag||[]).map(t=>({lootId:t.id,inSafeBox:false}));
+  if(s.safe)items.push({lootId:s.safe.id,inSafeBox:true});
+  const sum=items.reduce((v,i)=>v+byLoot(i.lootId).value,0);
+  B={ch:CHAPTERS[0],bag:{items},bonusGold:s.gate?Math.round(sum*.15):s.bonus||0,bossKilled:!!s.boss};
+  receipt=settle(!s.fail);
+  selected=items.find(i=>i.lootId===chest.id)||items[0];
+  output=null;index=0;notice='';
+  view=s.vault?'vault':'result';
+  render()
+}
+function navigate(target){
+  if(target===view)return;
+  if(view==='result')receipt.closed=true;
+  view=target;render()
+}
+function identify(){
+  if(view!=='vault'||!count(chest))return;
+  const s=scenes[scene],which=(index+(s.redFirst?2:0))%3;
+  const rolls=[[.6,.1],[.6,.9],[.01,.5]][which];
+  let n=0;
+  output=appraise(s.random?Math.random:()=>rolls[n++]);
+  index++;notice='';
+  render('reveal')
+}
+
+
+const env=new Image(),lobby=new Image();
+let W,H,raf;
+const tone=t=>t===heart?'#ff8996':lootFrames.palette[t.rarity][0];
+const quality=t=>RARITY_NAMES[t.rarity];
+const txt=(id,v)=>$(id).textContent=v;
+function surface(canvas,w,h){
+ const ratio=Math.max(2,Math.min(devicePixelRatio,3));
+ canvas.width=Math.round(w*ratio);canvas.height=Math.round(h*ratio);
+ canvas.style.width=w+'px';canvas.style.height=h+'px';
+ const c=canvas.getContext('2d');c.scale(canvas.width/w,canvas.height/h);c.imageSmoothingQuality='high';return c;
+}
+function icon(c,t,x,y,w,h,turn){
+ c.save();c.translate(x,y);if(turn){c.rotate(Math.PI/2);[w,h]=[h,w]}
+ const scale=Math.min(w/t.img.width,h/t.img.height);
+ c.scale(scale,scale);c.drawImage(t.img,-t.img.width/2,-t.img.height/2);c.restore();
+}
+
+function token(canvas,t,size){
+  const c=surface(canvas,size,size);
+  lootFrames.frame(c,t.rarity,size,size);
+  const top=t.isBigRed?size*.245:3,bot=t.isBigRed?size*.125:3;
+  const iw=size-6-2*Math.min(4,Math.max(0,(size-30)/9)),ih=size-top-bot;
+  icon(c,t,size/2,top+ih/2,iw,ih,false)
+}
+function backdrop(){
+  const c=surface($('sky'),W,H);
+  if(view==='vault'){
+    const scale=Math.max(W/lobby.width,H/lobby.height);
+    c.drawImage(lobby,(W-lobby.width*scale)/2,(H-lobby.height*scale)/2,lobby.width*scale,lobby.height*scale)
+  }else{
+    c.drawImage(env,499,118,123,190,0,0,W,H);
+    c.drawImage(env,4,4,362,486,W/2-140,0,280,390);
+    c.drawImage(env,742,111,234,199,W/2-240,10,480,374)
+  }
+}
+function detail(){
+  const t=byLoot(selected.lootId),r=receipt,saved=r.claimed===selected;
+  const lost=r.lost.includes(selected)&&!saved;
+  const place=saved?'抢救':lost?'遗失':selected.inSafeBox?'魔匣保留':'带出';
+  const where=lost?'未入账':t.isUnidentified?'入库待鉴定':t.isBigRed?'收藏入库':'已变现';
+  const d=$('detail');
+  d.style.setProperty('--tone',tone(t));
+  d.innerHTML='<canvas></canvas><div class="body"><div class="line"><strong>'+t.name+'</strong><span class="quality">'+quality(t)+' · '+t.w+'×'+t.h+'</span></div><small>估值 '+number(t.value)+' 金　'+place+' · '+where+'</small></div>';
+  token(d.firstChild,t,H<=620?34:W<=310?36:44);
+  Array.from($('list').children).forEach((btn,i)=>btn.setAttribute('aria-pressed',B.bag.items[i]===selected))
+}
+function result(){
+  const r=receipt,s=scenes[scene],p=getChapterProgress(1);
+  $('result').classList.toggle('down',!r.success);
+  txt('verdict',r.success?'星门归来':'撤离失败');
+  txt('story',!r.success?'安全魔匣保住 '+r.kept.length+' 件 · 遗失 '+r.lost.length+' 件':
+    s.gate?'击退星门伏击 · 全部带出':r.firstClear?'击败枯萎德鲁伊 · 首次征服':'第一章 · '+B.ch.name);
+  txt('total','+'+number(r.delta)+' 金');
+  txt('breakdown','古董 '+number(r.soldGold-r.bonus)+(r.bonus?' ＋ '+(s.gate?'守门赏金 ':'战斗 ')+number(r.bonus):' 金')+
+    (r.firstClear?' ＋ 首通 8,000':r.guide?' ＋ 首撤 1,500':''));
+  const extra=r.firstClear?'首通 +50 钻 · 解锁猩红恶魔鞭和第 2 章':r.newMilestone?'图鉴 · '+r.newMilestone.title+'　'+r.newMilestone.bonusDesc:'';
+  txt('extra',extra);$('extra').hidden=!extra;
+  txt('summary',r.success?'入库　匣 ×'+r.unids+'　大红 ×'+r.reds:r.claimed?'已抢救 '+byLoot(r.claimed.lootId).name:'遗失物未计入到账');
+  const list=$('list');
+  list.replaceChildren();
+  const size=Math.min(H<=620?38:H<760?46:60,Math.floor((list.clientWidth-15)/4)-9);
+  B.bag.items.forEach((i,k)=>{
+    const t=byLoot(i.lootId),saved=r.claimed===i,lost=r.lost.includes(i)&&!saved;
+    const mark=saved?'救':lost?'失':i.inSafeBox?'保':t.isBigRed||t.isUnidentified?'存':'';
+    const btn=document.createElement('button');
+    btn.className='piece'+(lost?' lost':'');
+    btn.title=t.name+' · '+quality(t)+' · '+number(t.value)+' 金';
+    btn.setAttribute('aria-label',btn.title);
+    btn.innerHTML='<canvas></canvas><span class="price">'+number(t.value)+'</span>'+(mark?'<mark>'+mark+'</mark>':'');
+    token(btn.firstChild,t,size);btn.onclick=()=>{selected=i;detail()};list.append(btn)
+  });
+  detail();
+  const g=Math.min(p.goldAccum,B.ch.conquestGoldGoal);
+  $('trial').innerHTML='<b class="gold">征服 '+r.doneTrialsAfter+'/3</b>　<span>变现 '+number(g)+' / 35,000</span><br><span>领主'+(p.bossKilled?'已击败':'未击败')+'</span>　<span>安全撤离 '+p.extracts+' / 2</span>';
+  $('rescue').hidden=r.closed||!r.lost.length;
+  txt('enter',!$('rescue').hidden?'放弃并回仓库':'前往仓库鉴定')
+}
+function ledger(){
+  const r=receipt,s=scenes[scene],profit=SAVE.gold-r.after;
+  txt('title',s.title);txt('mode',s.random?'实战概率':'定向演示');txt('example',s.hint);
+  const entries=[
+    ['开局金币',number(12000)],
+    ['撤离结算','+'+number(r.delta)],
+    ['抢救、鉴定与变现','+'+number(profit)],
+    ['当前金币',number(SAVE.gold)],
+    ['仓库库存','圣物匣 ×'+count(chest)+'　树心 ×'+count(heart)]];
+  $('book').innerHTML=entries.map(([key,val])=>'<div class="ledger"><span>'+key+'</span><b>'+val+'</b></div>').join('')
+}
+// 星芒依附在鉴定台上。奖励在点击时已经写入本页临时数据，动效不参与抽取。
+function aura(t,reveal){
+  const box=$('altar'),w=box.clientWidth,h=box.clientHeight;
+  const c=surface($('orbit'),w,h),cx=w/2,cy=$('art').offsetTop+$('art').offsetHeight/2;
+  const R=$('art').offsetHeight*.76,ink=tone(t);
+  const start=performance.now(),animated=reveal&&!matchMedia('(prefers-reduced-motion:reduce)').matches;
+  function frame(now){
+    const u=animated?Math.min(1,(now-start)/970):1;
+    c.clearRect(0,0,w,h);
+    c.save();c.translate(cx,cy);
+    const halo=c.createRadialGradient(0,0,0,0,0,R*1.85);
+    halo.addColorStop(0,ink+'88');halo.addColorStop(.5,ink+'35');halo.addColorStop(1,ink+'00');
+    c.fillStyle=halo;c.fillRect(-cx,-cy,w,h);
+    c.strokeStyle=ink;c.lineWidth=.9;
+    for(let j=0;j<2;j++){
+      c.save();c.rotate((1-u)*(j?-.7:1.2));c.globalAlpha=.41;
+      const r=R*(j?1.03:.92);c.beginPath();c.arc(0,0,r,0,2*Math.PI);c.stroke();
+      for(let k=0;k<12;k++){
+        c.rotate(Math.PI/6);
+        c.beginPath();c.moveTo(r,0);c.lineTo(r+(j?4:8),0);c.stroke()
+      }
+      c.restore()
+    }
+    for(let i=0;i<16;i++){
+      const a=i*2.4,d=R*(.55+u*(.7+i%6*.19));
+      const x=Math.cos(a)*d,y=Math.sin(a)*d*.68;
+      const m=(1-u)*3.6+1.8;
+      c.save();c.translate(x,y);c.scale(m,m);c.globalAlpha=.32+.67*Math.sin(Math.PI*u);
+      c.fillStyle=i%3?ink:'#fff4c8';
+      c.fill(new Path2D('M0 -1.5L.23 -.23L1 0L.23 .23L0 1.5L-.23 .23L-1 0L-.23 -.23Z'));c.restore()
+    }
+    c.restore();
+    if(u<1)raf=requestAnimationFrame(frame)
+  }
+  frame(start)
+}
+function vault(fx){
+  const level=SAVE.appraisalLevel,s=scenes[scene],n=count(chest),red=count(heart);
+  const item=output?.item||chest,t=output?.item,rate=(4+(level-1)*1.5).toFixed(1),inc=(level-1)*8;
+  txt('room','圣物鉴定室 Lv.'+level);
+  txt('pool','第 1 章 · '+B.ch.name+'　大红 '+rate+'%');
+  $('altar').style.setProperty('--tone',tone(item));
+  const size=Math.min(W<=310?88:108,H<=665?72:H<796?86:108);
+  token($('art'),item,size);
+  $('art').style.opacity=!t&&!n ? .4 : 1;
+  txt('artifact',t?quality(t)+' · '+t.name:n?chest.name:'暂无待鉴定圣物匣');
+  txt('amount',t?(t.isBigRed?'收藏入库 ×1':'折现 +'+number(output.gain)+' 金'):n?'待鉴定 ×'+n:'前往秘境获取');
+  txt('basis',t?(t.isBigRed?'估值 '+number(t.value)+' 金 · 未自动变现':'基础 '+number(t.value)+' 金　鉴定加成 '+inc+'%'):'史诗 · 2×2　估值 '+number(chest.value)+' 金');
+  const order=Array.from({length:Math.min(n,3)},(_,j)=>['紫','金','红'][(index+j+(s.redFirst?2:0))%3]).join(' → ');
+  txt('route',s.random?'随机演示 · 按本章掉落池抽取':n?'定向演示 · 待鉴定 '+order:output?'定向演示 · 已鉴定 '+index+' 匣':'定向演示 · 仓库为空');
+  $('identify').disabled=!n;
+  txt('identify',n?'鉴定 1 个圣物匣　剩余 '+n:'暂无可鉴定圣物匣');
+  txt('codex',SAVE.codexUnlocked.includes(heart.id)?'树心图鉴已解锁':'树心图鉴未解锁');
+  const shelf=$('shelf');shelf.replaceChildren();
+  for(const p of [chest,heart]){
+    const card=document.createElement('div'),num=count(p);
+    card.className='item';card.style.setProperty('--tone',tone(p));
+    card.innerHTML='<canvas></canvas><div class="body"><strong>'+p.name+'</strong> <span class="count">×'+num+'</span><small><span class="quality">'+quality(p)+'</span> · 估值 '+number(p.value)+' 金</small></div>'+
+      (p===heart?'<button id="sell" '+(red?'':'disabled')+'>变现 1 件</button>':'');
+    token(card.firstChild,p,W<=310?34:H<=665?38:46);
+    if(!num)card.firstChild.style.opacity=.48;
+    shelf.append(card)
+  }
+  $('sell').onclick=sell;
+  txt('note',notice||(output?.guide?'学院成长另奖 +2,000 金 · 精灵甘露 ×2':t?(t.isBigRed?'圣物匣 −1 · 生命古树之心 +1':'圣物匣 −1 · 金币已到账'):'紫、金古董直接折现，大红入库。'));
+  aura(item,fx==='reveal')
+}
+function render(fx){
+  cancelAnimationFrame(raf);
+  const open=view==='vault';
+  backdrop();
+  $('go').disabled=!open&&!receipt.closed&&receipt.lost.length>0;
+  $('back').setAttribute('aria-pressed',!open);$('go').setAttribute('aria-pressed',open);
+  $('result').hidden=open;$('vault').hidden=!open;
+  for(const [id,value] of [['money',number(SAVE.gold)],['diamonds',SAVE.diamond],['potion',SAVE.consumables.item_heal]]){
+    const b=$(id).parentElement,changed=$(id).textContent!==String(value);
+    b.classList.remove('pulse');txt(id,value);
+    if(fx&&changed){void b.offsetWidth;b.classList.add('pulse')}
+  }
+  txt('badge',count(chest));$('badge').hidden=!count(chest);
+  $('vault').classList.remove('new','paid');
+  if(open){
+    vault(fx);
+    if(fx){void $('vault').offsetWidth;$('vault').classList.add(fx==='sale'?'paid':'new')}
+  }else result();
+  ledger()
+}
+function layout(){
+  const vw=document.documentElement.clientWidth,vh=document.documentElement.clientHeight,select=$('size');
+  for(const opt of select.options)opt.disabled=opt.index>0&&parseInt(opt.value)>vw;
+  if(select.selectedOptions[0].disabled)select.selectedIndex=0;
+  [W,H]=select.selectedIndex?select.value.split(' × ').map(Number):vw<=870?[Math.min(430,vw),Math.max(568,vh)]:[393,Math.max(640,Math.min(852,vh-50))];
+  const phone=$('phone');
+  Object.assign(phone.style,{width:W+'px',height:H+'px'});
+  phone.classList.toggle('narrow',W<=310);
+  phone.classList.toggle('mid',H<796);
+  phone.classList.toggle('short',H<=665);
+  if(receipt)render()
+}
+async function init(){
+  env.src='../../preview/sprites/ch01_environment.png';
+  lobby.src='../../preview/lobby_bg.jpg';
+  await Promise.all([env.decode(),lobby.decode(),...LOOT_ITEMS.map(t=>{
+    t.img=new Image();t.img.src='ch01-loot-v1/'+t.id+'.png';return t.img.decode()
+  })]);
+  for(const [id,s] of Object.entries(scenes))$('scene').add(new Option(s.title,id));
+  $('scene').onchange=()=>reset($('scene').value);
+  $('reset').onclick=$('level').onchange=()=>reset(scene,$('level').value);
+  $('back').onclick=()=>navigate('result');
+  $('go').onclick=$('enter').onclick=()=>navigate('vault');
+  $('rescue').onclick=rescue;$('identify').onclick=identify;
+  $('size').onchange=layout;
+  window.addEventListener('resize',layout);
+  const route=()=>reset(location.hash.slice(1));
+  window.addEventListener('hashchange',route);
+  layout();route();
+  document.body.dataset.ready='yes'
+}
+init().catch(e=>{$('panel').textContent='加载失败，请检查同目录的资源与图集。';throw e});
+
+</script>
+</body>
+</html>

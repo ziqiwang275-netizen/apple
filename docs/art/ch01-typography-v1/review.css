@@ -1,0 +1,292 @@
+/* 仅加载到审阅框中。原版不命中候选规则。 */
+@font-face{font-family:GallerySans;src:url(sans.ttf) format("truetype");font-weight:250 900;font-display:swap}
+@font-face{font-family:GallerySerif;src:url(serif.ttf) format("truetype");font-weight:200 900;font-display:swap}
+@font-face{font-family:GalleryDigits;src:url(roboto.ttf) format("truetype");font-weight:100 900;font-display:swap;unicode-range:U+0020-007E,U+00D7,U+2212}
+html{scrollbar-width:none}
+html::-webkit-scrollbar{display:none}
+aside{display:none!important}
+main{display:block!important;padding:0!important;width:100%;min-height:0!important}
+#phone{margin:auto}
+#device-shell{pointer-events:none}
+#game-canvas{background:url(field.png) center 56% no-repeat}
+#minimap-canvas{background-size:100% 100%}
+html[data-type]{--book:GallerySerif,serif;--body-face:GallerySans,sans-serif;--digit-face:GalleryDigits,GallerySans,sans-serif;--hint:13px;--copy:14px;--name:16px}
+html[data-type=b]{--book:var(--body-face);--digit-face:var(--body-face)}
+@media(max-width:340px),(max-height:665px){
+ html[data-type]{--hint:12px;--copy:14px;--name:15px}
+}
+[data-type] body,[data-type] figure,[data-type] button,[data-type] select,[data-type] #device-shell{
+ font-family:var(--body-face);font-weight:500;font-variant-numeric:lining-nums tabular-nums;font-synthesis:none
+}
+[data-type] body{line-height:1.42}
+[data-type] :is(#battle-view,.armory){--reading:var(--body-face);--engraved:var(--book)}
+[data-type] :is(h1,h2,h3,#artifact,.armory header h3,.lobby-game-title,#hud-chapter,.primary,.armory-pick){
+ font-family:var(--book)!important;font-weight:700;letter-spacing:.02em
+}
+[data-type] :is(.stats b,.count,.price,#total,.valuation b,#pager,.slot span,.slot strong,.craft h3 span,.balance b,
+ #badge,#hud-level,.clock,#hud-hp,#hud-seal-count,.cons-btn span,.pill.gold,.pill.dia,#amount,#supply .slot){
+ font-family:var(--digit-face)!important;font-weight:700;font-variant-numeric:lining-nums tabular-nums;letter-spacing:0
+}
+[data-type=b] :is(.primary,.armory-pick,.lobby-game-title,.head h2,#artifact,.armory header h3){font-weight:800!important}
+/* 01 大厅。短屏上压缩空白，用明确的两行导航避免词中断行。 */
+[data-type] .top-bar{padding:6px;gap:4px;flex-wrap:nowrap}
+[data-type] .top-bar :is(.pill,.pill-btn){min-width:0;white-space:nowrap;padding:5px 6px;font-size:var(--hint);font-weight:600;line-height:1.4}
+[data-type] .top-bar .pill:first-child{color:#99d9ff!important}
+[data-type] .lobby-stage{padding:8px;min-height:100%;height:auto;gap:8px}
+[data-type] .academy-body.is-lobby{overflow-y:auto;scrollbar-width:thin}
+[data-type] .lobby-game-title{-webkit-text-fill-color:#ffe09f;filter:drop-shadow(0 2px 1px #180e18);text-shadow:0 0 5px #0e0716;font-size:clamp(21px,6.6vw,27px);line-height:1.32}
+[data-type] .lobby-chapter-pill{margin-top:5px;padding:3px 8px}
+[data-type] .lobby-chapter-pill span{font:600 var(--name)/1.4 var(--body-face)!important;color:#90f3c5!important}
+[data-type] .lobby-meta-tags{gap:4px;margin-top:5px}
+[data-type] .meta-chip{font:500 var(--hint)/1.4 var(--body-face)!important;letter-spacing:0;white-space:nowrap;padding:2px 5px;background-color:#150e1df2}
+[data-type] .side-rail{position:static;align-self:start;gap:clamp(5px,1.3vh,12px);margin-top:clamp(0px,3vh,36px)}
+[data-type] .lobby-stage{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto 1fr auto}
+[data-type] .lobby-title-wrap,[data-type] .lobby-bottom-cta{grid-column:1/-1}
+[data-type] .side-rail.right{justify-self:end}
+[data-type] .rail-btn{width:72px;padding:5px 2px}
+[data-type] .rail-btn .rt,[data-type] .rail-btn>div:last-child{font:600 var(--hint)/1.3 var(--body-face)!important;white-space:nowrap}
+[data-type] .lobby-bottom-cta{position:static;align-self:end;width:auto;min-width:0;padding:0;margin:0}
+[data-type] .onboarding-lobby-card{gap:3px;padding:6px 8px;text-align:left;line-height:1.45}
+[data-type] .onboarding-lobby-card div{font-size:var(--hint)!important;font-weight:500!important}
+[data-type] .onboarding-lobby-card>div:first-child>div:first-child{font-weight:700!important}
+[data-type] .onboarding-lobby-card>div:last-child{color:#d6c9c4!important}
+[data-type] .weapon-pedestal-tag{font:600 var(--hint)/1.45 var(--body-face);margin:3px auto 7px;padding:3px 8px}
+[data-type] .cta-row{gap:6px}
+[data-type] :is(.btn-start-giant,.btn-coop-side){padding:8px 3px;line-height:1.25;display:flex;flex-direction:column;justify-content:center}
+[data-type] .btn-start-giant{background:linear-gradient(#b05013,#712b0e)}
+[data-type] .cta-row>div>div:first-child{font:700 18px/1.35 var(--book)!important;color:#fff2d6;white-space:nowrap}
+[data-type] .btn-coop-side>div:first-child{font-size:16px!important}
+[data-type] .cta-row>div>div:last-child{font:500 var(--hint)/1.35 var(--body-face)!important;color:#fff2e2!important;opacity:1;text-wrap:balance}
+[data-type] .nav-bar{gap:4px;padding:5px 6px}
+[data-type] .nav-tab{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:4px 0;font-size:14px;line-height:1.3;white-space:nowrap}
+[data-type] .nav-tab:not(.active){color:#e1d1c2}
+@media(max-height:665px){
+ [data-type] .side-rail{margin-top:0;gap:4px}
+ [data-type] .rail-btn{padding:2px 0}
+ [data-type] .rail-btn .ri{font-size:16px}
+ [data-type] .lobby-stage{padding:4px 6px 6px;gap:5px}
+ [data-type] .lobby-chapter-pill{margin-top:2px;padding-block:1px}
+ [data-type] .meta-chip{padding:1px 4px}
+ [data-type] .onboarding-lobby-card{margin:0;padding:3px 5px}
+ [data-type] .weapon-pedestal-tag{margin:3px auto;padding-block:2px}
+ [data-type] .cta-row>div{padding-block:4px}
+ [data-type] .nav-tab{padding:2px 0;font-size:13px}
+ [data-type] .nav-bar,[data-type] .top-bar{padding-block:3px}
+}
+@media(max-width:335px){
+ [data-type] .top-bar :is(.pill,.pill-btn){padding:4px 2px;font-size:12px}
+ [data-type] .cta-row>div>div:first-child{font-size:15px!important}
+ [data-type] .meta-chip{padding-inline:2px}
+ [data-type] .nav-tab{font-size:12px}
+}
+/* 02 选择卡 */
+[data-type] .armory header p{font-size:14px;color:#f3ddcc}
+[data-type] .armory-card strong{font:700 var(--name)/1.4 var(--body-face);white-space:normal;text-wrap:balance}
+[data-type] .armory-card p{font:500 var(--copy)/1.5 var(--body-face);color:#f4e3d6}
+[data-type] .rank-tag,[data-type] .rank-tools small{font-size:var(--hint)}
+[data-type] .armory-pick{font-size:16px}
+@media(max-width:359px){
+ [data-type] .modal-box:has(.armory){padding-inline:4px}
+ [data-type] .armory{border-inline-width:13px;padding-inline:5px}
+ [data-type] .armory-grid{margin-inline:-6px}
+ [data-type] .armory-card{padding:8px 2px 6px;gap:4px}
+ [data-type] .armory-card p{font-size:13px}
+ [data-type] .rank-tools{margin:14px -5px 0}
+ [data-type] .rank-tools button{font-size:14px}
+}
+@media(max-width:309px){
+ [data-type] .armory-grid{grid-template-columns:1fr;gap:6px}
+ [data-type] .armory header{margin-bottom:9px}
+ [data-type] .armory-card{display:grid;grid-template-columns:47px 1fr 49px;grid-template-rows:auto auto;align-items:center;gap:2px;padding:5px 3px}
+ [data-type] .armory-card .armory-art{grid-area:1/1/3/2;height:68px}
+ [data-type] .armory-card .armory-art :is(i,img,svg,span){max-width:42px;max-height:58px}
+ [data-type] .armory-card .rank-tag{grid-area:1/1/2/2;white-space:normal;font-size:12px}
+ [data-type] .rank-menu .armory-art{grid-row:2;height:40px}
+ [data-type] .rank-menu .armory-art :is(i,img,svg,span){max-height:38px}
+ [data-type] .armory-card strong{grid-area:1/2;font-size:14px}
+ [data-type] .armory-card p{grid-area:2/2;line-height:1.35}
+ [data-type] .armory-card .armory-pick{grid-area:1/3/3/4;font-size:14px;width:100%;padding:0}
+}
+/* 03 即时信息 */
+[data-type] #battle-view :is(.battle-top,.bottom-hud){font-family:var(--body-face);font-weight:500}
+[data-type] .vitals{gap:2px}
+[data-type] #hud-hp{font-size:14px}
+[data-type] #hud-chapter{font-size:var(--name)}
+[data-type] .clock{font-size:19px}
+[data-type] .area-line{gap:5px;flex-wrap:wrap}
+[data-type] :is(.field-stats,#hud-phase,#extract-compass,#hud-level,.cons-btn span,.loadout,#hud-bag-val,#btn-context span){font-size:var(--hint);color:#ffebcf}
+[data-type] .field-stats{flex-wrap:wrap;gap:1px 6px}
+[data-type] #hud-phase{white-space:nowrap}
+[data-type] .loadout{left:50%;right:auto;transform:translateX(-50%);width:max-content;max-width:142px;line-height:1.35;text-shadow:0 1px 3px #000}
+[data-type] .loadout>div{font-size:var(--hint)!important}
+[data-type] .loadout #bloodline-hud-badge{color:#98d4ff!important}
+@media(max-width:335px){
+ [data-type] #hud-hp{font-size:12px}
+ [data-type] .clock{font-size:16px}
+ [data-type] #hud-chapter{font-size:14px}
+ [data-type] .loadout{bottom:105px}
+}
+/* 04–06 复用独立道具样稿。 */
+[data-type] figure{--serif:var(--book);--small:var(--hint);font-size:var(--copy);line-height:1.4}
+[data-type] figure :is(.valuation,#progress,#cover,#desc,#feedback,.caption,.piece.chip,.chip small,#pager,#near,#note,.head small,.caps,.progress,.detail small,.item small,#basis,#route,.hint,.box p,#state,.actions button,.slot strong,.slot small,.slot .name,.craft p,.upgrade,.craft button,#sell,.slot span){font-family:var(--body-face);font-size:var(--hint);font-weight:500}
+[data-type] figure :is(.price,.slot strong,.slot span,.valuation b,#progress b,.craft h3 span,.stats b,.count,.balance b){font-family:var(--digit-face);font-size:14px;font-weight:700}
+[data-type] figure :is(.craft h3,.body strong,.caption b){font:600 var(--name)/1.38 var(--body-face)}
+[data-type] figure :is(.primary,nav button,#identify,#try){font-size:16px;font-weight:700}
+[data-type] figure :is(#slot,.quality,#picked,.head small,.caps,.detail small,.item small,.progress,#basis,#route,.box p,#note,.hint){line-height:1.42}
+[data-type] figure .head h2{font-size:21px}
+[data-type] figure #total{font-size:24px}
+[data-type] figure :is(#health,#dust){font:700 14px/23px var(--digit-face)}
+[data-type] figure :is(#supply,.body p,#basis,.detail small,.item small,.hint,.caps,.progress){color:#eedfd2}
+[data-type] figure .hint{color:#a4ffdc}
+[data-type] figure :is(.tools button,#picked,.balance,.actions button){font-size:14px}
+[data-type] figure :is(.craft button,.tools button,.actions button){font-family:var(--body-face)!important;font-weight:600}
+[data-type] figure :is(#carried .slot span,#quick .slot span){font-size:13px}
+[data-type] figure #quick .slot strong{font-family:var(--digit-face);font-size:13px}
+[data-type] figure .price{font-size:14px}
+[data-type] figure .piece mark{font:600 12px/15px var(--body-face)}
+[data-type] figure #shelf .body strong{font-size:15px}
+[data-type] figure #shelf .count{font-size:14px}
+[data-type] figure .craft p{margin:1px 0 4px}
+[data-type] figure #progress{line-height:1.35}
+[data-type] figure .slot .name{font-family:var(--body-face);font-size:13px}
+[data-type] figure #tray .row{font-size:var(--hint)}
+[data-type] figure:has(#boxes) nav button{font:600 var(--copy) var(--body-face)}
+[data-type] figure:has(#boxes) #total{font-size:19px}
+@media(max-width:340px),(max-height:665px){
+ [data-type] figure :is(.tools button,#picked,.balance,.actions button){font-size:13px}
+ [data-type] figure :is(.price,.valuation b,#progress b,.craft h3 span,.stats b,.count,.balance b){font-size:13px}
+ [data-type] figure .head h2{font-size:18px}
+ [data-type] figure #total{font-size:21px}
+ [data-type] figure .craft p{margin:0 0 2px}
+ [data-type] figure :is(#shelf .body strong,.item .count){font-size:14px}
+ [data-type] figure .craft button{padding-inline:2px}
+ [data-type] figure #supply>span{display:none}
+ [data-type] figure :is(.primary,#identify,#try){font-size:15px}
+ [data-type] figure #progress{line-height:15px}
+}
+@media(max-width:310px){
+ [data-type] figure .price{font-size:12px}
+ [data-type] figure #total{font-size:18px}
+ [data-type] figure :is(.detail small,.item small){letter-spacing:-.02em}
+ [data-type] figure :is(#shelf .body strong,.item .count){font-size:13px}
+ [data-type] figure :is(#progress,.caption,.valuation,.chip small,#desc,#picked,.tools button){font-size:12px}
+ [data-type] figure #sell{padding-inline:3px}
+}
+[data-type] .weapon-pedestal-tag{color:#ffe3b3}
+[data-type] .lobby-bottom-cta{gap:2px}
+[data-type] .lobby-stage{align-content:start}
+[data-type] .lobby-meta-tags{row-gap:2px}
+[data-type] .btn-start-giant div:last-child{text-wrap:balance;word-break:keep-all;overflow-wrap:anywhere}
+[data-type] .armory header h3{white-space:nowrap;font-size:clamp(18px,5.6vw,22px)}
+[data-type] .loadout{bottom:130px;left:46%;max-width:135px}
+[data-type] .loadout>div{padding:0}
+[data-type] .loadout #bloodline-hud-badge{margin-top:1px}
+[data-type] .vitals .meters{min-width:87px}
+[data-type] #hud-hp{white-space:nowrap}
+[data-type] .clock .v3-icon{width:18px;height:18px}
+[data-type] .hero-medal{flex:none}
+[data-type] .field-stats{font-size:var(--hint);color:#ffe6ce}
+[data-type] figure #shop .craft :is(.primary,.equip){font:600 var(--hint)/1.28 GallerySans!important;white-space:nowrap}
+[data-type] figure #shop .craft h3{font:600 var(--name)/1.4 GallerySans!important}
+[data-type] figure #shelf .body small,[data-type] figure #detail .body small{font-family:var(--digit-face);white-space:nowrap}
+[data-type] figure #shelf .body small .quality{font-size:var(--hint)}
+[data-type] #phone .chip small{font-family:var(--digit-face);letter-spacing:-.02em}
+[data-type] figure:has(#boxes) #feedback{line-height:1.3}
+[data-type] figure #panel .head h2{font-family:var(--book)}
+@media(max-width:360px){
+ [data-type] #phone #shop{gap:4px}
+ [data-type] #phone #shop #catalog{gap:4px}
+ [data-type] #phone #shop .craft{gap:5px;padding:3px 5px}
+ [data-type] #phone #shop .craft p{line-height:1.3}
+ [data-type] #phone #shop #note{min-height:2.65em}
+ [data-type] #phone #shop #supply{padding-top:2px}
+ [data-type] figure #shelf .item{gap:4px}
+ [data-type] figure .detail{gap:5px}
+ [data-type] .utility button{width:38px}
+}
+@media(max-width:310px){
+ [data-type] .clock .v3-icon{display:none}
+ [data-type] .utility button{width:32px}
+ [data-type] .vitals .hero-medal{width:40px}
+ [data-type] #hud-level{min-width:38px;left:0}
+ [data-type] #pause-btn::before{width:33px}
+ [data-type] .armory header p{font-size:13px}
+ [data-type] .loadout{left:43%;bottom:122px}
+ [data-type] .loadout #bloodline-hud-badge{white-space:normal;width:85px}
+ [data-type] .pack-zone{bottom:100px}
+ [data-type] #phone #shop .craft{gap:3px;padding-inline:4px}
+ [data-type] #phone #shop .craft button{padding:0 1px}
+ [data-type] #phone #shop .craft .primary{flex:1.85}
+ [data-type] #phone #shop .craft .row{gap:3px}
+ [data-type] #phone #shelf .body small,[data-type] #phone #detail .body small{white-space:normal;word-break:keep-all;text-wrap:balance}
+ [data-type] #phone #shelf .item{padding:3px}
+ [data-type] #phone #shelf .item small{font-size:12px;letter-spacing:-.45px}
+ [data-type] #phone #shelf #sell{padding-inline:2px}
+ [data-type] #phone #chips .chip{padding:1px;gap:1px}
+ [data-type] #phone #chips .chip small{font-size:12px;letter-spacing:-.035em;word-spacing:-.1em}
+ [data-type] figure #detail .body small{line-height:1.28}
+ [data-type] figure #detail .line{gap:2px}
+ [data-type] figure #detail .line strong{font-size:13px}
+ [data-type] figure #list .piece{padding:1px 0}
+ [data-type] figure #list .piece mark{font-size:12px;line-height:14px}
+ [data-type] figure #shelf{gap:3px}
+}
+[data-type] .onboarding-lobby-card>div:first-child>div:first-child{text-wrap:balance}
+[data-type] .rail-btn .ri{line-height:1.26}
+[data-type] .armory-grid{margin-block-end:0}
+[data-type] .vitals .hero-medal .v3-icon{max-width:100%}
+[data-type] #phone #pager button{line-height:1}
+[data-type] #phone #shop .craft p{text-wrap:balance}
+[data-type] #phone #shop .craft h3{font-family:GallerySans!important}
+[data-type] #phone #catalog .craft p{word-break:normal}
+[data-type] #phone #shelf .body small{word-spacing:-.08em}
+[data-type] #phone #chips .chip b{font-family:GallerySans}
+[data-type] #phone #shelf .body small,[data-type] #phone #detail .body small{font-family:var(--digit-face)}
+@media(min-width:430px){
+ [data-type] #phone #chips{gap:4px}
+ [data-type] #phone #chips .chip{padding-inline:2px;gap:2px}
+ [data-type] #phone #chips .chip :is(b,small){font-size:12px;letter-spacing:-.02em}
+ [data-type] #phone #chips .chip small{word-spacing:-.1em}
+}
+@media(max-width:340px){
+ [data-type] .vitals .meters{min-width:76px}
+ [data-type] #hud-hp{letter-spacing:-.02em}
+ [data-type] #phone #shop .craft p{text-wrap:pretty}
+ [data-type] #phone #shop #catalog .craft p{word-spacing:-.05em}
+ [data-type] #phone #shop #note{min-height:2.35em}
+ [data-type] #phone #shop #catalog .craft{padding-block:2px}
+ [data-type] #phone #shop .craft button{font-size:12px!important}
+ [data-type] .rank-menu .armory-card p{text-wrap:balance}
+}
+@media(max-width:310px){
+ [data-type] #phone #shop #catalog .craft p{letter-spacing:-.028em}
+ [data-type] #phone #shop .craft .portrait{align-self:start;margin-top:6px}
+ [data-type] #phone #shop .craft .row{margin-left:-35px}
+ [data-type] #phone #shop .craft h3{font-size:14px}
+ [data-type] #phone #shop .craft p{margin-bottom:4px}
+ [data-type] #phone #shop .craft .body{padding-top:2px}
+ [data-type] #phone #shop .craft .primary{flex:1.47}
+ [data-type] #phone #shop .craft{align-items:center}
+ [data-type] #phone #shop #catalog{gap:3px}
+ [data-type] #phone #shop #catalog .craft button{min-height:30px}
+ [data-type] #phone #shop #catalog .craft p{word-spacing:-.2em}
+ [data-type] #phone #shop #catalog .craft .row{margin-top:6px}
+ [data-type] #phone #shop #note{min-height:1.45em;line-height:1.35;letter-spacing:-.035em}
+ [data-type] #phone #shop .balance{padding-bottom:2px}
+}
+[data-type] #phone #badge{font-size:12px;line-height:18px}
+[data-type] #phone #pager button{font:600 16px/18px var(--body-face);padding:0}
+[data-type] .armory-card p{overflow-wrap:normal}
+[data-type] #phone #panel .detail .quality{font-size:var(--hint)}
+[data-type] .onboarding-lobby-card>div:first-child>div:first-child{word-break:keep-all}
+[data-type] .vitals .hero-medal{height:46px}
+[data-type] .hero-medal .v3-icon{height:45px}
+[data-type] .armory-card .armory-pick{background:linear-gradient(#a95517,#773417);color:#fff5d9}
+[data-type] #phone .slot .name{color:#f0d9b8}
+[data-type] #phone .chip small{font-weight:500}
+@media(max-width:310px){
+ [data-type] .onboarding-lobby-card>div:first-child>div:first-child{white-space:normal;word-break:keep-all;text-wrap:pretty}
+ [data-type] .side-rail .ri{font-size:15px}
+ [data-type] #phone #shop #catalog .craft .row{margin-top:4px}
+ [data-type] #phone #shop #catalog .craft .portrait{margin-top:2px}
+}

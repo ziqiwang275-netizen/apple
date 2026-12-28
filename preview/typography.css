@@ -1,0 +1,316 @@
+/* 月光林廊 · 方案 A。字库取自实战文案，授权见 fonts 目录下的各份 OFL.txt。 */
+@font-face{font-family:GallerySans;src:url(fonts/sans.ttf) format("truetype");font-weight:250 900;font-display:swap}
+@font-face{font-family:GallerySerif;src:url(fonts/serif.ttf) format("truetype");font-weight:200 900;font-display:swap}
+@font-face{font-family:GalleryDigits;src:url(fonts/roboto.ttf) format("truetype");font-weight:100 900;font-stretch:75% 100%;font-display:swap;unicode-range:U+0021,U+0025,U+002B-003A,U+004C,U+0073,U+0076,U+0078,U+00D7,U+2212}
+html[data-ch01]{
+  --book:GallerySerif,"Songti SC",SimSun,serif;
+  --body-face:GalleryDigits,GallerySans,"PingFang SC","Microsoft YaHei",sans-serif;
+  --hint:13px;--copy:14px;--name:16px
+}
+@media(max-width:340px),(max-height:665px){
+  html[data-ch01]{--hint:12px;--name:15px}
+}
+[data-ch01] :is(body,button,select,#device-shell){
+  font-family:var(--body-face);font-weight:500;font-variant-numeric:lining-nums tabular-nums;font-synthesis:none
+}
+[data-ch01] body{line-height:1.42}
+[data-ch01] :is(#battle-view,.armory){--reading:var(--body-face);--engraved:var(--book)}
+[data-ch01] :is(h1,h2,h3,.armory header h3,.lobby-game-title,#hud-chapter,.armory-pick){
+  font-family:var(--book);font-weight:700;letter-spacing:.02em
+}
+[data-ch01] :is(.pack-worth b,.pack-grids .valuation b,.grid-price,#hud-level,.clock,#hud-hp,#hud-seals,.cons-btn span,.pill.gold,.pill.dia){
+  font-family:var(--body-face);font-weight:700;letter-spacing:0
+}
+/* 01 大厅。短屏上压缩空白，用明确的两行导航避免词中断行。 */
+[data-ch01] .top-bar{padding:6px;gap:4px;flex-wrap:wrap}
+[data-ch01] .top-bar :is(.pill,.pill-btn){white-space:nowrap;padding:5px 6px;font-size:var(--hint);font-weight:600;line-height:1.4}
+[data-ch01] .lobby-stage{padding:8px;min-height:100%;height:auto;gap:8px}
+[data-ch01] .academy-body.is-lobby{overflow-y:auto;scrollbar-width:thin}
+[data-ch01] .lobby-game-title{-webkit-text-fill-color:#ffe09f;filter:drop-shadow(0 2px 1px #180e18);text-shadow:0 0 5px #0e0716;font-size:clamp(21px,6.6vw,27px);line-height:1.32}
+[data-ch01] .lobby-chapter-pill{margin-top:5px;padding:3px 8px}
+[data-ch01] .lobby-chapter-pill span{font:600 var(--name)/1.4 var(--body-face)!important;color:#90f3c5!important}
+[data-ch01] .lobby-meta-tags{gap:4px;margin-top:5px}
+[data-ch01] .meta-chip{font:500 var(--hint)/1.4 var(--body-face)!important;letter-spacing:0;white-space:nowrap;padding:2px 5px;background-color:#150e1df2}
+[data-ch01] .side-rail{position:static;align-self:start;gap:clamp(5px,1.3vh,12px);margin-top:clamp(0px,3vh,36px)}
+[data-ch01] .lobby-stage{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto 1fr auto}
+[data-ch01] .lobby-title-wrap,[data-ch01] .lobby-bottom-cta{grid-column:1/-1}
+[data-ch01] .side-rail.right{justify-self:end}
+[data-ch01] .rail-btn{width:72px;padding:5px 2px}
+[data-ch01] .rail-btn .rt,[data-ch01] .rail-btn>div:last-child{font:600 var(--hint)/1.3 var(--body-face)!important;white-space:nowrap}
+[data-ch01] .lobby-bottom-cta{position:static;align-self:end;width:auto;min-width:0;padding:0;margin:0}
+[data-ch01] .onboarding-lobby-card{gap:3px;padding:6px 8px;text-align:left;line-height:1.45}
+[data-ch01] .onboarding-lobby-card div{font-size:var(--hint)!important;font-weight:500!important}
+[data-ch01] .onboarding-lobby-card>div:first-child>div:first-child{font-weight:700!important}
+[data-ch01] .onboarding-lobby-card>div:last-child{color:#d6c9c4!important}
+[data-ch01] .weapon-pedestal-tag{font:600 var(--hint)/1.45 var(--body-face);margin:3px auto 7px;padding:3px 8px}
+[data-ch01] .cta-row{gap:6px}
+[data-ch01] :is(.btn-start-giant,.btn-coop-side){padding:8px 3px;line-height:1.25;display:flex;flex-direction:column;justify-content:center}
+[data-ch01] .btn-start-giant{background:linear-gradient(#b05013,#712b0e)}
+[data-ch01] .cta-row>div>div:first-child{font:700 18px/1.35 var(--book)!important;color:#fff2d6;white-space:nowrap}
+[data-ch01] .btn-coop-side>div:first-child{font-size:16px!important}
+[data-ch01] .cta-row>div>div:last-child{font:500 var(--hint)/1.35 var(--body-face)!important;color:#fff2e2!important;opacity:1;text-wrap:balance}
+[data-ch01] .nav-bar{gap:4px;padding:5px 6px}
+[data-ch01] .nav-tab{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:4px 0;font-size:14px;line-height:1.3;white-space:nowrap}
+[data-ch01] .nav-tab:not(.active){color:#e1d1c2}
+@media(max-height:665px){
+ [data-ch01] .side-rail{margin-top:0;gap:4px}
+ [data-ch01] .rail-btn{padding:2px 0}
+ [data-ch01] .rail-btn .ri{font-size:16px}
+ [data-ch01] .lobby-stage{padding:4px 6px 6px;gap:5px}
+ [data-ch01] .lobby-chapter-pill{margin-top:2px;padding-block:1px}
+ [data-ch01] .meta-chip{padding:1px 4px}
+ [data-ch01] .onboarding-lobby-card{margin:0;padding:3px 5px}
+ [data-ch01] .weapon-pedestal-tag{margin:3px auto;padding-block:2px}
+ [data-ch01] .cta-row>div{padding-block:4px}
+ [data-ch01] .nav-tab{padding:2px 0;font-size:13px}
+ [data-ch01] .nav-bar,[data-ch01] .top-bar{padding-block:3px}
+}
+@media(max-width:335px){
+ [data-ch01] .top-bar :is(.pill,.pill-btn){padding:4px 2px;font-size:12px}
+ [data-ch01] .cta-row>div>div:first-child{font-size:15px!important}
+ [data-ch01] .meta-chip{padding-inline:2px}
+ [data-ch01] .nav-tab{font-size:12px}
+}
+/* 02 选择卡 */
+[data-ch01] .armory header p{font-size:14px;color:#f3ddcc}
+[data-ch01] .armory-card strong{font:700 var(--name)/1.4 var(--body-face);white-space:normal;text-wrap:balance}
+[data-ch01] .armory-card p{font:500 var(--copy)/1.5 var(--body-face);color:#f4e3d6}
+[data-ch01] .rank-tag,[data-ch01] .rank-tools small{font-size:var(--hint)}
+[data-ch01] .armory-pick{font-size:16px}
+@media(max-width:359px){
+ [data-ch01] .modal-box:has(.armory:not(.pack-menu)){padding-inline:4px}
+ [data-ch01] .armory:not(.pack-menu){border-inline-width:13px;padding-inline:5px}
+ [data-ch01] .armory-grid{margin-inline:-6px}
+ [data-ch01] .armory-card{padding:8px 2px 6px;gap:4px}
+ [data-ch01] .armory-card p{font-size:13px}
+ [data-ch01] .rank-tools{margin:14px -5px 0}
+ [data-ch01] .rank-tools button{font-size:14px}
+}
+@media(max-width:309px){
+ [data-ch01] .armory-grid{grid-template-columns:1fr;gap:6px}
+ [data-ch01] .armory header{margin-bottom:9px}
+ [data-ch01] .armory-card{display:grid;grid-template-columns:47px 1fr 49px;grid-template-rows:auto auto;align-items:center;gap:2px;padding:5px 3px}
+ [data-ch01] .armory-card .armory-art{grid-area:1/1/3/2;height:68px}
+ [data-ch01] .armory-card .armory-art :is(i,img,svg,span){max-width:42px;max-height:58px}
+ [data-ch01] .armory-card .rank-tag{grid-area:1/1/2/2;white-space:normal;font-size:12px}
+ [data-ch01] .rank-menu .armory-art{grid-row:2;height:40px}
+ [data-ch01] .rank-menu .armory-art :is(i,img,svg,span){max-height:38px}
+ [data-ch01] .armory-card strong{grid-area:1/2;font-size:14px}
+ [data-ch01] .armory-card p{grid-area:2/2;line-height:1.35}
+ [data-ch01] .armory-card .armory-pick{grid-area:1/3/3/4;font-size:14px;width:100%;padding:0}
+}
+/* 03 即时信息 */
+[data-ch01] #battle-view :is(.battle-top,.bottom-hud){font-family:var(--body-face);font-weight:500}
+[data-ch01] .vitals{gap:2px}
+[data-ch01] #hud-hp{font-size:14px}
+[data-ch01] #hud-chapter{font-size:var(--name)}
+[data-ch01] .clock{font-size:19px}
+[data-ch01] .area-line{gap:5px;flex-wrap:wrap}
+[data-ch01] :is(.field-stats,#hud-phase,#extract-compass,#hud-level,.cons-btn span,.loadout,#hud-bag-val,#btn-context span){font-size:var(--hint);color:#ffebcf}
+[data-ch01] .field-stats{flex-wrap:wrap;gap:1px 6px}
+[data-ch01] #hud-phase{white-space:nowrap}
+[data-ch01] .loadout{text-shadow:0 1px 3px #000}
+[data-ch01] .loadout>div{font-size:var(--hint)!important}
+[data-ch01] .loadout #bloodline-hud-badge{margin-top:1px}
+@media(max-width:335px){
+ [data-ch01] #hud-hp{font-size:12px}
+ [data-ch01] .clock{font-size:16px}
+ [data-ch01] #hud-chapter{font-size:14px}
+}
+
+[data-ch01] .weapon-pedestal-tag{color:#ffe3b3}
+[data-ch01] .lobby-bottom-cta{gap:2px}
+[data-ch01] .lobby-meta-tags{row-gap:2px}
+[data-ch01] .btn-start-giant div:last-child{word-break:keep-all;overflow-wrap:anywhere}
+[data-ch01] .onboarding-lobby-card>div:first-child>div:first-child{word-break:keep-all;text-wrap:balance}
+[data-ch01] .rail-btn .ri{line-height:1.26}
+[data-ch01] .armory header h3{white-space:nowrap;font-size:clamp(18px,5.6vw,22px)}
+[data-ch01] .armory-card .armory-pick{background:linear-gradient(#a95517,#773417);color:#fff5d9}
+[data-ch01] .vitals .meters{min-width:87px}
+[data-ch01] #hud-hp{white-space:nowrap}
+[data-ch01] .clock .v3-icon{width:18px;height:18px}
+[data-ch01] .hero-medal{flex:none;height:46px}
+[data-ch01] .hero-medal .v3-icon{height:45px;max-width:100%}
+[data-ch01] :is(#hud-fuse-tip,#hud-ground-tip,#btn-context small){font-size:12px}
+[data-ch01] #bag-float-btn>span{display:flex;flex-direction:column}
+[data-ch01] .field-stats{color:#ffe6ce}
+@media(max-width:360px){
+ [data-ch01] .utility button{width:38px}
+}
+@media(max-width:340px){
+ [data-ch01] .vitals .meters{min-width:76px}
+ [data-ch01] #hud-hp{letter-spacing:-.02em}
+ [data-ch01] .rank-menu .armory-card p{text-wrap:balance}
+}
+@media(max-width:310px){
+ [data-ch01] .clock .v3-icon{display:none}
+ [data-ch01] .utility button{width:32px}
+ [data-ch01] .vitals .hero-medal{width:40px}
+ [data-ch01] #hud-level{min-width:38px;left:0}
+ [data-ch01] #pause-btn::before{width:33px}
+ [data-ch01] .armory header p{font-size:13px}
+ [data-ch01] .side-rail .ri{font-size:15px}
+}
+/* 04 背包沿用原有的格子、拖动坐标和显示价格的门槛。 */
+[data-ch01] .pack-menu{font-size:var(--hint)}
+[data-ch01] .pack-menu :is(.pack-caption small,.valuation,.vault p,.ground-chip b,.ground-chip small,.pack-tray-line,.grid-price){font-size:12px}
+[data-ch01] .pack-menu .grid-price{line-height:1;white-space:nowrap;font-stretch:85%;letter-spacing:-.02em}
+[data-ch01] .pack-menu .pack-caption b{font-family:var(--body-face)}
+[data-ch01] .pack-menu .ground-chip{flex:none;white-space:nowrap}
+[data-ch01] .pack-menu .ground-chip>span:first-child{font-size:18px!important;text-align:center}
+[data-ch01] .pack-menu .ground-chips{gap:4px}
+[data-ch01] .pack-menu .ground-chip{column-gap:3px}
+[data-ch01] .pack-menu .pack-item-title b:last-child{white-space:nowrap}
+[data-ch01] .pack-menu .v3-action{font:600 var(--hint)/1.4 var(--body-face)}
+[data-ch01] .pack-menu .pack-tools .v3-action{font-weight:700}
+[data-ch01] .pack-menu .pack-grids>div{min-width:0}
+[data-ch01] .pack-menu .valuation b{white-space:nowrap}
+@media(max-width:350px){
+ [data-ch01] .pack-menu .pack-head{gap:2px}
+ [data-ch01] .pack-menu .pack-worth{font-size:12px}
+ [data-ch01] .pack-menu .pack-item-title{font-size:12px;flex-wrap:wrap;gap:2px}
+ [data-ch01] .pack-menu .pack-caption b{font-size:14px}
+}
+/* 05 学院实装卡片和 06 结算。兼容原模板的行内字号。 */
+[data-ch01] .is-subtab .card{flex-shrink:0}
+[data-ch01] :is(.is-subtab,#modal-content) :is([style*="font-size:10px"],[style*="font-size:11px"],[style*="font-size:11.5px"]){font-size:var(--hint)!important}
+[data-ch01] :is(.is-subtab,#modal-content) .btn{font-weight:600;line-height:1.45}
+[data-ch01] .is-subtab .card .btn{flex-shrink:0;white-space:nowrap}
+[data-ch01] .is-subtab .card [style*="font-size:13px"]{font-size:14px!important;font-weight:700!important}
+[data-ch01] .is-subtab .card [style*="color:#a69b8d"]{color:#d4c5bd!important}
+[data-ch01] .is-subtab .card:has([onclick="doAppraise()"])>div:first-child{font:700 18px/1.4 var(--book)!important}
+[data-ch01] #modal-content h2{font-size:clamp(18px,5vw,22px);line-height:1.4;text-wrap:balance}
+[data-ch01] .settlement{font-size:var(--copy)!important;line-height:1.6!important;overflow-wrap:anywhere}
+[data-ch01] .settlement b{font-weight:700;white-space:nowrap}
+[data-ch01] .settlement>div:nth-child(2) b{font-size:18px;color:#ffde86}
+[data-ch01] .settlement+.btn,[data-ch01] .settlement~.btn.primary{font-size:15px}
+@media(max-width:360px){
+ [data-ch01] .academy-body.is-subtab{padding:7px;gap:7px}
+ [data-ch01] .is-subtab .card{padding:8px!important;gap:5px!important}
+ [data-ch01] .is-subtab .card .btn{padding-inline:5px!important}
+ [data-ch01] .is-subtab .card:has([onclick^="buyCons"])>div:last-child{flex-direction:column}
+ [data-ch01] .is-subtab .mythic:has([onclick^="sellRed"])>div:last-child{flex-direction:column}
+ [data-ch01] .modal-box:has(.settlement){padding:9px;max-height:100%}
+ [data-ch01] .settlement{padding:8px!important;font-size:13px!important}
+}
+/* 短屏让罗盘用满一行，在小地图下方显示。保留跳过引导、传送与替换操作。 */
+[data-ch01] #toast{font-family:var(--body-face);font-size:var(--hint);text-wrap:balance}
+[data-ch01] .is-subtab>div:not(.card){text-wrap:balance}
+[data-ch01] .is-subtab .card>div{overflow-wrap:anywhere}
+[data-ch01] .is-subtab .card span{display:inline-block}
+[data-ch01] .is-subtab .card:first-child>div{text-wrap:balance}
+[data-ch01] #ground-loot-pill:not(.defeat-loot):not(.gallery-loot){font-size:12px;white-space:normal;text-align:center;width:max-content;text-wrap:balance}
+@media(max-height:690px){
+ [data-ch01] .explore-row{margin-top:1px}
+ [data-ch01] .explore-row>div:first-child{display:contents}
+ [data-ch01] #minimap-box{grid-area:1/2/3/3}
+ [data-ch01] #extract-compass{grid-column:1/-1;min-height:44px;padding:22px 0 3px;margin:-19px 0 0;align-items:center}
+ [data-ch01] #minimap-box{position:relative;z-index:1}
+ [data-ch01] .explore-row{row-gap:0;align-items:center}
+ [data-ch01] :is(#battle-banner,#curse-badge,#onboarding-battle-bar,#boss-hud-bar){line-height:1.26;padding:2px 4px}
+ [data-ch01] #toast.gallery-notice{font-size:12px;padding-block:2px}
+ [data-ch01] .combat-alerts{gap:1px}
+}
+@media(max-width:335px){
+ [data-ch01] .field-stats{margin-top:0}
+ [data-ch01] .area-line,[data-ch01] .field-stats{line-height:1.2}
+ [data-ch01] .loadout{font-size:12px;line-height:1.25}
+ [data-ch01] #btn-context span{width:61px}
+}
+[data-ch01] .rail-dot{font-size:12px;line-height:15px;min-width:18px;height:18px}
+[data-ch01] .loadout{
+ left:123px;right:134px;bottom:calc(117px + var(--lift));line-height:1.25
+}
+[data-ch01] #bag-float-btn{max-width:114px}
+[data-ch01] .pack-zone{bottom:calc(113px + var(--lift))}
+[data-ch01] #hud-weapons{gap:1px 4px}
+[data-ch01] #hud-synergies{gap:1px 4px}
+[data-ch01] #hud-bag-val{white-space:nowrap}
+[data-ch01] #device-shell:has(#battle-view[style*="block"]):not(:has(.open)) #toast:not(.defeat-notice):not(.ambush-notice):not(.prop-notice):not(.gallery-notice){bottom:calc(202px + env(safe-area-inset-bottom))}
+@media(min-height:761px){
+ [data-ch01] #toast.gallery-notice:not(.defeat-notice),[data-ch01] #toast.prop-notice{bottom:calc(210px + env(safe-area-inset-bottom))}
+}
+@media(max-width:390px){
+ [data-ch01] .loadout{left:78px;right:122px;bottom:calc(114px + var(--lift))}
+ [data-ch01] .pack-zone{left:5px;bottom:calc(109px + var(--lift))}
+ [data-ch01] #bag-float-btn{width:70px;height:auto;flex-direction:column;gap:0;line-height:1.2}
+ [data-ch01] #bag-float-btn .v3-icon{height:35px;width:35px}
+ [data-ch01] .cons-btn span{font-size:12px}
+}
+@media(max-width:310px){
+ [data-ch01] .inventory-line{left:calc(50% + 11px)}
+ [data-ch01] .pack-menu .ground-chip{display:flex;gap:0;padding:2px;min-width:0}
+ [data-ch01] .pack-menu .ground-tray{padding-inline:4px}
+ [data-ch01] .pack-menu .ground-chip small{letter-spacing:-.02em}
+}
+@media(max-height:690px),(max-width:360px){
+ [data-ch01] #device-shell #ground-loot-pill{
+  left:auto;right:4px;bottom:calc(4px + env(safe-area-inset-bottom));transform:none;
+  width:54px;min-height:44px;border-radius:10px;font-size:0;padding:4px 0;text-align:center
+ }
+ [data-ch01] #ground-loot-pill::before{content:attr(data-brief);font:700 12px/16px var(--reading);white-space:pre}
+}
+/* 四武器与羁绊并存时，武器名横排到操作区上沿，避免向上堆到角色身上。 */
+[data-ch01] .loadout .syn-chip{font-size:12px;font-weight:600;line-height:1.3;padding:0 2px;white-space:nowrap}
+[data-ch01] .loadout:has(.w-hud-slot:nth-child(3)) #hud-weapons{
+ position:absolute;bottom:max(67px,100% + 3px);left:-116px;right:-127px;
+ padding:2px;background:#0c0b1cbb;gap:1px 8px;border-radius:6px
+}
+[data-ch01] #hud-synergies{margin-top:2px}
+[data-ch01] #hud-synergies .syn-chip{letter-spacing:-.02em}
+@media(max-width:390px){
+ [data-ch01] .loadout:has(.w-hud-slot:nth-child(3)) #hud-weapons{bottom:max(73px,100% + 1px);left:-73px;right:-117px;gap:1px 6px}
+}
+@media(max-width:310px){
+ [data-ch01] .loadout .syn-chip{font-size:11px;letter-spacing:-.04em}
+ [data-ch01] #bloodline-hud-badge{text-wrap:balance;line-height:1.15}
+ [data-ch01] #device-shell:has(#toast.gallery-notice.show) #curse-badge{letter-spacing:-.04em;padding-inline:1px}
+}
+@media(max-width:320px) and (max-height:610px){
+ [data-ch01] #device-shell:has(#boss-cast-alert:not(:empty)):not(:has(.open)) #toast.show{
+  width:max-content;max-width:calc(100% - 12px);padding:2px 3px;letter-spacing:-.015em;line-height:1.2
+ }
+}
+@media(max-width:310px) and (max-height:610px){
+ [data-ch01] #device-shell:has(#battle-view[style*="block"]) #toast:not(.show){transform:translateX(-50%) translateY(4px)}
+}
+@media(min-height:691px) and (min-width:361px){
+ [data-ch01] #battle-view:has(.w-hud-slot:nth-child(3)) #ground-loot-pill{bottom:calc(216px + env(safe-area-inset-bottom))}
+}
+/* 战斗通知为武器栏与脚下替换按钮让位，弹窗仍由原有布局接管。 */
+@media(min-height:761px){
+ [data-ch01] #device-shell:has(#battle-view[style*="block"] .w-hud-slot:nth-child(3)):not(:has(.open)) #toast.show:not(.defeat-notice){
+  bottom:calc(225px + env(safe-area-inset-bottom));top:auto
+ }
+ [data-ch01] #device-shell:has(#battle-view[style*="block"] #ground-loot-pill[style*="block"]):not(:has(.open)) #toast.show:not(.defeat-notice){
+  bottom:calc(270px + env(safe-area-inset-bottom));top:auto;width:max-content
+ }
+}
+/* 工坊、仓库反馈停在导航上方，卡片仍可滚动到完整可见。 */
+[data-ch01] #device-shell:has(#academy-view[style*="flex"] .is-subtab):not(:has(#modal-layer.open)) #toast{
+ bottom:61px;max-width:calc(100% - 16px);width:max-content;padding:5px 8px;line-height:1.35
+}
+[data-ch01] #device-shell:has(#toast.show):not(:has(#modal-layer.open)) .is-subtab{margin-bottom:58px}
+@media(max-height:665px){
+ [data-ch01] #device-shell:has(#academy-view[style*="flex"] .is-subtab):not(:has(#modal-layer.open)) #toast{bottom:48px}
+}
+/* 上一击的临时通知有时会延续到结算。避开返回和抢救按钮。 */
+[data-ch01] #device-shell:has(#modal-layer.open :is(.settlement,.dual-grid)) #toast{
+ top:6px;bottom:auto;max-width:calc(100% - 16px);width:max-content;padding:4px 7px;line-height:1.3
+}
+[data-ch01] .settlement>div{text-wrap:pretty}
+[data-ch01] #modal-layer.open:has(.settlement,.dual-grid){
+ padding-top:58px
+}
+[data-ch01] .dual-card{font-size:var(--hint);line-height:1.42}
+@media(max-width:340px){
+ [data-ch01] .modal-box:has(.dual-grid){padding:8px;max-height:100%}
+ [data-ch01] .dual-card{padding:7px 3px}
+ [data-ch01] .dual-card>div:nth-child(2){text-wrap:balance}
+ [data-ch01] .settlement{margin:6px 0!important;padding-block:6px!important;line-height:1.48!important}
+ [data-ch01] .settlement>div[style*="line-height"]{line-height:1.47!important}
+ [data-ch01] .settlement~.btn.primary{padding-block:9px}
+}
+@media(min-height:761px){
+ [data-ch01] #toast.ambush-notice{bottom:calc(186px + env(safe-area-inset-bottom));width:max-content}
+}

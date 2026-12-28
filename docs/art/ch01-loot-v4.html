@@ -1,0 +1,1141 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>月光林廊 · 快捷道具与炼金工坊 V1</title>
+<style>
+*{box-sizing:border-box}
+:root{--paper:#fff1d6;--ink:#49262a;--wine:#72313b;--serif:"Songti SC",STSong,SimSun,serif;--gold:#ffdb93;--safe:#9ce8cd;--warn:#ff9c93}
+body{margin:0;min-height:100svh;font:14px/1.55 "Microsoft YaHei",sans-serif;background:radial-gradient(ellipse at 60% 20%,#fff9ee,#ecd8bb);color:var(--ink)}
+[hidden]{display:none!important}
+main{margin:auto;padding:22px 14px;display:flex;gap:clamp(24px,5vw,68px);align-items:center;justify-content:center;min-height:100svh}
+h1,h2,h3,p,figure{margin:0}
+h1,h2,h3{font-family:var(--serif)}
+button,select{font:inherit;color:inherit;min-width:0;max-width:100%;cursor:pointer;touch-action:manipulation}
+button{background:none;border:0;padding:0}
+button:disabled{opacity:.52;cursor:default}
+button:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid #f3b455;outline-offset:1px}
+button:active:not(:disabled,.piece){transform:translateY(1px)}
+.row,nav,header,footer,.craft,.bar,.actions,.readout,.balance{display:flex;align-items:center;justify-content:space-between;gap:6px}
+figure{--pad:14px;--gap:10px;--stock:48px;position:relative;isolation:isolate;color:var(--paper);background:#101327;overflow:hidden;border-radius:18px;box-shadow:0 19px 46px #3a141950,0 0 0 3px #592833;flex:none;font-variant-numeric:tabular-nums}
+#view{position:absolute;inset:0;z-index:-1;width:100%;height:100%}
+nav{padding:5px var(--pad);background:linear-gradient(#31182b,#1b101f);border-bottom:1px solid #b98954;height:52px}
+nav button{font:700 16px var(--serif);flex:1;color:#c9b5b5;border:1px solid transparent;height:37px}
+nav button[aria-pressed=true],.primary{background:linear-gradient(#9e4f3b,#5b1e2b);color:#ffe7ab;border:1px solid #d49b57;box-shadow:inset 0 1px #ffd38e65,0 2px 3px #08041a75;border-radius:9px}
+nav i{width:6px;height:6px;transform:rotate(45deg);background:#cc9151}
+#stage,#shop{position:absolute;inset:52px 0 0}
+header{padding:var(--gap) var(--pad);font-size:13px}
+figure select,.actions button,header button,.equip,.upgrade{border:1px solid #946548;border-radius:7px;background:linear-gradient(#452939,#271723);color:#ffe6b8;font-weight:600;padding:0 10px;min-height:35px}
+figure select{flex:1;background:#21162afb}
+header button{flex:none}
+#status{margin:0 var(--pad);font-weight:700;font-size:13px;text-shadow:1px 1px 2px #090617}
+#health{width:56%;border-radius:12px;border:1px solid #e3ac6f;box-shadow:0 2px 6px #0a0517;background:#210f20;text-align:center;position:relative;overflow:hidden;line-height:22px}
+#health span{position:relative}
+#health i{position:absolute;inset:0 auto 0 0;background:linear-gradient(#ec7672,#ac2946 55%,#862137)}
+#dust{color:#acfbff;background:#100e21ce;border:1px solid #6289a3;border-radius:12px;line-height:22px;padding:0 10px}
+#state{font-size:12px;color:#d0f3ff;text-align:center;margin:7px auto;width:max-content;max-width:100%;text-shadow:1px 1px 2px #0c0921;background:#0b1429b0;padding:2px 9px;border-radius:10px}
+#deck{position:absolute;inset:auto 0 0;text-align:center;background:linear-gradient(transparent,#080b1ae8 38%,#120e20);padding:0 var(--pad) calc(6px + env(safe-area-inset-bottom))}
+#feedback{font-size:14px;min-height:26px;color:#f8ecd1;text-shadow:1px 1px 3px #000}
+#feedback{display:flex;align-items:center;justify-content:center}
+#feedback b{color:var(--safe);margin-right:7px}
+#feedback.warn{color:#ffafa0}
+#meter{height:4px;margin:3px auto 11px;border-radius:3px;width:70%;background:#ffffff20}
+#meter i{display:block;height:100%;background:#9ef0f3;box-shadow:0 0 6px #6ee8f9}
+.actions{justify-content:center;margin-bottom:14px}
+.actions button{min-height:36px;font-size:12px;padding:0 8px;flex:1;max-width:82px}
+.actions #play{color:#241a28;background:linear-gradient(#ffe9b2,#d9a863);border-color:#ffeec1}
+.bar{justify-content:center;gap:2px}
+.slot{width:44px;height:44px;position:relative;display:grid;place-items:center;font:700 12px/15px Georgia,serif}
+.slot:disabled{opacity:1}
+.slot:before,.portrait{background:linear-gradient(140deg,#48273a,#170f20);box-shadow:inset 1px 1px #ffdb8d66,0 2px 3px #06030a;border-radius:10px;border:1px solid #b58251}
+.slot:before{content:'';position:absolute;inset:2px}
+.item,.coin{display:block;position:relative;width:30px;height:30px;background-image:url("../../preview/sprites/battle_ui_v3.png");background-size:400% 400%;background-position:var(--col) 100%;filter:drop-shadow(0 1px 2px #0009)}
+.coin{width:21px;height:21px;background-position:66.66667% 66.66667%}
+.slot span{position:absolute;bottom:0;right:0;color:#ffedc6;background:#170f20;padding:0 3px;border-radius:6px}
+.slot.empty i,.empty .item{filter:grayscale(1) brightness(.82)}
+.slot.empty span{color:#ffa79c}
+.slot.cool:before{border-color:#83b2cc}
+.slot em{position:absolute;inset:3px;border-radius:9px;background:conic-gradient(#090a2180 var(--sweep),transparent 0)}
+.slot em:after{content:'';position:absolute;inset:0;border-radius:inherit;background:conic-gradient(#a1ecff var(--sweep),transparent 0);mask:linear-gradient(black,black) content-box exclude,linear-gradient(black,black);padding:2px}
+.slot strong{position:absolute;left:0;right:0;bottom:100%;font:700 12px/18px "Microsoft YaHei",sans-serif;color:#a4ebff}
+.slot:not(.cool) em{display:none}
+.slot.lit:before{border-color:#fff7ce;box-shadow:0 0 9px #ffdb79}
+.slot .name{position:absolute;bottom:calc(100% + 18px);font:12px/16px "Microsoft YaHei",sans-serif;color:#e7cba1;white-space:nowrap}
+#quick{padding-top:34px}
+#quick .slot.empty em{background:conic-gradient(#090a2144 var(--sweep),transparent 0)}
+#quick .slot.empty strong{color:#fec2ad}
+#quick .slot.empty.cool em:after{filter:saturate(.32)}
+#quick .slot:not(.cool) strong{color:#90dbb8;font-size:11px}
+#quick .slot.empty:not(.cool) strong{color:#ffa79c}
+#shop{background:linear-gradient(#180e1eae,#130b1cef);display:flex;flex-direction:column;overflow:auto;padding:var(--gap) var(--pad);gap:var(--gap)}
+.balance{font-size:14px;color:var(--gold)}
+.balance b{display:flex;align-items:center;gap:5px}
+.upgrade,.equip,.craft button{font-size:12px;padding:0 7px;min-height:36px}
+#catalog{display:grid;flex:auto;gap:var(--gap);grid-template-rows:repeat(4,1fr)}
+.craft{border:1px solid #865540;border-radius:10px;position:relative;background:linear-gradient(110deg,#361f2d,#211323);padding:7px 9px;gap:9px;box-shadow:inset 0 0 0 2px #1f0f1c,0 2px 6px #07031099}
+.craft.worn{border-color:#639486}
+.portrait{width:var(--stock);height:var(--stock);flex:none;display:grid;place-items:center}
+.portrait i{width:85%;height:85%}
+.craft .body{flex:1;min-width:0}
+.craft h3{font-size:16px;color:#ffe1a5;display:flex;align-items:baseline;gap:6px}
+.craft h3 span{font:700 13px Georgia;color:white}
+.craft h3 span.zero{color:#ffa79c}
+.craft p{font-size:12px;color:#d6c5c5;margin:3px 0 6px}
+.craft .row{justify-content:flex-start}
+.craft button{flex:1}
+.craft .primary{flex:1.55}
+.worn .equip{color:#a5f2cd;background:#163035;border-color:#4a867b}
+.locked{background:#392639;color:#ceb8b4;border-color:#846779}
+#note{color:var(--gold);text-align:center;min-height:2.8em;display:grid;align-items:center;font-size:13px;line-height:1.4}
+#supply{border-top:1px solid #bb82485c;padding-top:var(--gap);font-size:12px;color:#ddc493}
+#try{font-weight:700;height:40px;padding:0 12px;white-space:nowrap}
+figure.short{--pad:10px;--gap:6px;--stock:41px}
+.short .craft{padding:4px 7px;gap:6px}
+.short .craft h3{font-size:14px}
+.short .craft p{font-size:11px;margin:0 0 3px}
+.short .craft button,.short .upgrade{min-height:31px}
+.short .actions{margin-bottom:8px}
+.short #meter{margin-bottom:6px}
+.short #note{font-size:12px}
+figure.tiny{--pad:6px;--stock:33px}
+.tiny .balance,.tiny .craft p,.tiny .craft button,.tiny .upgrade{font-size:11px}
+.tiny .craft{padding:4px 5px;gap:4px}
+.tiny .craft .row{gap:4px}
+.tiny .craft button,.tiny #try{padding:0 4px}
+.tiny #supply>span{display:none}
+.short #state{margin-top:4px}
+.tiny #feedback{font-size:12px}
+.tiny .actions button{padding:0 3px}
+.tiny header{font-size:12px}
+aside{width:min(435px,45vw)}
+.kicker{font:600 13px Georgia,var(--serif);color:#925930;letter-spacing:.12em}
+h1{font-size:clamp(25px,3.4vw,36px);line-height:1.34;margin:8px 0 18px}
+aside .row,footer{border-top:1px solid #945c304f;padding-top:14px;margin-top:15px}
+aside p{margin:9px 0;line-height:1.7}
+aside select{background:#fff5df;border:1px solid #b69065;border-radius:4px;padding:5px 7px}
+#instructions,footer{color:#774e3c;font-size:13px}
+#scope{font-size:12px;color:#865f4c}
+.readout{padding:7px 0;border-bottom:1px solid #9153332e;font-size:13px}
+.readout .portrait{width:38px;height:38px}
+.readout b{flex:1}
+.readout span{width:74px;text-align:right}
+.readout small{color:#7c5547;font-size:12px}
+a{color:var(--wine)}
+@media(max-width:360px){
+ .readout span{width:56px}
+ .readout{gap:4px;font-size:12px}
+ .readout small{font-size:11px}
+ .readout .portrait{width:30px;height:30px}
+}
+@media(max-width:870px){
+ main{padding:0;display:flex;flex-direction:column;gap:0}
+ figure{border-radius:0;box-shadow:none}
+ aside{padding:26px 14px;width:min(100%,480px)}
+}
+</style>
+</head>
+<body>
+<main>
+<figure id="phone">
+<canvas id="view"></canvas>
+<nav><button id="battle" aria-pressed="true">快捷试用</button><i></i><button id="academy" aria-pressed="false">炼金工坊</button></nav>
+<div id="stage">
+<header><select id="preset" aria-label="演示场景"></select><button id="demo">播放示范</button><button id="reset">重置</button></header>
+<div class="row" id="status"><div id="health"><i id="hp"></i><span id="hpText"></span></div><div id="dust"></div></div>
+<div id="state"></div>
+<div id="deck">
+<div id="feedback" role="status"></div><div id="meter"><i></i></div>
+<div class="actions"><button id="play">暂停</button><button id="step">逐帧</button><button id="speed">1×</button><button id="next">跳至就绪</button></div>
+<div class="bar" id="quick"></div>
+</div></div>
+<div id="shop" hidden>
+<div class="balance"><strong id="level"></strong><b><i class="coin"></i><span id="cash"></span></b><button class="upgrade" id="upgrade"></button></div>
+<div id="catalog"></div>
+<div id="note" role="status"></div>
+<div class="row" id="supply"><span>携带</span><div class="bar" id="carried"></div><button id="try" class="primary">新局试用</button></div>
+</div>
+</figure>
+<aside>
+<div class="kicker">月光林廊　/　v0.0.13　·　第四批</div>
+<h1>快捷道具与炼金工坊</h1>
+<div class="row"><h3 id="title"></h3><span id="time"></span></div>
+<p id="example"></p>
+<div id="details"></div>
+<div class="row"><h3>竖屏原寸</h3><select id="size" aria-label="预览尺寸"><option>跟随窗口</option><option>320 × 568</option><option>360 × 640</option><option>393 × 852</option><option>430 × 932</option><option>280 × 568</option></select></div>
+<p id="instructions">点底部三格或按 1、2、3 试用。重置与播放示范会还原本局起始库存，切换场景会恢复预设。到工坊升级并合成卷轴，再带入新局试用。</p>
+<p id="scope">独立样稿 · 临时金币与库存。演示走位、魔眼扫描和卷轴星门光效仅供审阅，不生成守卫、地图或结算，不读写存档。</p>
+<footer><a href="references/ch01-items-and-antiques-v2.png">道具设定 V2 ↗</a><a href="ch01-loot-v3.html">第三批 · 背包 ↗</a></footer>
+</aside>
+</main>
+<script>
+'use strict';
+
+// 仅在本页复现 v0.8.0 的合成、携带、目标选择和使用分支。没有存储或音频接口。
+const CONSUMABLES = [
+  { id:'item_heal', name:'精灵甘露', costGold:600, alchemyReqLv:1, desc:'立刻回复 40% 最大生命值', cooldown:7 },
+  { id:'item_smoke', name:'暗影隐雾', costGold:1000, alchemyReqLv:1, desc:'5 秒隐身加速，可无视奥术魔眼监控！', cooldown:14 },
+  { id:'item_ward', name:'结界圣石', costGold:800, alchemyReqLv:1, desc:'立刻获 +120 魔尘并瞬间注满附近符文结界！', cooldown:12 },
+  { id:'item_escape', name:'归途卷轴', costGold:12000, alchemyReqLv:2, desc:'原地吟唱 2.5 秒召唤星门直接撤离！', cooldown:30 }
+];
+const FACILITY_UPGRADE_COSTS = [0, 8000, 25000, 75000, 200000];
+let SAVE,B;
+const byCons=id=>CONSUMABLES.find(o=>o.id===id);
+const fmtGold=n=>n.toLocaleString('en-US');
+const sprites={},getSprite=id=>sprites[id];
+const $=id=>document.getElementById(id), c=$('view').getContext('2d');
+const {PI,sin,cos,abs,min,max}=Math;
+const clamp=n=>min(1,max(0,n));
+function buyCons(id){const c=byCons(id);if(SAVE.alchemyLevel<c.alchemyReqLv){showToast(`需炼金工坊Lv.${c.alchemyReqLv}`);return;}if(SAVE.gold<c.costGold){showToast('金币不足');return;}SAVE.gold-=c.costGold;SAVE.consumables[id]=(SAVE.consumables[id]||0)+1;if(id==='item_escape'&&!SAVE.equippedConsumables.includes(id)){SAVE.equippedConsumables[2]=id;showToast(`合成【${c.name}】x1 并自动装备至3号快捷槽！`);}else showToast(`合成【${c.name}】x1`);renderAcademy();}
+function toggleEquipCons(id){
+  if(SAVE.equippedConsumables.includes(id)){showToast('该道具已在局内快捷栏中');return;}
+  SAVE.equippedConsumables=[SAVE.equippedConsumables[1], SAVE.equippedConsumables[2], id];
+   showToast(`已将【${byCons(id).name}】装备上阵！`); renderAcademy();
+}
+function upFac(t){const cur=t==='alchemy'?SAVE.alchemyLevel:SAVE.appraisalLevel;if(cur>=5)return;const c=FACILITY_UPGRADE_COSTS[cur];if(SAVE.gold<c){showToast('金币不足');return;}SAVE.gold-=c;if(t==='alchemy')SAVE.alchemyLevel++;else SAVE.appraisalLevel++;showToast('升级成功');renderAcademy();}
+function findNearWard(maxDist = 86) {
+  let best = null, bd = maxDist;
+  for (const w of B.wards) {
+    if (w.horizontal && w.shattered) continue;
+    const d = w.horizontal
+      ? Math.hypot(Math.max(0, Math.abs(B.px - w.x) - (w.w || 120) * 0.5), w.y - (B.py - 20))
+      : Math.hypot(w.x - B.px, (w.y - 36) - (B.py - 24));
+    if (d < bd) { bd = d; best = w; }
+  }
+  return best;
+}
+function useBattleCons(idx) {
+  if (!B || B.paused || B.ended) return;
+  const cid = SAVE.equippedConsumables[idx], cnt = SAVE.consumables[cid] || 0;
+  if (cnt <= 0) { showToast('魔药库存不足，请回学院炼金工坊合成'); return; }
+  if (B.consCd[idx] > 0) { showToast(byCons(cid).name+'冷却中'); B.warnSlot=idx; return; }
+  const c = byCons(cid); SAVE.consumables[cid] = cnt - 1;
+  B.consCd[idx] = c.cooldown;
+  document.getElementById('cons-cnt-' + idx).textContent = 'x' + (cnt - 1);
+
+  if (cid === 'item_heal') {
+    const hpBeforeHeal = B.hp;
+    B.hp = Math.min(B.maxHp, B.hp + B.maxHp * 0.4);
+    if (B.ch.id === 1) heroStates.recovery(B,hpBeforeHeal,'potion');
+    feedback('精灵甘露',B.hp>hpBeforeHeal?'生命 +'+(B.hp-hpBeforeHeal):'生命已满 · 回复 0');
+  }
+  else if (cid === 'item_smoke') { B.stealth = 5; if (B.ch.id === 1) heroStates.stealth(B); feedback('暗影隐雾','隐身 5 秒 · 移速 +28%'); }
+  else if (cid === 'item_ward') {
+    B.manaDust += 120;
+    const nw = findNearWard(150);
+    const restored=nw&&!nw.sealed?nw.maxHp-nw.hp:0;
+    if (nw && !nw.sealed) { nw.shattered = false; nw.hp = nw.maxHp; }
+    feedback('魔尘 +120',!nw?'附近无结界':nw.sealed?'封印未解除':restored?'结界耐久 +'+restored:'结界已满');
+  } else if (cid === 'item_escape') { B.escapeTimer = 2.5; feedback('归途卷轴','吟唱 2.5 秒后撤离'); }
+}
+// 沿用交互样稿中的月光林廊和实战的主角拆件、状态、魔眼与结界绘制。仅保留本页会用到的姿势。
+function path(d,fill,edge,width=1){
+ const p=new Path2D(d);
+ if(fill){c.fillStyle=fill;c.fill(p)}
+ if(edge){c.strokeStyle=edge;c.lineWidth=width;c.stroke(p)}
+}
+function oval(x,y,w,h,color,border,lw=1){
+ c.beginPath();c.ellipse(x,y,w,h,0,0,PI*2);if(color){c.fillStyle=color;c.fill()}
+ if(border){c.strokeStyle=border;c.lineWidth=lw;c.stroke()}
+}
+function halo(x,y,r,color){
+ const g=c.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,color);g.addColorStop(1,"transparent");oval(x,y,r,r,g)
+}
+function grad(y1,y2,...colors){
+ const g=c.createLinearGradient(0,y1,0,y2);colors.forEach((a,i)=>g.addColorStop(i/(colors.length-1),a));return g
+}
+
+function at(x,y,angle=0){
+ c.save();c.translate(x,y);if(angle)c.rotate(angle)
+}
+function end(){c.restore()}
+function line(d,color,weight=1){path(d,null,color,weight)}
+function glint(x,y,r,hue='#fff3bd'){
+ at(x,y);c.scale(r,r);
+ path('M0 -1.3L.21 -.23L1 0L.21 .2L0 1.3L-.2 .2L-1 0L-.2 -.24Z',hue);end()
+}
+const tile=40;
+// 以物件底部的地面中心为 (0,0)，沿用月光林廊图集。
+const stamp=(...a)=>c.drawImage(sprites.ch01_environment,...a);
+function bricks(x,y,w,h){
+ c.save();c.beginPath();c.rect(x,y,w,h);c.clip();
+ c.fillStyle='#0a1829';c.fillRect(x,y,w,h);
+ for(let j=0;j<h;j+=tile)for(let i=j%80?-40:0;i<w;i+=tile*2)
+   stamp(513,578,102,45,x+i,y+j,80.4,tile+.3);
+ c.restore()
+}
+function platform(x,y,n){
+ for(let i=0;i<n;i++)stamp(i===0?1113:i===n-1?1415:1205,480,80,46,x+i*tile,y-4.77,tile+.3,24.38)
+}
+function background(w,h,t,cam){
+ const dx=sin(cam/370+.6),dy=.3,now=t;
+    const cx=w*.5, cy=h*.56-100-8*dy;
+    const span=Math.max(w+110,500);
+    c.save();
+    c.fillStyle='#0d2638'; c.fillRect(0,0,w,h);
+    // 雾林从画面两侧延伸，中央留出原画的月牙和桥。各层独立随镜头偏移。
+    stamp(499,118,123,190,cx-span/2-8*dx,cy-214,span,496);
+    stamp(4,4,362,486,cx-139-14*dx,cy-171-5*dy,252,338);
+    stamp(742,111,234,199,cx-262-26*dx,cy-186-14*dy,482,377);
+    const shade=c.createLinearGradient(0,cy-210,0,cy+240);
+    shade.addColorStop(0,'#081828'); shade.addColorStop(.25,'rgba(8,27,42,.08)');
+    shade.addColorStop(.46,'rgba(24,68,87,.04)'); shade.addColorStop(.70,'rgba(10,33,51,.32)');
+    shade.addColorStop(1,'#0a1c2d'); c.fillStyle=shade; c.fillRect(0,0,w,h);
+    const rim=c.createRadialGradient(cx,cy,65,cx,cy,Math.max(w*.67,255));
+    rim.addColorStop(0,'transparent'); rim.addColorStop(1,'rgba(3,13,27,.72)');
+    c.fillStyle=rim; c.fillRect(0,0,w,h);
+
+    c.fillStyle='#d2ffff';
+    for(let i=0;i<26;i++) {
+      const x=(i*137.1+now*3+w)%w+6*Math.sin(now*.6+i);
+      const y=cy+173-(i*83+now*7)%336;
+      c.globalAlpha=.28+.24*Math.sin(i*11+now*1.7);
+      c.fillRect(x,y,1.4,1.4);
+    }
+    c.restore();
+  }
+
+
+function terrace(y,width,height){
+ const span=Math.ceil(width/80)*80+80;
+ at(0,y);
+ bricks(-span,0,2*span,height);
+ for(let j=-span;j<span;j+=tile){
+  const index=Math.abs(j/40)%3;
+  stamp([1186,1315,1240][index],387,80,77,j,-7.8,40.4,40);
+ }
+ c.fillStyle=grad(3,height,'#0f1a3109','#030b19ce','#030b19f5');
+ c.fillRect(-span,4,2*span,height);
+ end()
+}
+function foreground(w,h){
+ c.save();c.globalAlpha=.62;
+ stamp(1266,244,236,65,-4,h-134,w+8,134);c.restore()
+}
+function caption(text,x,y,col='#ffedbe',font=11){
+ c.save();c.font='bold '+font+'px "Microsoft YaHei",sans-serif';c.textAlign='center';
+ c.strokeStyle='#091322';c.lineWidth=3.2;c.strokeText(text,x,y);c.fillStyle=col;c.fillText(text,x,y);c.restore()
+}
+function createHeroMotion(c) {
+  const {sin,cos,PI,hypot,atan2,min,max,abs}=Math, TAU=PI*2, D=PI/180;
+  const clamp=x=>min(1,max(0,x)), mix=(a,b,f)=>a+(b-a)*f, smooth=x=>x*x*(3-2*x);
+  const ramp=(t,a,b)=>smooth(clamp((t-a)/(b-a)));
+  const pulse=(t,a,b,d)=>ramp(t,a,b)*(1-ramp(t,b,d));
+  const vec=(x,y)=>({x,y}), add=(p,x,y)=>vec(p.x+x,p.y+y);
+  const polar=(p,r,a)=>add(p,r*cos(a),r*sin(a));
+  const turn=(p,x,y,a)=>add(p,x*cos(a)-y*sin(a),x*sin(a)+y*cos(a));
+  const origin=vec(0,0);
+  const scale=.14;
+  function path(d,fill,line,width=1){
+    const p=typeof d==='string'?new Path2D(d):d;
+    if(fill){c.fillStyle=fill;c.fill(p)}
+    if(line){c.strokeStyle=line;c.lineWidth=width;c.stroke(p)}
+  }
+  function ellipse(x,y,w,h,fill){
+    c.fillStyle=fill;c.beginPath();c.ellipse(x,y,w,h,0,0,TAU);c.fill()
+  }
+  function glow(x,y,r,col){
+    const g=c.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,col);g.addColorStop(1,'transparent');ellipse(x,y,r,r,g)
+  }
+  function gradient(x,y,u,v,...colors){
+    const g=c.createLinearGradient(x,y,u,v);colors.forEach((k,i)=>g.addColorStop(i/(colors.length-1),k));return g
+  }
+  function at(p,a=0,s=1,sy=s){c.save();c.translate(p.x,p.y);c.rotate(a);c.scale(s,sy)}
+  function end(){c.restore()}
+  // 拆件图集。末四项为原尺寸下的枢轴和宽高，远腿暗色已烘焙。
+  const atlas={
+    sword:[0,0,158,318,138,448,272,548],
+    bow:[161,0,78,310,82,268,134,535],
+    arrow:[242,0,35,251,30,421,60,432],
+    head:[280,0,253,206,237,323,436,356],
+    coat:[0,321,110,116,94,130,190,200],
+    thigh:[113,321,59,82,51,31,102,142],
+    thighFar:[175,321,59,82,51,31,102,142],
+    cape:[237,321,185,80,304,14,319,138],
+    sleeve:[425,321,70,78,69,41,121,134],
+    boot:[0,440,78,75,45,43,134,129],
+    bootFar:[81,440,78,75,45,43,134,129],
+    open:[162,440,88,64,62,52,152,110],
+    bottle:[253,440,37,61,32,21,63,106],
+    tail:[293,440,181,57,300,13,312,98],
+    cuff:[477,440,55,56,40,35,95,96],
+    fist:[0,518,66,49,63,42,114,85],
+    scarf:[69,518,91,45,77,36,157,77],
+    belt:[163,518,103,41,85,33,177,71],
+  };
+  const rig={};
+  for(const name of Object.keys(atlas)){
+    rig[name]=(point,a=0,s=1,sy=s,shade=0)=>{
+      const [u,v,w,h,x,y,dw,dh]=atlas[shade?name+'Far':name];
+      at(point,a,s,sy);
+      c.drawImage(getSprite('hero_v2_v4'),u,v,w,h,-x,-y,dw,dh);end();
+    };
+  }
+  // 肩肘与膝踝按二维侧面投影解算。
+  function ik(start,tip,len1,len2,side){
+    const x=tip.x-start.x,y=tip.y-start.y,l=max(.01,hypot(x,y));
+    const proj=(l*l+len1*len1-len2*len2)/(2*l), bend=Math.sqrt(max(0,len1*len1-proj*proj));
+    return turn(start,l>len1+len2||l<abs(len1-len2)?l*len1/(len1+len2):proj,side*bend,atan2(y,x))
+  }
+  function leg(hip,foot,back){
+    const ankle=turn(foot,0,-73,foot.angle), k=ik(hip,ankle,71,51,-1);
+    const a=atan2(k.y-hip.y,k.x-hip.x), b=atan2(ankle.y-k.y,ankle.x-k.x);
+    at(k,b-PI/2);
+    path('M-34 -12Q-45 16 -26 60L25 60L35 -14Z',gradient(-35,0,33,0,'#311627','#5b3048','#261121'),'#271324',4);end();
+    rig.thigh(hip,a-1.73,.97,(hypot(k.x-hip.x,k.y-hip.y)+21)/100);
+    rig.boot(ankle,foot.angle,.95);
+    if(back){at(ankle,foot.angle);ellipse(0,-7,28,13,'#2d102419');end()}
+  }
+  function arm(shoulder,hand,side,e=ik(shoulder,hand,77,64,side)){
+    const a=atan2(e.y-shoulder.y,e.x-shoulder.x),b=atan2(hand.y-e.y,hand.x-e.x);
+    at(e,b-PI/2);
+    path('M-22 3Q-22 -20 0 -20Q22 -20 22 3L20 53H-20Z',gradient(-23,0,22,0,'#542c32','#b97667','#713948'),'#2c1424',3);end();
+    rig.sleeve(shoulder,a-2.07,.82,(hypot(e.x-shoulder.x,e.y-shoulder.y)+14)/91);
+    rig.cuff(polar(e,hypot(hand.x-e.x,hand.y-e.y)*.42,b),b-1.03,.74);
+    return b
+  }
+  function hand(p,a){rig.fist(p,a,.56)}
+  // 跑动仅用侧身的髋距。落地从后跟过渡到前掌，接地点与台面同速后移。
+  // 离地后以踝点和靴子的角度描出提跟、过膝和送腿，首尾衔接接地速度。
+  const runPeriod=.60,runSpeed=855,contact=.36;
+  function runHeight(f){return 160-13*cos(TAU*(2*f-.30))}
+  function support(f){
+    const r=-.12*(1-ramp(f,0,.075))+.30*ramp(f,.24,.4);
+    const edge=r<0 ? -32 : 72;
+    return [69-f*runPeriod*runSpeed+edge*(1-cos(r))+72*sin(r),
+      -72*cos(r)-edge*sin(r),r];
+  }
+  const flightKeys=[
+    [contact,...support(contact)],
+    [.43,-110,-114,.71],[.515,-110,-138,1.06],[.58,-78,-132,.81],
+    [.66,-22,-118,.36],[.74,32,-109,.09],[.82,85,-103,-.06],
+    [.90,96,-95,-.16],[1,...support(0)]
+  ];
+  function swingFoot(f){
+    if(f<=contact)return support(f);
+    let i=1;while(i<flightKeys.length-1&&f>flightKeys[i][0])i++;
+    const a=flightKeys[i-1],b=flightKeys[i],delta=b[0]-a[0],u=(f-a[0])/delta;
+    const left=flightKeys[i-2]||[contact-.002,...support(contact-.002)];
+    const right=flightKeys[i+1]||[1.002,...support(.002)];
+    return [1,2,3].map(j=>{
+      const m=i===1?(a[j]-left[j])/(a[0]-left[0]):(b[j]-left[j])/(b[0]-left[0]);
+      const n=i===flightKeys.length-1?(right[j]-b[j])/(right[0]-b[0]):(right[j]-a[j])/(right[0]-a[0]);
+      return mix(a[j],b[j],smooth(u))+delta*u*(1-u)*((1-u)*m-u*n)
+    })
+  }
+  function runLeg(f,h){
+    const [x,y,angle]=swingFoot(f),ankle=vec(x*168/(runSpeed*scale),h+y);
+    const hip=vec(4*cos(TAU*f),0);
+    const knee=ik(hip,ankle,68,63,-1);
+    // 收腿过支撑脚时提靴，膝盖仍沿原轨迹前送，避免踝点过近使解算突然翻转。
+    ankle.y-=12*pulse(f,.55,.685,.855);
+    return {ankle,knee,hip,angle}
+  }
+  function drawRunnerLeg({hip,knee,ankle,angle},distant){
+    const shade=distant ? .48 : 0;
+    const a=atan2(knee.y-hip.y,knee.x-hip.x),b=atan2(ankle.y-knee.y,ankle.x-knee.x);
+    at(knee,b-PI/2);
+    path('M-33 -5Q-38 23 -26 66H26L33 -5Z',gradient(-33,0,29,0,'#2d1628','#5b3045','#311126'),'#231121',4);
+    ellipse(0,0,33,29,'#3b1b30');end();
+    rig.thigh(hip,a-1.71,.95,.92,shade);
+    rig.boot(ankle,angle,.94,.94,shade)
+  }
+  function pump(shoulder,swing){
+    // 摆臂与同侧的脚反相，前送时屈肘，后摆时拳头不穿过腰带。
+    const elbow=polar(shoulder,77,1.82+1.12*swing);
+    return polar(elbow,64,.23+1.21*swing)
+  }
+  function pose(id,t,aim=0){
+    const phase=t*TAU/2.8,breath=cos(phase);
+    let x=0,height=168+4*breath,air=0,lean=.025,look=-.035,spin=0,tuck=0,wind=0,ground=0;
+    let near={x:-88,y:0,angle:0},far={x:91,y:0,angle:0};
+    let front=vec(-27,-7),back=vec(92,-35),sword,bow;
+    if(id===0){
+      sword={p:vec(136+3*sin(phase),-65-3*breath),a:(-48+2*sin(phase))*D};
+      look-=.025*breath
+    }
+    if(id===1){
+      const f=t/runPeriod%1,swing=cos(TAU*(f+.04));
+      height=runHeight(f);wind=1;
+      lean=.225+.021*cos(TAU*(2*f-.24));look=-.125-.021*cos(TAU*(2*f-.39));
+      near=runLeg(f,height);far=runLeg((f+.5)%1,height);
+      front=pump(turn(origin,-24,-85,lean),swing);
+      back=pump(turn(origin,36,-87,lean),-swing);
+      ground=runSpeed*t
+    }
+    if(sword){front=polar(sword.p,-23,sword.a);back=polar(sword.p,23,sword.a)}
+    return {x,height,air,lean,look,spin,tuck,wind,near,far,front,back,sword,bow,ground}
+  }
+  function character(id,t,q){
+    const {x,height,lean,look,spin,tuck,near,far,front,back,sword,bow,wind}=q;
+    const clothTime=t;
+    const wobble=sin(clothTime*TAU/(id===0?2.8:.6));
+    const body=(x,y)=>turn(origin,x,y,lean);
+    const neck=body(0,-130);
+    const mid=vec(97*tuck,-61*tuck);
+    at(vec(x+mid.x,-height),spin);
+    c.translate(-mid.x,-mid.y);
+    const shoulder=body(-24,-85),other=body(36,-87);
+    const tail=body(-29,-123);
+    const drag=-spin+.27*sin(spin)+(q.drag||0);
+    rig.tail(tail,-.15+.27*wind+.12*wobble+.17*tuck+drag,.73);
+    rig.cape(tail,-.49+.46*wind+.088*sin(clothTime*TAU/(id===0?2.8:.6)-.9)+.13*tuck+drag,.78);
+    const bAngle=arm(other,back,1);
+    if(!sword&&!bow)hand(back,bAngle);
+    if(near.ankle){
+      drawRunnerLeg(far,true);drawRunnerLeg(near,false)
+    }else{
+      leg(vec(36,-2),{...far,y:far.y+height},true);
+      leg(vec(-35,-1),{...near,y:near.y+height},false);
+    }
+    rig.coat(body(0,-25),lean,1.01);
+    rig.belt(body(0,-30),lean+.05,.92);
+    rig.bottle(body(-60,-34),lean+.23+wind*.29+.09*wobble,.82);
+    // 剑从远肩上方绕出，固定在帽檐后面，避免挥动时前后层突然切换。
+    if(sword){
+      c.save();if(q.dim)c.filter='saturate('+(1-q.dim)+') brightness('+(1-.52*q.dim)+')';
+      rig.sword(sword.p,sword.a+PI/2,.99);c.restore();
+      hand(back,sword.a+.41)
+    }
+    c.save();if(q.dim)c.filter='brightness('+(1-q.dim*.6)+')';rig.head(neck,lean+look,.79);c.restore();
+    rig.scarf(neck,lean,.995);
+      const a=arm(shoulder,front,1);
+      hand(front,sword?sword.a+.7:a)
+    end()
+  }
+  function init(){
+    return {clock:0,stride:0,running:false,grounded:false,land:-1,rollEnd:-1,
+      rollDuration:.26,wind:0,aim:0,action:null,events:[],lastHit:-1};
+  }
+  function record(b,kind,x,y,dir=b.faceDir){
+    const m=b.heroFx;
+    const event={kind,x,y,dir,start:m.clock};
+    m.events.push(event);
+    return event;
+  }
+  function move(b,dt,dir){
+    const m=b.heroFx;
+    m.clock+=dt;
+    while(m.events.length && m.clock-m.events[0].start>.38) m.events.shift();
+    const dx=b.px-(m.x??b.px);
+    m.running=b.onGround && b.dashTimer<=0 && dir!==0 && abs(dx)>.01;
+    if(m.running){
+      // 以实际走过的距离推进步态，变速和减速时仍在同一块砖上换脚。
+      const step=168*runPeriod;
+      const prev=m.stride;
+      m.stride=(m.stride+abs(dx))%step;
+      if((prev<step/2)!==(m.stride<step/2))record(b,'run',b.px+dir*9,b.py);
+    }
+    if(m.x!==undefined && b.onGround && !m.grounded && b.dashTimer<=0){
+      m.land=m.clock;
+      record(b,'land',b.px,b.py);
+    }
+    m.x=b.px;m.grounded=b.onGround;
+  }
+  function draw(b,x,y){
+    const m=b.heroFx,id=m.running?1:0,t=id?m.stride/168:m.clock;
+    at(vec(x,y),0,scale*b.faceDir,scale);
+    if(b.stealth>0)c.globalAlpha*=.47;
+    ellipse(0,0,146,22,'#100b1a87');
+    character(id,t,pose(id,t));
+    end()
+  }
+  return {draw,init,move}
+}
+function createHeroStates(c){
+ const {PI,min,max,abs,sin,cos}=Math, clamp=x=>max(0,min(1,x));
+ const step=(t,a,b)=>{const u=clamp((t-a)/(b-a));return u*u*(3-2*u)};
+ const events=new WeakMap();
+ function state(b){
+  if(!events.has(b))events.set(b,{hit:-10,block:-10,heal:-10,smoke:-10,hidden:false,mode:''});
+  return events.get(b)
+ }
+ function recovery(b,before,kind){
+  if(b.ch.id!==1||b.ended||b.hp<=before)return;
+  const s=state(b),t=b.heroFx.clock;
+  if(kind==='continuous'&&t-s.heal<.66)return;
+  if(kind!=='potion'&&s.healKind==='potion'&&t-s.heal<.6)return;
+  s.heal=t;s.healKind=kind
+ }
+ function stealth(b){
+  const s=state(b),hidden=b.stealth>0;
+  if(s.hidden!==hidden){s.hidden=hidden;s.smoke=b.heroFx.clock}
+ }
+  const at=(x,y,a=0,s=1,v=s)=>{c.save();c.translate(x,y);c.rotate(a);c.scale(s,v)},end=()=>c.restore();
+ function ellipse(x,y,r,b,color){c.beginPath();c.ellipse(x,y,r,b,0,0,PI*2);c.fillStyle=color;c.fill()}
+ function line(points,width,color){c.beginPath();for(const p of points)c.lineTo(...p);c.lineWidth=width;c.lineCap='round';c.strokeStyle=color;c.stroke()}
+ const azure='#8decff',gold='#ffdb85',mint='#aaffbc';
+ function heal(x,y,u,amp=1){
+  if(u<0||u>1)return;
+  at(x,y);c.globalAlpha*=sin(PI*u)*amp;
+  for(let i=0;i<8;i++){
+   const v=(u+i*.13)%1;
+   at((i%2?-1:1)*(25-15*v)+4*sin(v*6+i),-5-v*65);
+   if(i%3===0){line([[-3,0],[3,0]],1.5,mint);line([[0,-3],[0,3]],1.5,mint)}
+   else ellipse(0,0,1,2,'#6dfeb6');end()
+  }
+  ellipse(0,-31,3,3,'#efffd1');end()
+ }
+ function behind(b,x,y){
+  const s=state(b),t=b.heroFx.clock,a=t-s.hit;
+  const v=(t-s.smoke)/.48;
+  if(v>=0&&v<1){
+   at(x,y);c.globalAlpha*=.54*sin(v*PI);
+   for(let j=0;j<11;j++)ellipse((j%2?-1:1)*(7+19*abs(sin(j*4+v*2))),-v*61-12*sin(j),10-j%5,5+j%5,j%2?'#926596':'#493762');end()
+  }
+ }
+ function front(b,x,y){
+  const s=state(b),t=b.heroFx.clock,a=t-s.hit,u=t-s.block;
+  if(b.stealth>0){at(x,y);c.globalAlpha*=.8;line([[-12,0],[10*b.faceDir,0],[6*b.faceDir,-3]],1.3,'#c6a6ff');end()}
+  const potion=s.healKind==='potion',continuous=s.healKind==='continuous';
+  if(!continuous||b.hp<b.maxHp)heal(x,y,(t-s.heal)/(potion?.63:continuous?.66:.38),potion?1:continuous?.48:.75)
+ }
+ return {recovery,stealth,behind,front}
+}
+function createChapterOneMechanisms(c) {
+  const {PI,abs,max,min,sin,cos}=Math,clamp=t=>max(0,min(1,t));
+  const state=new WeakMap(),deniedAt=new WeakMap();
+  const clock=()=>B.heroFx.clock;
+  function at(x,y){
+    c.save();c.translate(x,y);c.lineCap='round';c.lineJoin='round'
+  }
+  function path(d,fill,edge,width=1){
+    const p=new Path2D(d);
+    if(fill){c.fillStyle=fill;c.fill(p)}
+    if(edge){c.strokeStyle=edge;c.lineWidth=width;c.stroke(p)}
+  }
+  function oval(x,y,w,h,color,border,lw=1){
+    c.beginPath();c.ellipse(x,y,w,h,0,0,PI*2);c.fillStyle=color;c.fill();
+    if(border){c.strokeStyle=border;c.lineWidth=lw;c.stroke()}
+  }
+  function halo(x,y,r,color){
+    const g=c.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,color);g.addColorStop(1,"transparent");oval(x,y,r,r,g)
+  }
+  function grad(y1,y2,...colors){
+    const g=c.createLinearGradient(0,y1,0,y2);colors.forEach((a,i)=>g.addColorStop(i/(colors.length-1),a));return g
+  }
+  const eyeFace='M0 -34L28 -1L0 31L-28 -1Z';
+  function eyeHang(h,H){
+    // 站地时地面在 .56H + 46。眼心至少留到 152，避开顶部 HUD，不随镜头跳动。
+    return max(0,min(72,Math.ceil(h+106-H*.56)))
+  }
+  function eye(tr,H){
+    // 侦测与眼球共用逻辑层的角度，隐身时仍然巡视，报警期间撤去整条侦测带。
+    const dx=sin(tr.angle)*95,h=tr.y-tr.ceilY,cd=tr.alertCd;
+    const alarm=cd>5,ready=cd<=0,col=alarm?'#ff5054':'#c890ff';
+    const hang=eyeHang(h,H);
+    c.save();c.translate(0,-h);
+    if(hang){
+      c.fillStyle='#101a30';c.fillRect(-8,-44,16,hang+10);
+      c.fillStyle='#495670';c.fillRect(-6,-44,3,hang+10);
+      for(let y=-34;y<hang-38;y+=16)path('M-8 '+y+'l8 4 8 -4',null,'#ad754d',2)
+    }
+    if(ready){
+      c.fillStyle=grad(0,h+12,'#b599ff22','#c07dfe47');c.fillRect(dx-34,0,68,h+12);
+      path('M0 '+(hang+1)+'L'+(dx-34)+' '+h+'h68Z',grad(hang,h,'#bd81ef57','#debdff17'));
+      oval(dx,h,34,3,'#dca1ff60','#f2caff')
+    }
+    c.translate(0,hang);
+    if(alarm){
+      const p=((7.5-cd)*1.2)%1;
+      halo(0,0,48,'#ff124976');
+      c.save();c.globalAlpha=1-p;oval(0,0,27+p*25,27+p*25,'transparent',col,2);c.restore()
+    }
+    path('M-27 -54H27L16 -27L0 -20L-16 -27Z',grad(-48,-22,'#0d182a','#526075','#191c33'),'#111a2b',2);
+    for(const s of [-1,1]){
+      c.save();c.scale(s,1);c.rotate(!ready&&!alarm ? .28 : 0);
+      path('M-2 -17Q18 -17 44 -32Q40 -16 30 -11L43 -14Q37 -2 25 1L32 2L6 14Z',grad(-32,9,'#f4c480','#845939','#302134'),'#14172a',2);
+      path('M7 -12L40 -28L19 -11L36 -12L16 -5L29 -4L15 1Z','#f4d58c');
+      path('M15 -5L36 -20L27 -10L33 -10L17 -2Z','#5e3a36');
+      c.restore()
+    }
+    path(eyeFace,grad(-32,29,'#fee19a','#76503d','#d7a660'),'#1c1425',2);
+    oval(0,-1,23,21,'#201630','#a67147',2);
+    const open=ready?1:alarm?clamp((cd-5)*60/7):clamp(1-cd*7.5);
+    c.save();c.translate(0,-1);c.scale(1,.07+.93*open);
+    const d='M-22 0Q0 -28 22 0Q0 26 -22 0Z';
+    path(d,grad(-13,13,'#1a122f','#654280','#27142f'),'#ebbb79',1.6);
+    c.clip(new Path2D(d));
+    if(ready||alarm){
+      const x=ready?dx*.125:0;
+      halo(x,0,21,col+'b5');oval(x,0,9,12,col);
+      path('M'+x+' -11q-6 11 0 21q6 -10 0 -21','#190d2a');
+      oval(x-4,-5,2,2,'#fff9e6')
+    }
+    c.restore();
+    path('M-4 -24L0 -30L4 -24L0 -20Z',ready||alarm?col:'#6b4944','#372030');
+    c.restore()
+  }
+  function sigil(x,y,w,h,rim,fill,core,line){
+    c.save();c.translate(x,y);
+    const d='M0 -'+h+'L'+w+' 0L0 '+h+'L-'+w+' 0Z';
+    path(d,fill,'#0a1426c9',line+1.6);
+    path(d,null,rim,line);
+    if(core)path('M0 -'+h*.29+'L'+w*.3+' 0L0 '+h*.29+'L-'+w*.3+' 0Z',core);
+    c.restore()
+  }
+  function splinters(a,red,horizontal,span){
+    if(a<0||a>.62)return;
+    c.save();c.globalAlpha=clamp((.62-a)/.29);
+    // 两侧短印分别向外，中央碎片稍后受重力带落。碎片本身没有阻挡。
+    for(let i=0;i<10;i++){
+      const side=i%2?1:-1,o=i<4?(i<2?-1:1)*span*.358:0;
+      const x=(horizontal?o:0)+side*(3+(39+37*sin(i*5))*a);
+      const y=(horizontal?0:o-span/2)+side*4-(49+49*cos(i*2))*a+370*a*a;
+      if(!horizontal&&y>0)continue;
+      c.save();c.translate(x,y);c.rotate(.42*i+a*8*side);
+      halo(0,0,7,red?'#ff4b3788':'#41ecf877');
+      path('M0 -5L1.8 0L-.5 4L-2 1Z',red?'#f95541':'#39c6e2',red?'#ffcc96':'#b3fcff',.7);
+      c.restore()
+    }
+    c.restore()
+  }
+  function veil(w,t,heal){
+    const tunnel=w.h;
+    const q=clamp(w.hp/w.maxHp),fray=(1-q)**1.5;
+    c.save();
+    const shade=c.createLinearGradient(-10,0,10,0);
+    shade.addColorStop(0,'#59effabb');shade.addColorStop(.18,'#0dabd09c');
+    shade.addColorStop(.55,'#28c2d0af');shade.addColorStop(.81,'#13a7cbaf');shade.addColorStop(1,'#6cf3ffcb');
+    c.beginPath();c.rect(-10,-tunnel,20,tunnel);c.clip();
+    c.globalAlpha=.42+.58*q;
+    c.fillStyle=shade;c.fillRect(-10,-tunnel,20,tunnel);
+    for(let i=0;i<4;i++){
+      const x=-6.9+4.5*i;
+      const y=26-(t*(17+5*i)+i*54)%(tunnel+52);
+      c.fillStyle=grad(y-34,y,'#b5fffe00','#b0ffffcc','#b5fffe00');
+      c.fillRect(x+.65*sin(t*2+i),y-34,.75,min(34,34-y))
+    }
+    for(const side of [-1,1]){
+      c.save();c.scale(side,1);
+      const h=side===1?19:8;
+      path('M9.4 -'+tunnel+'L9.4 0',null,'#aaffff',1.3);
+      // 破损沿帘幕外缘加深，保留细线，避免缺口被读成可以穿越。
+      for(let j=0;42*j<tunnel;j++){
+        const y=-h-42*j;
+        c.save();c.translate(10,y);c.scale(fray,fray);
+        path('M1 -18L-4 -9L-3 -2L-7 4L-3 11L1 18Z','#07263c');
+        path('M0 -18L-4 -9L-3 -2L-7 4L-3 11L0 18',null,'#91ffff',1);
+        c.restore()
+      }
+      c.restore()
+    }
+    c.restore();
+    const rim='rgb('+Math.round(99+144*q)+','+Math.round(211+44*q)+','+Math.round(228+27*q)+')';
+    halo(0,-tunnel/2,20,'#1df3ff62');
+    sigil(0,-tunnel/2,8,11.3,rim,'#095570',rim,1.2+q*1.65);
+    oval(0,-.4,11,1.4,rim);
+    if(heal<.48){
+      const y=-tunnel*clamp(heal/.46);
+      c.save();c.globalAlpha=clamp((.48-heal)*9);
+      c.beginPath();c.rect(-10,-tunnel,20,tunnel);c.clip();
+      c.fillStyle=grad(y-3,y+23,'#cbffff00','#ffffffc9','#3fffff00');
+      c.fillRect(-10,y-3,20,26);
+      path('M-10 '+y+'q10 -4 20 0',null,'#fffadc',1.5);c.restore()
+    }
+  }
+  function bloodSeal(w,t,a){
+    const horizontal=w.horizontal,span=horizontal?w.w:w.h;
+    const half=span/2;
+    c.save();c.translate(0,horizontal?0:-half);
+    if(w.sealed){
+      const dim=t-(deniedAt.get(w)??-Infinity)<.56;
+      const d=horizontal?'M-'+half+' 0H'+half:'M0 -'+half+'V'+half;
+      path(d,null,'#3b0c20c7',5.6);
+      path(d,null,'#ff383c',3.4);
+      path(d,null,'#ffddb0',1.2);
+      for(const pos of [-span*.358,span*.358,0]){
+        const x=horizontal?pos:0,y=horizontal?0:pos;
+        const dark=dim&&!pos;
+        if(!dark)halo(x,y,(pos?11:18)+sin(t*3),'#fc2524ad');
+        sigil(x,y,pos?4.8:8.1,pos?6:horizontal?(w.h-2)/2:11.2,
+         dark?'#e27866':'#ffe2bb',dark?'#372536':'#af1427',dark?null:'#ffedc6',pos?1.25:2);
+      }
+    }else if(a<.115){
+      // 共鸣属于当帧余光。纵向普通结界已生效，横向只剩单向平台。
+      c.globalAlpha=1-a/.115;
+      halo(0,0,20,'#ff9f2583');
+      for(let i=0;i<8;i++){
+        c.rotate(PI/4);
+        path('M-1 -13L0 -22L1 -13Z','#ffce73')
+      }
+      sigil(0,0,6,9,'#ffda88','#dc4227','#fff4b6',1.4)
+    }
+    c.restore();
+    if(!w.sealed)splinters(a,true,horizontal,span)
+  }
+  // 追踪全部结界的真实状态变化后再剔除画外对象。重进视野或暂停不会重放。
+  function ward(w,x,y,W,H){
+    const t=clock();
+    let fx=state.get(w);
+    if(!fx){
+      fx={shattered:w.shattered,sealed:w.sealed,hp:w.hp,release:-Infinity,heal:-Infinity,fall:-Infinity};
+      state.set(w,fx)
+    }
+    if(fx.sealed&&!w.sealed&&!fx.shattered)fx.release=t;
+    if(!fx.shattered&&w.shattered&&!w.horizontal)fx.fall=t;
+    if(!w.sealed&&!w.shattered&&w.hp>fx.hp)fx.heal=t;
+    fx.shattered=w.shattered;fx.sealed=w.sealed;fx.hp=w.hp;
+    if(x<-96||x>W+96||y<-110||y>H+w.h+42)return;
+    at(x,y);
+    if(w.horizontal){
+      // 红印一旦解除只画余光。井口的三格薄台由原地形层独立绘制。
+      if(!w.sealed&&t-fx.release<.62)bloodSeal(w,t,t-fx.release)
+    }else if(w.shattered){
+      halo(0,-6,20,w.sealed?'#ea525339':'#23dce877');
+      const remnant='M-15 -5L0 -8L15 -5L0 -2Z';
+      path(remnant,null,'#082033',3.4);
+      path(remnant,w.sealed?'#422339':'#1d5166',w.sealed?'#ef9982':'#9afaff',1.45);
+      splinters(t-fx.fall,w.sealed,false,w.h)
+    }else if(!w.sealed){
+      veil(w,t,t-fx.heal);
+      if(t-fx.release<.62)bloodSeal(w,t,t-fx.release)
+    }
+    c.restore()
+  }
+
+  return {eye,ward,bloodSeal}
+}
+const heroMotion=createHeroMotion(c),heroStates=createHeroStates(c),mechanisms=createChapterOneMechanisms(c);
+
+
+// 各预设均为一次独立试用。示范时只编排按键与走位，计时由同一固定步长推进。
+const cases={
+  basic:['三格联用','依次使用甘露、隐雾和圣石。三个遮罩分别消退，数量始终在右下角。',[[.35,0],[1.2,1],[2.05,2]]],
+  heal:['甘露 · 残血','起始生命 420，使用后回复 400。',[[.35,0]]],
+  cap:['甘露 · 接近满血','起始生命 920，本次实际回复 80。',[[.35,0]]],
+  full:['甘露 · 满血','满血仍消耗一瓶并开始冷却，不播放回血特效。',[[.35,0]]],
+  smoke:['隐雾 · 魔眼','示范在进入侦测带前使用隐雾。选择重置并等待可看未隐身的警报。隐身期间移速提高 28%，不提供无敌。',[[.25,1]]],
+  ward:['圣石 · 修复','初始耐久为上限的 65% 取整。圣石注满附近普通结界并增加 120 魔尘。',[[.35,2]]],
+  broken:['圣石 · 已碎','已碎的纵向普通结界也能复原。',[[.35,2]]],
+  seal:['圣石 · 封印','最近的目标是古神血印，获得魔尘，封印和耐久保持原状。',[[.35,2]]],
+  far:['圣石 · 远距','目标在 150 像素查找范围外，只有魔尘增加。',[[.35,2]]],
+  escape:['卷轴 · 撤离','卷轴开始 30 秒冷却。吟唱约 2.5 秒即结束本局，星门只是光效，不需要交互。',[[.35,2]]],
+  stock:['库存 · 零与多位数','对比空库存的灰态、两位和三位数库存。点甘露可查看库存不足提示。',[[.25,0],[1.2,1],[2.1,2]]],
+  last:['库存 · 最后一件','三个道具各剩一件。使用后叠加空库存灰态与冷却，再次点按优先提示库存不足。',[[.35,0],[1.25,1],[2.15,2]]]
+};
+const descriptions=['回复最大生命的 40%','隐身加速 5 秒，避开魔眼','魔尘 +120，注满附近普通结界','吟唱 2.5 秒后直接撤离'];
+const dt=1/60;
+let customStart=null;
+let W,H,scene,shop=false,changed=false,schedule=[],rate=1,started=false,previous=0,carry=0;
+const seconds=t=>(Math.ceil(max(0,t)*10-1e-9)/10||.1).toFixed(1);
+function write(el,value){if(el.textContent!==value)el.textContent=value}
+function icon(id){
+  const column=CONSUMABLES.indexOf(byCons(id));
+  return '<i class="item" style="--col:'+column*100/3+'%"></i>'
+}
+function slot(id,i,live){
+  const n=SAVE.consumables[id], label=byCons(id).name, tag=live?'button':'div';
+  return '<'+tag+' class="slot'+(n?'':' empty')+'" aria-label="'+label+'" title="'+label+'">'+
+    icon(id)+(live?'<em></em><small class="name">'+label.slice(-2)+'</small><strong></strong>':'')+
+    '<span '+(live?'id="cons-cnt-'+i+'"':'')+'>×'+n+'</span></'+tag+'>'
+}
+function showToast(text){
+  if(shop){$('note').textContent=text;return}
+  B.warnSlot=null;
+  $('feedback').className='warn';$('feedback').textContent=text
+}
+function feedback(title,text){
+  B.warnSlot=null;
+  $('feedback').className='';
+  $('feedback').innerHTML='<b>'+title+'</b>'+text
+}
+function renderAcademy(){
+  const lv=SAVE.alchemyLevel;
+  $('level').textContent='工坊 Lv.'+lv;
+  $('cash').textContent=fmtGold(SAVE.gold)+' 金';
+  $('upgrade').disabled=lv>=5;
+  $('upgrade').textContent=lv>=5?'已满级':'升级 '+fmtGold(FACILITY_UPGRADE_COSTS[lv])+' 金';
+  $('catalog').innerHTML=CONSUMABLES.map((o,i)=>{
+    const j=SAVE.equippedConsumables.indexOf(o.id),n=SAVE.consumables[o.id],locked=lv<o.alchemyReqLv;
+    return '<article class="craft'+(j>=0?' worn':'')+'" data-id="'+o.id+'">'+
+      '<div class="portrait">'+icon(o.id)+'</div><div class="body"><h3>'+o.name+
+      '<span class="'+(n?'':'zero')+'">×'+n+'</span></h3><p>'+descriptions[i]+' · '+o.cooldown+' 秒冷却</p>'+
+      '<div class="row"><button class="equip">'+(j>=0?'已携带 '+(j+1):'装备')+'</button>'+
+      '<button class="primary buy'+(locked?' locked':'')+'">'+(locked?'需 Lv.'+o.alchemyReqLv:'合成')+' · '+fmtGold(o.costGold)+' 金</button></div></div></article>'
+  }).join('');
+  $('carried').innerHTML=SAVE.equippedConsumables.map((id,i)=>slot(id,i,false)).join('');
+  refresh()
+}
+function workshopAction(fn){
+  const before=JSON.stringify(SAVE);
+  fn();
+  if(before!==JSON.stringify(SAVE)){
+    changed=true;$('battle').textContent='新局试用';
+    renderAcademy()
+  }
+}
+function switchMode(open,newRun=false){
+  if(open===shop)return;
+  shop=open;
+  $('battle').setAttribute('aria-pressed',!shop);$('academy').setAttribute('aria-pressed',shop);
+  $('stage').hidden=shop;$('shop').hidden=!shop;
+  previous=0;
+  if(shop){
+    $('note').textContent='手动装备移出首格，合成新卷轴替换第三格。';
+    renderAcademy()
+  }else{
+    if(changed||newRun){
+      customStart=structuredClone(SAVE);
+      if(!$('custom')){
+        const option=new Option('工坊配装','custom');
+        option.id='custom';option.disabled=true;$('preset').add(option)
+      }
+      $('preset').value='custom';
+      begin(false,true)
+    }
+    refresh()
+  }
+}
+function replay(auto=false){
+  if(!customStart)return reset(scene,auto);
+  SAVE=structuredClone(customStart);
+  begin(auto,true)
+}
+function reset(name,auto=false){
+  customStart=null;
+  $('custom')?.remove();
+  scene=Object.hasOwn(cases,name)?name:'basic';
+  $('preset').value=scene;
+  SAVE={gold:24000,alchemyLevel:1,
+    consumables:{item_heal:3,item_smoke:2,item_ward:2,item_escape:0},
+    equippedConsumables:['item_heal','item_smoke','item_ward']};
+  if(scene==='escape'){
+    SAVE.alchemyLevel=2;SAVE.consumables.item_escape=2;SAVE.equippedConsumables[2]='item_escape'
+  }
+  if(scene==='stock')Object.assign(SAVE.consumables,{item_heal:0,item_smoke:12,item_ward:128});
+  if(scene==='last')Object.assign(SAVE.consumables,{item_heal:1,item_smoke:1,item_ward:1});
+  begin(auto,false)
+}
+function begin(auto,custom){
+  changed=false;$('battle').textContent='快捷试用';
+  const sealed=scene==='seal', broken=scene==='broken',eye=scene==='smoke';
+  const ward={x:scene==='far'?158:94,y:0,h:160,hp:sealed?540:broken?0:163,maxHp:sealed?540:250,sealed,shattered:broken};
+  B={ch:{id:1},hp:scene==='cap'?920:scene==='full'?1000:420,maxHp:1000,manaDust:60,
+    stealth:0,escapeTimer:0,consCd:[0,0,0],px:eye?-78:0,py:0,onGround:true,dashTimer:0,faceDir:1,
+    heroFx:heroMotion.init(),paused:false,ended:false,frame:0,custom,
+    wards:eye||scene==='escape'?[]:[ward],eye:eye?{x:0,y:0,ceilY:-160,id:14,angle:sin(14)*.72,alertCd:0}:null,
+    flashes:[],usedAt:[-10,-10,-10],lastReady:[-10,-10,-10]};
+  heroMotion.move(B,0,0);
+  schedule=auto?cases[custom?'basic':scene][2].slice():[];
+  rate=1;carry=previous=0;
+  $('quick').innerHTML=SAVE.equippedConsumables.map((id,i)=>slot(id,i,true)).join('');
+  [...$('quick').children].forEach((el,i)=>el.onclick=()=>use(i));
+  feedback(auto?'示范播放':custom?'工坊配装':'手动试用',auto?'点任一格接管':'点下方道具使用');
+  refresh()
+}
+function use(i,scripted=false){
+  if(shop||B.ended||B.paused&&!scripted)return;
+  if(!scripted)schedule=[];
+  const id=SAVE.equippedConsumables[i],n=SAVE.consumables[id],hp=B.hp;
+  const wasPaused=B.paused;
+  if(scripted)B.paused=false;
+  useBattleCons(i);
+  B.paused=wasPaused;
+  if(SAVE.consumables[id]!==n){
+    const t=B.heroFx.clock;
+    B.usedAt[i]=t;
+    if(B.hp>hp)B.flashes.push({at:t,text:'+'+(B.hp-hp),color:'#aaffbc'});
+    if(id==='item_ward')B.flashes.push({at:t,text:'+120 魔尘',color:'#8ff9ff'});
+  }
+  if(!scripted)refresh()
+}
+function advance(){
+  if(B.ended)return;
+  B.frame++;
+  if (B.stealth > 0) B.stealth -= dt;
+  for (let i = 0; i < 3; i++) if (B.consCd[i] > 0) { B.consCd[i] -= dt; if(B.consCd[i]<=0)B.lastReady[i]=B.heroFx.clock+dt; }
+  if(B.warnSlot!=null&&B.consCd[B.warnSlot]<=0)feedback(byCons(SAVE.equippedConsumables[B.warnSlot]).name,'冷却完成');
+  if(B.escapeTimer>0){
+    B.escapeTimer-=dt;
+    if(B.escapeTimer<=0){
+      B.ended=true;
+      feedback('卷轴撤离成功','演示结束');
+      return
+    }
+  }
+  // 魔眼对照固定一段往返路径，按实战的直线速度与隐身倍率推进。
+  let dir=0;
+  const tr=B.eye;
+  if(tr){
+    const bound=78;
+    dir=B.faceDir;
+    B.px+=dir*168*(B.stealth>0?1.28:1)*dt;
+    if(abs(B.px)>=bound){B.px=dir*bound;B.faceDir=-dir}
+  }
+  heroMotion.move(B,dt,dir);
+  heroStates.stealth(B);
+  if(tr){
+    tr.angle=sin(B.heroFx.clock*.9+tr.id)*.72;
+          if (tr.alertCd > 0) tr.alertCd -= dt;
+      if (B.stealth <= 0 && tr.alertCd <= 0 && B.py <= tr.y + 12 && B.py >= tr.ceilY) {
+        const beamX = tr.x + Math.sin(tr.angle) * 95;
+        if (Math.abs(B.px - beamX) < 34) {
+          tr.alertCd=7.5;
+          feedback('魔眼警报','已被侦测');
+        }
+      }
+  }
+  while(schedule.length&&B.frame>=Math.round(schedule[0][0]*60))use(schedule.shift()[1],true);
+  B.flashes=B.flashes.filter(f=>B.heroFx.clock-f.at<.86)
+}
+function step(n){
+  for(let i=0;i<n&&!B.ended;i++)advance();
+  refresh()
+}
+function loop(now){
+  if(!shop&&!B.paused&&!B.ended&&!document.hidden){
+    if(previous)carry+=min(.25,(now-previous)/1000)*rate;
+    const frames=Math.floor(carry/dt);
+    carry-=frames*dt;
+    if(frames)step(frames)
+  }
+  previous=now;requestAnimationFrame(loop)
+}
+
+
+function draw(){
+  const t=B.heroFx.clock,floor=Math.round(H*.56+46),w=B.wards[0],tr=B.eye;
+  const center=Math.round((W-(w?.x||0))/2),x=center+B.px;
+  background(W,H,t,0);
+  terrace(floor,W,H-floor);
+  foreground(W,H);
+  if(w){
+    mechanisms.ward(w,center+w.x,floor,W,H);
+    if(w.sealed){at(center+w.x,floor);mechanisms.bloodSeal(w,t,Infinity);end()}
+    caption(w.sealed?'古神血印':w.shattered?'已破碎':w.hp+' / '+w.maxHp,center+w.x,floor+19,w.sealed?'#ffb395':'#b1f4ff',12)
+  }
+  if(tr){at(center+tr.x,floor);mechanisms.eye(tr,H);end()}
+  if(B.escapeTimer>0||B.ended){
+    const u=clamp(1-B.escapeTimer/2.5);
+    at(x,floor);
+    c.globalAlpha=clamp(u*4);
+    halo(0,-38,68,'#55efff87');
+    stamp(1126,757,182,178,-43,-82,86,85);
+    c.save();c.beginPath();c.rect(-15,-7-57*u,30,57*u);c.clip();
+    stamp(1319,757,182,178,-43,-82,86,85);c.restore();
+    for(let i=0;i<12;i++){
+      const f=(i*.37+t*.56)%1;
+      c.globalAlpha=sin(PI*f);
+      glint(38*cos(i*2+t*2),-f*90,2,'#b3ffff')
+    }
+    c.globalAlpha=1;
+    oval(0,0,35,7,'#81ecff44','#9cfaff',1.2);
+    end()
+  }
+  if(!B.ended){
+    heroStates.behind(B,x,floor);heroMotion.draw(B,x,floor);heroStates.front(B,x,floor)
+  }
+  if(B.escapeTimer>0)caption('吟唱 '+seconds(B.escapeTimer)+' s',x,floor-96,'#b2ffff',13);
+  if(B.ended)caption('撤离成功',x,floor-97,'#fff2af',16);
+  if(B.stealth>0&&!B.ended)caption('隐身 '+seconds(B.stealth)+' s',x,floor+19,'#edceff',12);
+  B.flashes.forEach((f,i)=>{
+    const a=(t-f.at)/.86;
+    c.save();c.globalAlpha=clamp((1-a)*4);
+    caption(f.text,x,floor-(B.escapeTimer>0?115:77)-a*22-i*18,f.color,14);c.restore()
+  })
+}
+function refresh(){
+  const t=B.heroFx.clock,tr=B.eye,w=B.wards[0],ids=SAVE.equippedConsumables;
+  write($('time'),shop?'临时库存':(B.frame/60).toFixed(2)+' s');
+  write($('title'),shop?'工坊与配装':B.custom?'工坊配装试用':cases[scene][0]);
+  write($('example'),shop?'升级到 Lv.2 可合成卷轴。回到未改动的演示时沿用原冷却，改动工坊后进入新一局。':B.custom?'示范按顺序试用工坊配装。重置时还原本局起始库存，切换场景会退出这套配装。':cases[scene][1]);
+  CONSUMABLES.forEach((o,k)=>{
+    const j=ids.indexOf(o.id),el=$('details').children[k],n=SAVE.consumables[o.id];
+    write(el.querySelector('small'),j<0?'未携带':'第 '+(j+1)+' 格');
+    write(el.children[3],'× '+n);
+    write(el.lastChild,shop||j<0?o.cooldown+' 秒冷却':B.ended?'已结束':B.consCd[j]>0?seconds(B.consCd[j])+' s':n?'就绪':'已用尽')
+  });
+  if(shop)return;
+  $('hp').style.width=(B.hp/B.maxHp*100)+'%';
+  write($('hpText'),'生命 '+B.hp+' / '+B.maxHp);
+  write($('dust'),'魔尘 '+B.manaDust);
+  const near=findNearWard(150);
+  const hint=tr?(tr.alertCd>0?'魔眼警报冷却 '+seconds(tr.alertCd)+' s':B.stealth>0?'魔眼巡视 · 隐身免侦测':'魔眼巡视中')+'　移速 '+(B.stealth>0?'215':'168'):
+    w?(w.sealed?'古神血印':w.shattered?'破碎结界':'普通结界')+' · '+(near?'范围内':'超出范围'):'归途卷轴';
+  write($('state'),B.ended?'已撤离 · 本局计时停止':B.escapeTimer>0?'卷轴吟唱中 · '+seconds(B.escapeTimer)+' s':hint);
+  const active=B.escapeTimer>0||B.ended?1-max(0,B.escapeTimer)/2.5:max(0,B.stealth)/5;
+  $('meter').firstChild.style.width=active*100+'%';
+  $('meter').style.visibility=active>0?'visible':'hidden';
+  write($('play'),B.ended?'重置':B.paused?'继续':'暂停');
+  write($('speed'),rate+'×');
+  $('step').disabled=$('speed').disabled=B.ended;
+  $('next').disabled=B.ended||!B.consCd.some(v=>v>0);
+  write($('next'),B.escapeTimer>0?'到撤离':'跳至就绪');
+  ids.forEach((id,i)=>{
+    const el=$('quick').children[i],cd=B.consCd[i],n=SAVE.consumables[id],o=byCons(id);
+    el.classList.toggle('empty',!n);
+    el.classList.toggle('cool',cd>0);
+    el.classList.toggle('lit',t-B.usedAt[i]<.23||t-B.lastReady[i]<.36&&n>0);
+    el.disabled=B.paused||B.ended;
+    el.style.setProperty('--sweep',100*clamp(cd/o.cooldown)+'%');
+    const state=cd>0?seconds(cd)+'s':n?'就绪':'用尽';
+    write(el.querySelector('strong'),state);
+    write($('cons-cnt-'+i),'×'+n);
+    el.setAttribute('aria-label',o.name+'，库存 '+n+'，'+state)
+  });
+  draw()
+}
+function fit(){
+  const vw=document.documentElement.clientWidth,vh=document.documentElement.clientHeight;
+  const match=$('size').value.match(/\d+/g);
+  [W,H]=match?match.map(Number):vw<=870?[min(vw,430),max(568,vh)]:[393,852];
+  const phone=$('phone');
+  phone.classList.toggle('short',H<=700);phone.classList.toggle('tiny',W<335);
+  phone.style.width=W+'px';phone.style.height=H+'px';
+  const ratio=min(3,window.devicePixelRatio||1);
+  $('view').width=Math.round(W*ratio);$('view').height=Math.round(H*ratio);
+  c.setTransform($('view').width/W,0,0,$('view').height/H,0,0);
+  if(started){draw();refresh()}
+}
+async function init(){
+  await Promise.all(['ch01_environment','hero_v2_v4','battle_ui_v3'].map(async id=>{
+    const img=new Image();img.src='../../preview/sprites/'+id+'.png';await img.decode();sprites[id]=img
+  }));
+  for(const [id,[label]] of Object.entries(cases))$('preset').add(new Option(label,id));
+  $('details').innerHTML=CONSUMABLES.map(o=>'<div class="readout"><div class="portrait">'+icon(o.id)+'</div><b>'+o.name+'</b><small></small><span></span><span></span></div>').join('');
+  $('size').onchange=fit;window.addEventListener('resize',fit);
+  $('preset').onchange=()=>reset($('preset').value);
+  $('reset').onclick=()=>replay();
+  $('demo').onclick=()=>replay(true);
+  $('academy').onclick=()=>switchMode(true);
+  $('battle').onclick=()=>switchMode(false);
+  $('try').onclick=()=>switchMode(false,true);
+  $('catalog').onclick=e=>{
+    const button=e.target.closest('button');
+    if(button){
+      const id=button.closest('article').dataset.id;
+      workshopAction(()=>button.classList.contains('buy')?buyCons(id):toggleEquipCons(id))
+    }
+  };
+  $('upgrade').onclick=()=>workshopAction(()=>upFac('alchemy'));
+  $('play').onclick=()=>{
+    if(B.ended){replay();return}
+    B.paused=!B.paused;previous=0;refresh()
+  };
+  $('step').onclick=()=>{B.paused=true;step(1)};
+  $('speed').onclick=()=>{rate=rate===1?2:rate===2?4:rate===4?.25:1;refresh()};
+  $('next').onclick=()=>{
+    const cd=min(...B.consCd.filter(v=>v>0));
+    if(!isFinite(cd))return;
+    schedule=[];step(Math.ceil(cd/dt)+1)
+  };
+  window.addEventListener('keydown',e=>{
+    if(!e.repeat&&!shop&&e.target.tagName!=='SELECT'&&['1','2','3'].includes(e.key))use(Number(e.key)-1)
+  });
+  document.addEventListener('visibilitychange',()=>{previous=0});
+  fit();
+  function openRoute(){
+    if(shop)switchMode(false);
+    const route=location.hash.slice(1);
+    reset(route,!!route&&Object.hasOwn(cases,route));
+    if(route==='shop')switchMode(true);
+  }
+  window.addEventListener('hashchange',openRoute);
+  openRoute();
+  started=true;document.body.dataset.ready='yes';requestAnimationFrame(loop)
+}
+init().catch(e=>{$('feedback').textContent='样稿加载失败，请检查本地资源。';throw e});
+</script>
+</body>
+</html>

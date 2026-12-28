@@ -1,0 +1,286 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>月光林廊 · 全局字体审阅 V1</title>
+<link rel="icon" href="data:,">
+<style>
+@font-face{font-family:GallerySans;src:url(ch01-typography-v1/sans.ttf);font-weight:250 900;font-display:swap}
+@font-face{font-family:GallerySerif;src:url(ch01-typography-v1/serif.ttf);font-weight:200 900;font-display:swap}
+@font-face{font-family:GalleryDigits;src:url(ch01-typography-v1/roboto.ttf);font-weight:100 900;font-display:swap}
+*{box-sizing:border-box}
+:root{--ink:#40242a;--wine:#762d39;--line:#88572c46;--serif:GallerySerif,"Songti SC",SimSun,serif}
+body{margin:0;background:radial-gradient(ellipse at 62% 24%,#fff9ed,#edd9bc 87%);color:var(--ink);font:500 14px/1.55 GallerySans,"Microsoft YaHei",sans-serif;min-height:100svh}
+button,select{font:inherit;color:inherit;cursor:pointer;border:1px solid #ab805b80;background:#fff7e9a8;border-radius:7px;touch-action:manipulation;min-width:0;padding:6px 10px}
+button[aria-pressed=true]{background:linear-gradient(#883c46,#632232);border-color:#662435;box-shadow:inset 0 1px #ffe5ae61;color:#fff0d1}
+button:focus-visible,select:focus-visible{outline:3px solid #c6842e;outline-offset:2px}
+button:hover:not([aria-pressed=true]){border-color:#85404a}
+h1,p,h2{margin:0}h1,h2{font-family:var(--serif)}
+main{display:grid;grid-template-columns:440px minmax(365px,448px);column-gap:clamp(24px,5vw,86px);justify-content:center;align-content:center;align-items:center;min-height:100svh;padding:26px 16px}
+#viewport{grid-area:1/1/4/2;display:grid;justify-items:center;align-items:center;position:relative}
+#stage{box-shadow:0 24px 42px #3910214d,0 0 0 2px #54252b,0 0 0 5px #be935c,0 0 0 6px #673533;border-radius:14px;background:#160d1e;overflow:hidden}
+iframe{display:block;border:none;transform-origin:top left;background:#160d1e}
+#wait{position:absolute;top:48%;margin-inline:24px;padding:12px;border-radius:6px;color:#ffe7b8;background:#211324}
+[hidden]{display:none!important}
+#intro,#tools,#notes{grid-column:2}
+#intro{align-self:end}
+#notes{align-self:start}
+.tag{font-size:12px;color:#8f5235;font-weight:700;letter-spacing:.12em}
+h1{font-size:34px;line-height:1.35;letter-spacing:.03em;margin-block:7px 14px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#plans{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+#plans button{font-size:16px;font-weight:700;line-height:1.6}
+#plans small{font:500 12px GallerySans,sans-serif;display:block;margin-bottom:3px}
+#tools{display:grid;gap:10px}
+#scene{flex:1}
+#size{font:600 14px/1.5 GalleryDigits,GallerySans,sans-serif;align-self:stretch}
+#tabs{display:flex;gap:5px;align-items:center;flex-wrap:wrap}
+#tabs button{font-size:13px;padding:5px 11px}
+#scale{margin-left:auto}
+#names{border-top:1px solid var(--line);margin-top:18px;padding-top:15px}
+h2{font-size:19px}
+#status{font-size:12px;color:#456249}
+#help{margin:8px 0 16px}
+#fonts{font-size:13px;color:#764939;margin:8px 0 14px}
+#proof{border:1px solid #a57450;border-radius:10px;background:radial-gradient(ellipse at top,#412637,#1e1323);padding:14px 17px;color:#fff1d6;box-shadow:inset 0 0 0 3px #1c0c1d}
+#proof b{font:700 19px/1.5 var(--serif);color:#ffdb95}
+#proof i{font:700 18px/1.5 GalleryDigits,GallerySans,sans-serif;font-variant-numeric:lining-nums tabular-nums;color:#a8f2d8}
+#proof p{font:500 14px/1.6 GallerySans,sans-serif;margin-top:4px}
+#proof[data-mode=o] b{font-family:SimSun,serif}
+#proof[data-mode=o] i{font-family:Georgia,serif}
+#proof[data-mode=o] p{font-family:KaiTi,serif;font-size:11px}
+#proof[data-mode=b] :is(b,i){font-family:GallerySans,sans-serif;font-weight:800}
+#numbers{font:600 16px/1.6 GalleryDigits,GallerySans,sans-serif;font-variant-numeric:lining-nums tabular-nums;color:#ffe7bc}
+#proof[data-mode=b] #numbers{font-family:GallerySans,sans-serif}
+#proof[data-mode=o] #numbers{font:700 15px/1.6 Georgia,serif}
+footer{border-top:1px solid var(--line);padding-top:12px;font-size:12px;color:#795344}
+footer a{color:#77333e}
+@media(min-width:891px){main{grid-template-rows:1fr auto 1fr}#tools{align-self:start}}
+@media(max-width:890px){
+ main{display:flex;flex-direction:column;padding:0;gap:0;justify-content:flex-start}
+ #intro{display:none}
+ #tools,#notes{width:min(100%,480px);align-self:center;padding:13px}
+ #tools{padding:7px;gap:6px;background:#fbefda;z-index:2;box-shadow:0 2px 8px #190f161c;position:sticky;top:0}
+ #plans small{display:none}
+ #plans button{padding:4px 0;font-size:14px}
+ #tools .row{gap:5px}#scene,#size{font-size:13px;padding:4px}
+ #tabs{gap:4px}#tabs button{padding:4px 8px;font-size:12px}
+ #viewport{width:100%;overflow-x:auto;display:block;background:#1a101a}
+ #stage{margin:auto;border-radius:0;box-shadow:none}
+ #names{margin-top:2px}
+}
+@media(max-width:330px){#tabs button{padding:4px 5px}#scene,#size{font-size:12px}}
+</style>
+</head>
+<body>
+<main>
+<header id="intro"><div class="tag">月光林廊　/　v0.0.14　·　第一批</div><h1>全局字体审阅 V1</h1></header>
+<div id="tools">
+<div id="plans" role="group" aria-label="字体方案">
+<button data-key="o">原版<small>现有排版</small></button>
+<button data-key="a">方案 A<small>宋体标题 · 黑体正文</small></button>
+<button data-key="b">方案 B<small>全黑体</small></button>
+</div>
+<div class="row">
+<select id="scene" aria-label="选择场景">
+<option value="lobby">01　学院大厅与导航</option>
+<option value="cards">02　武器与技能三选一</option>
+<option value="battle">03　战斗 HUD 与飘字</option>
+<option value="pack">04　背包与道具详情</option>
+<option value="craft">05　工坊与鉴定</option>
+<option value="result">06　撤离结算与奖励</option>
+</select>
+<select id="size" aria-label="手机竖屏尺寸"><option>280 × 568</option><option>320 × 568</option><option>360 × 640</option><option selected>393 × 852</option><option>430 × 932</option></select>
+</div>
+<div id="tabs"></div>
+</div>
+<div id="viewport"><div id="stage"><iframe id="preview" title="游戏字体实景对照"></iframe></div><div id="wait">正在加载审阅字形…</div></div>
+<div id="notes">
+<div id="names" class="row"><h2 id="name"></h2><span id="status" role="status"></span></div>
+<p id="help"></p>
+<section id="proof" aria-label="固定字样对照">
+<div class="row"><b>生命古树之心</b><i>+95,000 金</i></div>
+<p>确认返回学院？魔匣外的战利品将会遗失。</p>
+<p id="numbers">0123456789　05:29　×128　+15%　−86</p>
+</section>
+<p id="fonts"></p>
+<footer>用 1、2、3 切换原版、A、B。查看字形时请用原寸。前三幕为静态排版对照，后三幕沿用第 3–5 批样稿，操作只影响临时数据。<br>
+审阅字库为本地子集，授权文本见
+<a href="ch01-typography-v1/Sans-OFL.txt">思源黑体</a> · <a href="ch01-typography-v1/Serif-OFL.txt">思源宋体</a> · <a href="ch01-typography-v1/Roboto-OFL.txt">Roboto</a>。</footer>
+</div>
+</main>
+<script src="ch01-typography-v1/scenes.js"></script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id),path='ch01-typography-v1/';
+const pages={
+ lobby:['学院大厅','看顶部资源、两侧入口和底部四项导航。原版保留小屏断行，候选方案将图标与短名分行。'],
+ weapon:['初始武器','对照武器名、说明和选择按钮。280 宽的候选方案将三张卡纵排，保留原文。'],
+ rank:['秘法觉醒','检查强化名称、百分比、攻击次数和两行技能说明。'],
+ battle:['月光林廊 · 战斗','使用第一章定向摆放的战斗帧和示例伤害值。对比怪物名、倒计时与数字描边，切换不会改变角色位置。'],
+ pack:['探险背包','点物品核对格内价格、估值与详情。可拖拽、旋转，切换字体保留当前背包。'],
+ craft:['炼金工坊','看配方、数量和合成价格。可操作临时配装，返回快捷栏对照冷却。'],
+ quick:['快捷栏','试用道具，或用播放示范观察三格倒计时。暂停后可逐字对比。'],
+ vault:['圣物鉴定','连续鉴定三次，比较紫、金、红结果的数字和单位。切换字体不会重复发奖。'],
+ result:['撤离成功','点物品查看去向。比较单件估值、本局到账和额外奖励。'],
+ loss:['撤离失败','留意遗失标记、划线价格、魔匣保留提示和抢救按钮。'],
+ clear:['首通奖励','对比首通金币、钻石、征服条件及奖励说明。']
+};
+const groups={lobby:['lobby'],cards:['weapon','rank'],battle:['battle'],pack:['pack'],craft:['craft','quick','vault'],result:['result','loss','clear']};
+const short={weapon:'初始武器',rank:'技能三选一',craft:'工坊',quick:'快捷栏',vault:'鉴定',result:'成功',loss:'失败',clear:'首通'};
+const families={o:'各界面原有的系统字体与字号。下方固定字样以楷体、宋体、Georgia 为例。',a:'思源宋体标题 · 思源黑体正文 · Roboto 数字。',b:'思源黑体覆盖标题、正文和数字，靠字号与字重分层。'};
+let key='lobby',mode='a',w,h,fit=false,frame,serial=0,scale=1,ready=false,timer=0;
+function size(){
+  [w,h]=$('size').value.split(' × ').map(Number);
+  const compact=innerWidth<=890;
+  scale=fit?Math.min(1,(innerHeight-(compact?$('tools').offsetHeight:54))/h,(compact?document.documentElement.clientWidth:440)/w):1;
+  scale=Math.max(.25,scale);
+  $('stage').style.width=w*scale+'px';$('stage').style.height=h*scale+'px';
+  if(frame)Object.assign(frame.style,{width:w+'px',height:h+'px',transform:'scale('+scale+')'});
+  $('scale').textContent=fit?'回到原寸':'适屏';
+  $('scale').setAttribute('aria-pressed',fit);
+  $('status').textContent=ready?(scale<1?'缩放 '+Math.round(scale*100)+'%':'原寸 1∶1')+' · '+(mode==='o'?'原版':'字库已载入'):'读取中'
+}
+function tabs(){
+  const group=Object.keys(groups).find(id=>groups[id].includes(key));
+  $('scene').value=group;
+  $('tabs').replaceChildren();
+  const add=(name,id,handle,active)=>{
+    const b=document.createElement('button');b.textContent=name;b.id=id;b.onclick=handle;
+    if(active!==undefined)b.setAttribute('aria-pressed',active);
+    $('tabs').append(b)
+  };
+  if(groups[group].length>1)for(const k of groups[group])add(short[k],'tab-'+k,()=>openPage(k),key===k);
+  if(key==='battle')add('重播飘字','motion',()=>field(true));
+  if(['pack','lobby'].includes(key))add('下一场景','forward',()=>openPage(key==='pack'?'craft':'weapon'));
+  add('复位','reset',()=>openPage(key));add('适屏','scale',()=>{fit=!fit;size()});
+  $('name').textContent=pages[key][0];$('help').textContent=pages[key][1]
+}
+function previewMarkup(){
+  const choice=['rank','weapon'].includes(key);
+  return '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><link rel="stylesheet" href="'+path+'original.css"></head><body><div id="device-shell" inert><div id="paper-grain"></div>'+
+    (key==='lobby'?originals.lobby:originals.hud)+(choice?originals[key]:'')+'</div></body></html>'
+}
+function field(play=false){
+  cancelAnimationFrame(timer);
+  const doc=frame.contentDocument,canvas=doc.getElementById('game-canvas');
+  if(!canvas)return;
+  const ratio=mode==='o'?1:Math.min(3,Math.max(2,devicePixelRatio));
+  canvas.width=w*ratio;canvas.height=h*ratio;
+  const c=canvas.getContext('2d'),base=h*.56+46,x=w/2+70;
+  c.scale(ratio,ratio);
+  function mark(label,cx,cy,role,color){
+    const old=mode==='o',sz=role===0?14:role===1?16:22;
+    c.font=old?'bold '+(role===0?10:13)+'px KaiTi,serif':(role===2?800:700)+' '+sz+'px '+(mode==='a'&&role?'GalleryDigits,GallerySans':'GallerySans');
+    c.textAlign='center';c.lineJoin='round';
+    if(!old||!role){
+      c.strokeStyle='#100d1e';c.lineWidth=role?3.2:2.6;c.strokeText(label,cx,cy)
+    }else{c.fillStyle='#000';c.fillText(label,cx+1,cy+1)}
+    c.fillStyle=color;c.fillText(label,cx,cy)
+  }
+  const start=performance.now();
+  function draw(now){
+    const u=play?Math.min(1,(now-start)/950):1;
+    c.clearRect(0,0,w,h);
+    mark('🌿枯藤毒芽',x,base-88,0,'#4ade80');
+    mark('-86',w/2-48,base-77-31*u,1,'#ff7785');
+    mark('💥1,280',x-7,base-102-29*u,2,'#ffdd72');
+    if(u<1)timer=requestAnimationFrame(draw)
+  }
+  draw(start)
+}
+function choose(next){
+  mode=next;
+  $('proof').dataset.mode=mode;$('fonts').textContent=families[mode];
+  document.querySelectorAll('[data-key]').forEach(el=>el.setAttribute('aria-pressed',el.dataset.key===mode));
+  if(!ready)return;
+  const doc=frame.contentDocument,root=doc.documentElement;
+  if(mode==='o')delete root.dataset.type;else root.dataset.type=mode;
+  if(key==='lobby'){
+    const lead=doc.querySelector('.onboarding-lobby-card>div:first-child>div:first-child');
+    lead.dataset.text=lead.dataset.text||lead.textContent;
+    lead.textContent=mode!=='o'&&w<=310?lead.dataset.text.replace(' · ',' ·\n'):lead.dataset.text;
+    lead.style.whiteSpace=mode!=='o'&&w<=310?'pre-line':'';
+    for(const el of doc.querySelectorAll('.nav-tab')){
+      el.dataset.original=el.dataset.original||el.textContent.trim();
+      const [symbol,label]=el.dataset.original.split(' ');
+      if(mode==='o')el.textContent=el.dataset.original;
+      else el.replaceChildren(...[symbol,label].map(part=>{const span=doc.createElement('span');span.textContent=part;return span}))
+    }
+  }
+  if(key==='pack')frame.contentWindow.render();
+  if(['battle','weapon','rank'].includes(key))field();
+  size()
+}
+function keys(e){
+  if(!e.altKey&&!e.ctrlKey&&!e.metaKey&&!e.repeat&&/^[123]$/.test(e.key)&&e.target.tagName!=='SELECT'){
+    e.stopImmediatePropagation();e.preventDefault();choose(['o','a','b'][Number(e.key)-1])
+  }
+}
+async function openPage(k){
+  const seq=++serial;key=k;ready=false;document.body.dataset.ready='no';
+  cancelAnimationFrame(timer);tabs();
+  $('wait').hidden=false;$('wait').textContent='正在加载审阅字形…';
+  const f=document.createElement('iframe');f.title=pages[k][0];f.id='preview';
+  const src={pack:'3',craft:'4#shop',quick:'4',vault:'5#chain',result:'5',loss:'5#loss',clear:'5#clear'}[k];
+  const loaded=new Promise(resolve=>f.onload=resolve);
+  if(src){const [v,hash]=src.split('#');f.src='ch01-loot-v'+v+'.html'+(hash?'#'+hash:'')}
+  else f.srcdoc=previewMarkup();
+  frame=f;size();$('stage').replaceChildren(f);
+  try{
+    await loaded;
+    if(seq!==serial)return;
+    const doc=f.contentDocument;
+    if(src)for(let i=0;i<200&&doc.body.dataset.ready!=='yes';i++)await new Promise(r=>setTimeout(r,30));
+    if(seq!==serial)return;
+    if(src&&doc.body.dataset.ready!=='yes')throw Error('依赖样稿未就绪');
+    const sheet=doc.createElement('link');sheet.rel='stylesheet';sheet.href=path+'review.css';
+    await new Promise((resolve,reject)=>{sheet.onload=resolve;sheet.onerror=reject;doc.head.append(sheet)});
+    const faces=await Promise.all(['500 14px GallerySans','700 22px GallerySerif','700 16px GalleryDigits'].map((font,i)=>doc.fonts.load(font,i===2?'128':'鉴定')));
+    if(faces.some(result=>!result.length))throw Error('审阅字体未载入');
+    if(seq!==serial)return;
+    const avatar=doc.getElementById('lobby-fx-canvas');
+    if(avatar)avatar.style.background='url("'+originals.avatar+'") center 76.8% no-repeat';
+    const map=doc.getElementById('minimap-canvas');
+    if(map)map.style.backgroundImage='url("'+originals.mini+'")';
+    f.contentWindow.addEventListener('keydown',keys,true);
+    if(k==='craft'||k==='quick'){
+      const innerTabs=doc.querySelectorAll('nav button,#try');
+      for(const button of innerTabs)button.addEventListener('click',()=>{
+        key=button.id==='academy'?'craft':'quick';
+        tabs();size()
+      });
+    }
+    if(k==='pack'){
+      // 仅在这个 iframe 内替换价签排字，物件、占格和拖拽沿用第三批。
+      const proto=f.contentWindow.CanvasRenderingContext2D.prototype,paint=proto.fillText;
+      proto.fillText=function(str,x,y,width){
+        if(mode==='o'||!this.font.includes('Georgia'))return paint.apply(this,arguments);
+        this.save();this.font='700 12px '+(mode==='a'?'GalleryDigits,GallerySans':'GallerySans');
+        const result=paint.call(this,str,x,y-1,width);
+        this.restore();return result
+      }
+    }
+    ready=true;choose(mode);$('wait').hidden=true;document.body.dataset.ready='yes'
+  }catch(e){
+    if(seq!==serial)return;
+    $('wait').textContent='载入失败，请从本机静态预览入口打开。';$('status').textContent='资源未就绪';console.error(e)
+  }
+}
+function route(){
+  const [page,style,width]=location.hash.slice(1).split('/');
+  const defaultWidth=innerWidth<=890?[430,393,360,320,280].find(v=>v<=innerWidth)||280:393;
+  const i=Array.from($('size').options).findIndex(o=>parseInt(o.value)===(Number(width)||defaultWidth));
+  $('size').selectedIndex=i<0?3:i;
+  choose(['o','a','b'].includes(style)?style:'a');
+  openPage(Object.hasOwn(pages,page)?page:'lobby')
+}
+$('scene').onchange=()=>openPage(groups[$('scene').value][0]);
+$('size').onchange=()=>{fit=false;size();if(ready&&key==='lobby')choose(mode);else if(ready&&['battle','weapon','rank'].includes(key))field()};
+document.querySelectorAll('[data-key]').forEach(b=>b.onclick=()=>choose(b.dataset.key));
+window.addEventListener('resize',size);window.addEventListener('keydown',keys);window.addEventListener('hashchange',route);
+route();
+</script>
+</body>
+</html>
