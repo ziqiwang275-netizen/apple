@@ -279,10 +279,10 @@ html[data-ch01]{
 }
 /* 战斗通知为武器栏与脚下替换按钮让位，弹窗仍由原有布局接管。 */
 @media(min-height:761px){
- [data-ch01] #device-shell:has(#battle-view[style*="block"] .w-hud-slot:nth-child(3)):not(:has(.open)) #toast.show:not(.defeat-notice){
+ [data-ch01] #device-shell:has(#battle-view[style*="block"] .w-hud-slot:nth-child(3)):not(:has(.open)) #toast.show:not(.defeat-notice,:where([data-review]) .ambush-notice){
   bottom:calc(225px + env(safe-area-inset-bottom));top:auto
  }
- [data-ch01] #device-shell:has(#battle-view[style*="block"] #ground-loot-pill[style*="block"]):not(:has(.open)) #toast.show:not(.defeat-notice){
+ [data-ch01] #device-shell:has(#battle-view[style*="block"] #ground-loot-pill[style*="block"]):not(:has(.open)) #toast.show:not(.defeat-notice,:where([data-review]) .ambush-notice){
   bottom:calc(270px + env(safe-area-inset-bottom));top:auto;width:max-content
  }
 }
@@ -314,6 +314,26 @@ html[data-ch01]{
 @media(min-height:761px){
  [data-ch01] #toast.ambush-notice{bottom:calc(186px + env(safe-area-inset-bottom));width:max-content}
 }
+/* 守门时沿用窄屏替换按钮，给红圈下沿留出空间。 */
+@media(min-height:691px) and (min-width:361px){
+ [data-review] #device-shell #battle-view:has(#battle-banner.danger) #ground-loot-pill{
+  left:auto;right:var(--edge);bottom:calc(4px + env(safe-area-inset-bottom));transform:none;
+  width:60px;min-height:44px;border-radius:10px;font-size:0;padding:4px 0;text-align:center
+ }
+ [data-review] #battle-view:has(#battle-banner.danger) #ground-loot-pill::before{
+  content:attr(data-brief);font:700 12px/16px var(--reading);white-space:pre
+ }
+}
+/* 守门提示跟随波次栏，给脚下的红圈和掉落留出空间。 */
+[data-review] #device-shell:not(:has(#modal-layer.open)) #toast.ambush-notice{
+ top:var(--alerts-end,150px);bottom:auto;width:max-content;max-width:calc(100% - 18px);
+ transition-property:opacity
+}
+@media(max-height:610px){
+ [data-review] #toast.ambush-notice:not(.modal-top){
+  padding-block:1px;border-width:1px;line-height:1.2;box-shadow:0 1px 3px #0804139c
+ }
+}
 
 /* v0.9.4 首章三项活撤目标在短屏上为启程按钮留出空间。 */
 @media(max-height:620px) and (max-width:360px){
@@ -324,4 +344,48 @@ html[data-ch01]{
  [data-ch01] .lobby-stage .side-rail{gap:3px}
  [data-ch01] .lobby-stage .rail-btn .rt{margin-top:0}
  [data-ch01] .onboarding-lobby-card{line-height:1.3}
+}
+
+/* 从首章查看下一章时，侧栏跟在试炼下方，避免固定的顶部偏移压住换行的目标。 */
+@media (max-width:430px) {
+  .academy-body.is-lobby:has(.lobby-stage[data-chapter="2"]) {overflow-y:auto}
+  .lobby-stage[data-chapter="2"] {display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto 1fr auto;gap:6px;height:auto;min-height:100%;flex-shrink:0}
+  .lobby-stage[data-chapter="2"] :is(.lobby-title-wrap,.lobby-bottom-cta) {grid-column:1/-1}
+  .lobby-stage[data-chapter="2"] .side-rail {position:static;align-self:start}
+  .lobby-stage[data-chapter="2"] .side-rail.right {justify-self:end}
+}
+@media (max-width:360px) {
+  #academy-view:has(.lobby-stage[data-chapter="2"]) .top-bar {padding:5px 6px;gap:3px}
+  #academy-view:has(.lobby-stage[data-chapter="2"]) .top-bar :is(.pill,.pill-btn) {padding:4px 3px;white-space:nowrap}
+  .lobby-stage[data-chapter="2"] {padding:5px 7px;gap:4px}
+  .lobby-stage[data-chapter="2"] .lobby-game-title {font-size:21px;letter-spacing:1px}
+  .lobby-stage[data-chapter="2"] .lobby-chapter-pill {margin-top:3px;padding:2px 6px;gap:4px}
+  .lobby-stage[data-chapter="2"] .lobby-meta-tags {gap:3px;margin-top:3px}
+  .lobby-stage[data-chapter="2"] .meta-chip {padding:2px 5px}
+  .lobby-stage[data-chapter="2"] .side-rail {gap:4px}
+  .lobby-stage[data-chapter="2"] .rail-btn {padding:3px 2px}
+  .lobby-stage[data-chapter="2"] .rail-btn .ri {font-size:16px}
+  .lobby-stage[data-chapter="2"] .lobby-bottom-cta {gap:4px}
+  .lobby-stage[data-chapter="2"] .onboarding-lobby-card {margin:0;padding:4px 6px}
+  .lobby-stage[data-chapter="2"] .cta-row>div {padding:6px 3px}
+  .lobby-stage[data-chapter="2"] .btn-start-giant>div:first-child {font-size:15px!important;letter-spacing:0!important}
+}
+
+/* 首次圣物选择与背包融合共用确认面板 */
+.red-choice { text-align:center; color:#f4e3d6; font-size:14px; line-height:1.5 }
+.red-choice h3 { margin:0 0 8px; color:#ffaba7; font-size:20px }
+.red-choice strong { display:block; color:#f9d589; font-size:17px }
+.red-choice p { margin:8px 0 12px; text-wrap:pretty }
+.red-choice .dual-card { background:#301421; border:1px solid #be5360; padding:10px 3px; font-size:13px }
+.red-choice .dual-card + .dual-card { background:#191e36; border-color:#c89c58 }
+.red-choice .dual-card b { display:block; margin-bottom:4px; color:#ffaba7; font-size:15px }
+.red-choice .dual-card + .dual-card b { color:#f9d589 }
+.red-actions { display:grid; grid-template-columns:1fr 1fr; gap:8px }
+.red-choice .btn { min-height:44px; padding:8px 3px; font:inherit; font-weight:700 }
+@media (max-width:359px) {
+  .armory-pick .pick-verb {display:none}
+}
+@media (max-width:340px) {
+  .red-choice .dual-card {font-size:12px}
+  .red-choice .dual-grid {gap:4px}
 }

@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-<title>v0.9.4 · 《深渊秘境：暗黑史诗》手绘2D魔幻搜打撤</title>
+<title>v0.9.5-alpha.1 · 《深渊秘境：暗黑史诗》手绘2D魔幻搜打撤</title>
 <style>
   :root {
     --bg: #0c0910;
@@ -844,11 +844,13 @@
   <div id="modal-layer"><div class="modal-box" id="modal-content"></div></div>
 </div>
 
+<script src="terrain.js"></script>
 <script src="ch01-ui/review.js"></script>
 <script>
 let firstUI = null;
 function selectInterface(id) {
   firstUI = id === 1 ? chapterReview : null;
+  for (const key of id===1 ? ['forest_scene','forest_terrain'] : ['ruin_stone']) loadSprite(key);
   document.documentElement.toggleAttribute('data-review', !!firstUI);
 }
 // ============================================================================
@@ -866,6 +868,9 @@ const SPRITE_MANIFEST = {
   ch01_druid_fx: 'sprites/ch01_druid_fx.png',
   ch01_monsters_fx: 'sprites/ch01_monsters_fx.png',
   ch01_environment: 'sprites/ch01_environment.png',
+  forest_scene: 'sprites/forest_scene.png',
+  forest_terrain: 'sprites/forest_terrain.png',
+  ruin_stone: 'sprites/ruin_stone.png',
   sword_dragon: 'sprites/weapon_dragon_sword.png',
   staff_arcane: 'sprites/weapon_arcane_staff.png',
   bow_elf: 'sprites/weapon_elf_bow.png',
@@ -894,11 +899,15 @@ const SPRITE_MANIFEST = {
   red_chrono_astrolabe: 'sprites/red_chrono_astrolabe.png',
   red_night_sovereign_seal: 'sprites/red_night_sovereign_seal.png',
 };
-Object.entries(SPRITE_MANIFEST).forEach(([k, src]) => {
+function loadSprite(key) {
+  if (SPRITES[key]) return;
   const img = new Image();
-  img.src = src;
-  SPRITES[k] = img;
-});
+  img.src = SPRITE_MANIFEST[key];
+  SPRITES[key] = img;
+}
+for (const key of Object.keys(SPRITE_MANIFEST)) {
+  if (key!=='forest_scene' && key!=='forest_terrain' && key!=='ruin_stone') loadSprite(key);
+}
 function getSprite(key) {
   const img = SPRITES[key];
   return (img && img.complete && img.naturalWidth > 0) ? img : null;
@@ -1422,6 +1431,7 @@ function showToast(msg, kind) {
   const el = document.getElementById('toast');
   el.classList.remove('gallery-notice','defeat-notice');
   delete el.dataset.growth;
+  el.classList.toggle('red-hint',kind==='red-hint');
   el.classList.toggle('boss-wake',kind==='boss-wake');
   el.classList.toggle('synergy-notice', kind === 'synergy' && B?.ch.id === 1);
   el.classList.toggle('ambush-notice', B?.ch.id === 1 && B.ambush?.active && !B.ended);
@@ -1455,7 +1465,7 @@ function defaultSave() {
     equippedConsumables: ['item_heal', 'item_smoke', 'item_ward'],
     codexUnlocked: [], activeTitleId: '',
     bagLevel: 1, safeBoxLevel: 1, alchemyLevel: 1, appraisalLevel: 1, safeBoxUnlocked2x2: true,
-    isFirstRun: true, hasSeenBigRedTutorial: false, totalExtractions: 0,
+    isFirstRun: true, tutorialHeartClaimed: false, reviewGuide: false, hasSeenBigRedTutorial: false, totalExtractions: 0,
     onboardingStep: 0, onboardingDismissed: false
   };
 }
@@ -1488,6 +1498,11 @@ let SAVE = (() => {
         };
       }
     });
+    // 旧档从拾取教学和已拥有的树心恢复资格，不能用首局是否结算来推断。
+    if (parsed && parsed.tutorialHeartClaimed === undefined) {
+        s.tutorialHeartClaimed = !!(s.hasSeenBigRedTutorial || s.warehouse.red_tree_heart ||
+            s.codexUnlocked.includes('red_tree_heart') || s.weaponGodForge.bow_elf || s.clearedChapters.includes(1));
+    }
     if (parsed && parsed.onboardingStep === undefined && (s.totalExtractions > 0 || !s.isFirstRun)) {
       s.onboardingStep = 6;
     }
@@ -1561,7 +1576,7 @@ function advanceOnboarding(targetStep) {
   if (targetStep === 2) { SAVE.gold += 500; rewardMsg = '🎓 新手指引奖励：+500 金币！'; }
   else if (targetStep === 4) { SAVE.gold += 1500; rewardMsg = '🎓 首撤达成奖励：+1,500 金币！'; }
   else if (targetStep === 5) { SAVE.gold += 2000; SAVE.consumables.item_heal = (SAVE.consumables.item_heal || 0) + 2; rewardMsg = '🎓 学院成长奖励：+2,000 金币 + 精灵甘露×2！'; }
-  else if (targetStep >= 6) { SAVE.diamond += 50; rewardMsg = '🎓 恭喜毕业！新手试炼全通奖励：+50 钻石！'; }
+  else if (targetStep >= 6) { SAVE.diamond += 50; rewardMsg = '🎓 恭喜毕业！新手引导奖励 +50 钻石！'; }
   persist();
   return { advanced: true, rewardMsg };
 }
@@ -2078,31 +2093,39 @@ function resetAllSave() {
   renderAcademy();
 }
 function dismissOnboarding() {
-  SAVE.onboardingDismissed = true; persist();
+  SAVE.onboardingDismissed = true; SAVE.reviewGuide = false; persist();
   const bar = document.getElementById('onboarding-battle-bar');
   if (bar) bar.style.display = 'none';
   showToast('已隐藏新手引导（可随时在【秘境录】重新开启）');
   if (!B) renderAcademy();
 }
 function claimOnboardingFinal() {
+  if (SAVE.onboardingStep !== 5) return;
   const r = advanceOnboarding(6);
   if (r.advanced) { SFX.levelUp(); showToast(r.rewardMsg); }
   renderAcademy();
 }
 function restartOnboarding() {
   SAVE.onboardingDismissed = false;
-  if ((SAVE.onboardingStep || 0) >= 6) SAVE.onboardingStep = 0;
+  // 重看说明不重置已领取的教学奖励。
+  SAVE.reviewGuide = SAVE.onboardingStep >= 4;
   persist(); closeModal(); renderAcademy();
-  showToast('🎓 已重新开启新手前 10 分钟流畅引导！');
+  showToast('已开启首章引导，已领的奖励不会重复发放');
+}
+function lobbyGoal() {
+  if (!SAVE.tutorialHeartClaimed) return '寻找黄金圣匣，靠近自动开匣';
+  if (SAVE.warehouse.red_tree_heart) return '树心已入库，携红试炼需成功撤离';
+  return '搜集战利品，唤醒星门后撤离';
 }
 function renderLobbyOnboardingHTML() {
-  if (SAVE.onboardingDismissed || (SAVE.onboardingStep || 0) >= 6) return '';
   const step = SAVE.onboardingStep || 0;
-  if (step <= 3) {
+  if (SAVE.onboardingDismissed || (step >= 6 && !SAVE.reviewGuide)) return '';
+  if (SAVE.selectedChapterId !== 1 && step !== 4 && step !== 5) return '';
+  if (step <= 3 || (step >= 6 && SAVE.reviewGuide)) {
     return `<div class="onboarding-lobby-card">
       <div style="min-width:0;flex:1">
-        <div style="font-size:10.5px;font-weight:900;color:#fde047">🎓 新手引导 1/5 · 首探古树</div>
-        <div style="font-size:9.5px;color:#e9d5ff;margin-top:2px">点<b>「开始探索」</b>，打开黄金圣匣，带着大红从星门撤离。</div>
+        <div style="font-size:10.5px;font-weight:900;color:#fde047">🎓 首章探索引导</div>
+        <div style="font-size:9.5px;color:#e9d5ff;margin-top:2px">${lobbyGoal()}</div>
       </div>
       <div style="font-size:9.5px;color:#94a3b8;cursor:pointer;padding:3px 5px;flex-shrink:0" onclick="dismissOnboarding()">跳过</div>
     </div>`;
@@ -2110,16 +2133,16 @@ function renderLobbyOnboardingHTML() {
   if (step === 4) {
     return `<div class="onboarding-lobby-card" style="border-color:#34d399">
       <div style="min-width:0;flex:1">
-        <div style="font-size:10.5px;font-weight:900;color:#6ee7b7">🎓 新手引导 5/5 · 学院强化 / 圣物鉴定</div>
-        <div style="font-size:9.5px;color:#f1eadc;margin-top:2px">去<b>【圣物熔炉】</b>强化武器或<b>【仓库鉴定】</b>开匣（奖 +2,000金+甘露×2）</div>
+        <div style="font-size:10.5px;font-weight:900;color:#6ee7b7">🎓 强化武器或鉴定圣物匣</div>
+        <div style="font-size:9.5px;color:#f1eadc;margin-top:2px">引导奖励 2,000 金和甘露×2</div>
       </div>
       <div class="btn emerald" style="padding:4px 8px;font-size:10px;flex-shrink:0" onclick="currentTab='forge';renderAcademy()">去强化</div>
     </div>`;
   }
   return `<div class="onboarding-lobby-card" style="border-color:#c084fc">
     <div style="min-width:0;flex:1">
-      <div style="font-size:10.5px;font-weight:900;color:#fde047">🎓 新手试炼完成！已掌握暗黑搜打撤全流程</div>
-      <div style="font-size:9.5px;color:#e9d5ff;margin-top:2px">后续可寻找裂纹暗壁密室、守星门携红伏击与集齐 10 大红解锁称号！</div>
+      <div style="font-size:10.5px;font-weight:900;color:#fde047">🎓 新手引导完成，可领取奖励</div>
+      <div style="font-size:9.5px;color:#e9d5ff;margin-top:2px">试炼只计成功撤离的对局</div>
     </div>
     <div class="btn primary" style="padding:5px 9px;font-size:10px;flex-shrink:0" onclick="claimOnboardingFinal()">领💎50</div>
   </div>`;
@@ -2135,13 +2158,13 @@ function renderLobbyHTML() {
   const doneTrials = ((chProg.bestRunVal || 0) >= ch.conquestGoldGoal ? 1 : 0) + (chProg.bossKilled ? 1 : 0) + (chProg.redExtracted ? 1 : 0);
   const conquestStrip = unlocked && !cleared ? `
     <div class="trial-strip" style="display:flex;justify-content:center;gap:5px;margin-top:5px;flex-wrap:wrap">
-      <span class="meta-chip" style="border-color:${(chProg.bestRunVal||0)>=ch.conquestGoldGoal?'#34d399':'#785d35'};color:${(chProg.bestRunVal||0)>=ch.conquestGoldGoal?'#6ee7b7':'#fde68a'};font-size:9.5px">${(chProg.bestRunVal||0)>=ch.conquestGoldGoal?'✅':'💰'}单局带出 ${fmtGold(Math.min(chProg.bestRunVal||0,ch.conquestGoldGoal))}/${fmtGold(ch.conquestGoldGoal)}</span>
-      <span class="meta-chip" style="border-color:${chProg.bossKilled?'#34d399':'#785d35'};color:${chProg.bossKilled?'#6ee7b7':'#fca5a5'};font-size:9.5px">${chProg.bossKilled?'✅':'👹'}斩领主活撤 ${chProg.bossKilled?1:0}/1</span>
-      <span class="meta-chip" style="border-color:${chProg.redExtracted?'#34d399':'#785d35'};color:${chProg.redExtracted?'#6ee7b7':'#ff8ca0'};font-size:9.5px">${chProg.redExtracted?'✅':'🔴'}携大红活撤 ${chProg.redExtracted?1:0}/1</span>
+      <span class="meta-chip" style="border-color:${(chProg.bestRunVal||0)>=ch.conquestGoldGoal?'#34d399':'#785d35'};color:${(chProg.bestRunVal||0)>=ch.conquestGoldGoal?'#6ee7b7':'#fde68a'};font-size:9.5px">${(chProg.bestRunVal||0)>=ch.conquestGoldGoal?'✅':'💰'}单局带出 ${(chProg.bestRunVal||0).toLocaleString()}/${ch.conquestGoldGoal.toLocaleString()}</span>
+      <span class="meta-chip" style="border-color:${chProg.bossKilled?'#34d399':'#785d35'};color:${chProg.bossKilled?'#6ee7b7':'#fca5a5'};font-size:9.5px">${chProg.bossKilled?'✅':'👹'}击败领主后撤离 ${chProg.bossKilled?1:0}/1</span>
+      <span class="meta-chip" style="border-color:${chProg.redExtracted?'#34d399':'#785d35'};color:${chProg.redExtracted?'#6ee7b7':'#ff8ca0'};font-size:9.5px">${chProg.redExtracted?'✅':'🔴'}携本章大红撤离 ${chProg.redExtracted?1:0}/1</span>
     </div>` : '';
 
   return `
-    <div class="lobby-stage">
+    <div class="lobby-stage" data-chapter="${ch.id}">
       <div class="lobby-title-wrap">
         <div class="lobby-game-title">深渊秘境 · 暗黑史诗</div>
         <div class="lobby-chapter-pill" style="border-color:${ch.accentHex}">
@@ -2157,6 +2180,7 @@ function renderLobbyHTML() {
           <span class="meta-chip diff ${nightmareMode?'nm':''}" onclick="toggleNightmare()">
             ${nightmareMode?'🔥 噩梦×1.45':'🌑 普通难度'}
           </span>
+          ${unlocked&&!cleared&&ch.id===1?'<span class="meta-chip">可分局，成功撤离才计入</span>':''}
         </div>
         ${conquestStrip}
       </div>
@@ -2202,7 +2226,7 @@ function renderLobbyHTML() {
         <div class="cta-row">
           <div class="btn-start-giant ${unlocked?'':'locked'}" onclick="tryStartBattle(${ch.id}, false)">
             <div style="font-size:17px;font-weight:900;letter-spacing:1px">${unlocked ? '⚔️ 开始探索' : `🔒 通关第${ch.id-1}章解锁`}</div>
-            <div style="font-size:10px;opacity:0.92;margin-top:2px">${unlocked ? (cleared ? (ticket===0 ? '✅已征服本章 · 0门票自由摸红' : `✅已征服 · 门票 ${fmtGold(ticket)}金`) : (ticket===0 ? `免门票 · 试炼 ${doneTrials}/3 解锁下章` : `门票 ${fmtGold(ticket)}金 · 征服试炼 ${doneTrials}/3 解锁下章`)) : '完成上一章 3 项征服试炼解锁'}</div>
+            <div style="font-size:10px;opacity:0.92;margin-top:2px">${unlocked ? (cleared ? (ticket===0 ? '✅已通关 · 免门票' : `✅已通关 · 门票 ${fmtGold(ticket)}金`) : `${ticket===0?'免门票':'门票 '+fmtGold(ticket)+'金'} · 试炼 ${doneTrials}/3<br>${ch.id===CHAPTERS.length?'完成三项通关':'完成三项解锁下章'}`) : '完成上一章三项试炼解锁'}</div>
           </div>
           <div class="btn-coop-side ${unlocked?'':'locked'}" onclick="openCoopModal(${ch.id})">
             <div style="font-size:14px;font-weight:900">👥 双人开黑</div>
@@ -2221,7 +2245,8 @@ function openGuideModal() {
     <div style="font-size:12px;line-height:1.75;color:#f1eadc;background:#1f162e;padding:11px;border-radius:10px">
       <b>1. 死亡细胞式非线性地牢：</b>按 <b>A/D</b> 奔跑、<b>W</b> 跳跃与<b>二段跳</b>、<b>S</b> 下穿石台、<b>Space</b> 无敌暗影翻滚！每局按章节随机生成 15~19 座高挑主殿、竖井、长廊与分支密室！<br>
       <b>2. 传送石碑与结界：</b>探索激活<b>秘法传送石碑</b>后，点击右上角小地图（或按 <b>M</b> / <b>E</b>）可在已发现石碑间一键瞬移！拿【秘境符石】破除古神血印封印！<br>
-      <b>3. 专属战利品与大红：</b>每张地图独享专属古董与大红（绝不跨图混掉），大红既可<b>【局内融合】</b>觉醒清场，也可传送回<b>【归途星门】</b>带回学院永久<b>【神铸】</b>（永不掉落）！
+      <b>3. 专属战利品与大红：</b>每张地图独享专属古董与大红（绝不跨图混掉），大红既可<b>【局内融合】</b>觉醒清场，也可传送回<b>【归途星门】</b>带回学院永久<b>【神铸】</b>（永不掉落）！<br>
+      <b>4. 章节试炼</b> 单局带出达到目标、击败领主后撤离、携本章大红撤离。三项可分局完成，仅成功撤离才计入。失败后抢救物品不会复活，也不补计试炼。
     </div>
     <div style="display:grid;grid-template-columns:1.2fr 1fr 0.9fr;gap:6px;margin-top:12px">
       <div class="btn primary" onclick="closeModal()">明白了！</div>
@@ -2231,7 +2256,7 @@ function openGuideModal() {
   `);
 }
 function shiftChapter(d) { let n=SAVE.selectedChapterId+d; if(n<1)n=CHAPTERS.length; if(n>CHAPTERS.length)n=1; SAVE.selectedChapterId=n; nightmareMode=false; persist(); renderAcademy(); }
-function toggleNightmare() { if(!SAVE.clearedChapters.includes(SAVE.selectedChapterId)){showToast('请先首通本章普通难度！');return;} nightmareMode=!nightmareMode; renderAcademy(); }
+function toggleNightmare() { if(!SAVE.clearedChapters.includes(SAVE.selectedChapterId)){showToast('普通难度完成三项试炼后解锁噩梦');return;} nightmareMode=!nightmareMode; renderAcademy(); }
 function openSafeBoxModal() {
   const curLv = SAVE.safeBoxLevel || 1;
   const curT = SAFEBOX_TIERS[curLv - 1];
@@ -2785,6 +2810,7 @@ function startBattle(chapterId, isNightmare, isCoop) {
   };
 
   generateDeadCellsBiome();
+  B.guide = { startX:B.px, moved:false, jumped:false, dropped:false, fused:false };
   renderBattleConsumables();
   refreshBattleHud();
   openInitialThreeChoice();
@@ -3259,7 +3285,7 @@ function generateDeadCellsBiome() {
   // 第 1 个紧邻起点的普通房间放首局必出本章大红金箱
   const nearStartId = startRm.neighbors[0];
   const nearStartRm = nodes[nearStartId] || startRm;
-  B.props.push({ id: B.nextId++, x: safeXInRoom(nearStartRm, nearStartRm.cx), y: nearStartRm.floorY, kind: 'golden_reliquary', opened: false, prog: 0, dur: 0.75, guaranteedFirstRun: SAVE.isFirstRun, roomId: nearStartRm.id });
+  B.props.push({ id: B.nextId++, x: safeXInRoom(nearStartRm, nearStartRm.cx), y: nearStartRm.floorY, kind: 'golden_reliquary', opened: false, prog: 0, dur: 0.75, guaranteedFirstRun: chId === 1 && !SAVE.tutorialHeartClaimed, roomId: nearStartRm.id });
 
   const explorable = nodes.filter(n => n.role !== 'start' && n.role !== 'boss' && n.role !== 'vault' && n.role !== 'secret').sort(() => Math.random() - 0.5);
   if (!cursedPlaced && explorable.length > 0) {
@@ -3436,11 +3462,16 @@ function openInitialThreeChoice() {
   SAVE.subWeaponPool.concat(unl).forEach(id => {
     if (!pool.includes(id) && unl.includes(id)) pool.push(id);
   });
+  // 仅替换首章默认初选顺序，不改副武池和升级抽卡权重。
+  const recommended = B.ch.id === 1 && !SAVE.tutorialHeartClaimed && SAVE.mainWeaponId === 'sword_dragon' &&
+      SAVE.subWeaponPool.join(',') === 'shield_holy,staff_arcane,bow_elf,whip_crimson,tome_necro' &&
+      ['sword_dragon','bow_elf','staff_arcane'].every(id => SAVE.unlockedWeapons.includes(id));
+  if (recommended) pool.splice(0, 3, 'sword_dragon', 'bow_elf', 'staff_arcane');
   const opts = pool.slice(0, 3).map(wid => {
     const w = byWeapon(wid), gf = SAVE.weaponGodForge[wid] || 0;
     return {
       kind:'new_weapon',
-      tag: gf>0 ? `神铸 ${gf}阶` : '初始魔器',
+      tag: recommended && wid === 'bow_elf' ? '首章推荐' : gf > 0 ? `神铸 ${gf}阶` : '初始魔器',
       title: w.name,
       stat: gf>0 ? `🔴神铸加成\n战力+${Math.round(getWeaponPowerMult(wid)*100-100)}%` : (WEAPON_TAGLINES[wid] || w.theme),
       border: gf>0 ? '#ff3b4e' : w.colorHex,
@@ -3585,7 +3616,7 @@ function showThreeChoiceUI(opts, canRef, canAll, levelUp=false) {
   const cards=opts.map((o,i)=>{
     const linked=firstUI && o.kind==='new_weapon' && o.tag.startsWith('⚡羁绊');
     const tag=linked ? o.tag.replace('⚡羁绊·','激活羁绊 · ') : o.tag.replace(/^(⚡|🧬)\s*/u,'');
-    const stat=linked ? WEAPON_TAGLINES[o.weaponId] : o.stat;
+    const stat=initial && tag==='首章推荐' ? '远程穿透\n可融合树心' : linked ? WEAPON_TAGLINES[o.weaponId] : o.stat;
     const art=firstUI && o.weaponId
       ? `<span class="choice-weapon">${firstUI.forgeArt(byWeapon(o.weaponId))}</span>`
       : `<span class="armory-art">${choiceArt(o)}</span>`;
@@ -3594,7 +3625,7 @@ function showThreeChoiceUI(opts, canRef, canAll, levelUp=false) {
       ${art}
       <strong>${o.title}</strong>
       <p>${stat.replace(/\n/g,'<br>')}</p>
-      <span class="armory-pick">${firstUI?'':'<i class="v3-icon"></i>'}选择</span>
+      <span class="armory-pick">${tag==='首章推荐'?'推荐<span class="pick-verb">选择</span>':firstUI?'选择':'<i class="v3-icon"></i>选择'}</span>
     </button>`;
   }).join('');
   openModal(`
@@ -3603,7 +3634,7 @@ function showThreeChoiceUI(opts, canRef, canAll, levelUp=false) {
         ${firstUI&&levelUp?`<h3>角色升级</h3>
         <p class="rank-rise">Lv.${B.level-1}<i></i><b>Lv.${B.level}</b><span>选择一项强化</span></p>`:`
         <h3>${initial?'选择初始武器':'秘法觉醒'}</h3>
-        <p>${firstUI?(initial?B.ch.name:'Lv.'+B.level+'　选择一项强化'):(initial?'选择一件武器，进入'+B.ch.name:'Lv.'+B.level+'　选择一项强化，立即生效')}</p>`}
+        <p>${initial && B.ch.id===1?'选择一件魔器，自动攻击附近敌人':firstUI?(initial?B.ch.name:'Lv.'+B.level+'　选择一项强化'):(initial?'选择一件武器，进入'+B.ch.name:'Lv.'+B.level+'　选择一项强化，立即生效')}</p>`}
       </header>
       <div class="armory-grid">${cards}</div>
       ${initial?'':`<div class="rank-tools">
@@ -3667,7 +3698,10 @@ function applyChoice(opt) {
 }
 
 // ---------- 大红双选教程 & 局内融合（带全屏史诗演出！） ----------
-function onPickupBigRed(inst) {
+function onPickupBigRed(picked) {
+  // 一键入匣可能重排并重建物品对象，以 UID 读取最终保护位置。
+  const inst = B.bag.items.find(item => item.uid === picked.uid);
+  if (!inst) return;
   SFX.bigRed(); B.shake = 0.35;
   const cfg = byLoot(inst.lootId), eqIds = B.weapons.map(w => w.id);
   let matchWid = null;
@@ -3675,46 +3709,102 @@ function onPickupBigRed(inst) {
   else if (cfg.fuseWeaponId && eqIds.includes(cfg.fuseWeaponId)) matchWid = cfg.fuseWeaponId;
   const targetName = cfg.fuseWeaponId && cfg.fuseWeaponId !== 'ALL' ? byWeapon(cfg.fuseWeaponId).name : (B.weapons[0]?.cfg.name || '任意魔器');
 
-  if (!SAVE.hasSeenBigRedTutorial) {
-    SAVE.hasSeenBigRedTutorial = true; persist(); B.paused = true;
-    openModal(`
-      <h3 style="text-align:center;color:#ff4d6d">🔴 ${firstUI?'发现大红':'发现暗黑神话大红！'}</h3>
-      <div style="text-align:center;margin:6px 0">${B.ch.id === 1 && cfg.id === 'red_tree_heart' ? bagIcon(cfg, 74) : spriteIconHTML(cfg.id, cfg.icon, 74, '#ff3352')}</div>
-      <div style="text-align:center;font-size:15px;font-weight:900;color:#f7d277">【${cfg.name}】 · 估值 ${fmtGold(cfg.value)}</div>
-      <div style="text-align:center;font-size:11px;color:#d6ccbe;margin-top:3px">${firstUI?'融合和带出只能选一种':'大红不再只是图鉴展品，你可以自由选择：'}</div>
-      <div class="dual-grid">
-        <div class="dual-card" style="background:#330a17;border:2px solid #ff4d6d">
-          <div style="font-size:13px;font-weight:900;color:#ff8ca0">🔥 局内融合</div>
-          <div style="color:#f7d277;font-weight:800;margin:3px 0">${firstUI?'本局生效':'史诗觉醒 · 清屏无敌'}</div>
-          ${firstUI?'消耗大红<br>':'当场吞噬大红<br>触发<b>全屏觉醒演出</b><br>让'}<b>【${targetName}】</b><br>${firstUI?'进化为神话武器':'瞬间进化神话形态！<br><span style="color:#fda4af">(大红本局消耗)</span>'}
-        </div>
-        <div class="dual-card" style="background:#101a33;border:2px solid #e8b84b">
-          <div style="font-size:13px;font-weight:900;color:#f7d277">⚒️ 带出神铸</div>
-          <div style="color:#3ec98e;font-weight:800;margin:3px 0">${firstUI?'永久生效':'永久神装 · 永不掉落'}</div>
-          ${firstUI?'带回学院<br>在熔炉解锁<br>神话外观和技能':'带回归途星门撤离<br>在圣物熔炉永久<b>神铸</b><br>解锁神话外观与<br>局内红色神话词条<br><span style="color:#6ee7b7">(账号永久保留!)</span>'}
-        </div>
-      </div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px">
-        <div class="btn ${matchWid?'crimson':'disabled'}" onclick="${matchWid?`tutFuse('${inst.uid}','${matchWid}')`:''}">${matchWid?'🔥 立即局内融合':'未装备对应武器'}</div>
-        <div class="btn primary" style="font-size:12px;padding:10px 6px" onclick="tutKeep('${cfg.name}')">${firstUI?'收入背包':'⚒️ 收入背包带出神铸'}</div>
-      </div>
-    `, true);
+  if (cfg.id === 'red_tree_heart' && !SAVE.tutorialHeartClaimed) {
+    SAVE.tutorialHeartClaimed = true;
+    persist();
+  }
+  if (!SAVE.hasSeenBigRedTutorial && !SAVE.onboardingDismissed) {
+    SAVE.hasSeenBigRedTutorial = true;
+    persist();
+    B.paused = true;
+    showRedChoice(inst, matchWid, targetName);
   } else {
-    showToast(`🔴 爆出大红【${cfg.name}】！点背包可[局内融合]看史诗演出，或回星门[神铸]！`);
+    showToast(redHint(inst, matchWid, targetName), 'red-hint');
   }
 }
-function tutFuse(uid, wid) {
-  const it = B.bag.items.find(i => i.uid === uid);
-  closeModal();
-  if (it) executeFusion(it, wid);
-  else B.paused = false;
+
+// 未装备月神弓时，只按本局升级候选解释可用选项，不参与抽卡。
+function treeHeartFusionLimit(lootId) {
+  if (lootId !== 'red_tree_heart') return '';
+  const wid = byLoot(lootId).fuseWeaponId;
+  if (!SAVE.unlockedWeapons.includes(wid) || (SAVE.mainWeaponId !== wid && !SAVE.subWeaponPool.includes(wid)))
+    return '月神弓不在本局卡池';
+  return B.weapons.length >= 4 ? '武器槽已满' : '';
 }
-function tutKeep(name) { closeModal(); B.paused=false; showToast(`已装入行囊！带着【${name}】返回【归途星门】即可永久神铸！`); }
+
+function redHint(inst, wid, target) {
+  const place = inst.inSafeBox ? '魔匣已保护' : '背包内未保护';
+  return place + ' · ' + (wid ? '可在背包融合' : treeHeartFusionLimit(inst.lootId) || '装备' + target + '后可融合');
+}
+
+function showRedChoice(inst, wid, target) {
+  const cfg = byLoot(inst.lootId);
+  const limit = wid ? '' : treeHeartFusionLimit(cfg.id);
+  const overload = wid && SAVE.weaponGodForge[wid] > 0;
+  openModal(`
+    <section class="red-choice">
+      <h3>发现神话圣物</h3>
+      ${B.ch.id === 1 ? bagIcon(cfg, 64) : spriteIconHTML(cfg.id, cfg.icon, 64, '#ff3352')}
+      <strong>${cfg.name}</strong>
+      <p>估值 ${cfg.value.toLocaleString('zh-CN')} · ${inst.inSafeBox?'已放入魔匣':'背包内未保护'}</p>
+      <div class="dual-grid">
+        <div class="dual-card">${limit ? `<b>本局无法融合</b>对应武器<br>${target}<br>查看不消耗圣物` : `<b>局内融合</b>消耗这件大红<br>${overload?'超载':'觉醒'}${target}<br>仅本局生效`}</div>
+        <div class="dual-card"><b>保留带出</b>魔匣内阵亡不掉<br>可回学院神铸<br>撤离才计入试炼</div>
+      </div>
+      <p>${limit?limit+'，可保留带回学院神铸。':wid?'保留后，本局仍可在背包中融合。':'尚未装备'+target+'，本局获得后可在背包融合。'}</p>
+      <div class="red-actions">
+        <button class="btn crimson" id="red-action">${wid?'立即融合':'查看对应武器'}</button>
+        <button class="btn primary" id="red-keep">保留圣物</button>
+      </div>
+    </section>`, true, 'red-choice');
+  document.getElementById('red-action').onclick = () => {
+    const back = () => showRedChoice(inst, wid, target);
+    if (wid) return confirmFusion(inst, wid, back);
+    const weapon = byWeapon(cfg.fuseWeaponId);
+    openModal(`<section class="red-choice">
+      <h3>${weapon.name}</h3>
+      ${spriteIconHTML(weapon.id, '', 80, weapon.colorHex)}
+      <p>${weapon.theme}</p><strong>${weapon.mythicName}</strong>
+      <p>${weapon.mythicSkillDesc}</p>
+      <button class="btn primary" id="red-back">返回选择</button>
+    </section>`, true, 'red-info');
+    document.getElementById('red-back').onclick = back;
+  };
+  document.getElementById('red-keep').onclick = () => {
+    closeModal();
+    B.paused = false;
+    showToast(redHint(inst, wid, target), 'red-hint');
+    refreshBattleHud();
+  };
+}
+
+function confirmFusion(inst, wid, cancel) {
+  const weapon = byWeapon(wid), cfg = byLoot(inst.lootId);
+  const overload = SAVE.weaponGodForge[wid] > 0;
+  openModal(`<section class="red-choice">
+    <h3>确认${overload?'超载':'融合'}？</h3>
+    <p>消耗 ${cfg.name} ×1</p>
+    <strong>${weapon.name} · ${overload?'禁忌超载':'神话觉醒'}</strong>
+    <p>${overload?'强化攻击、攻速与撤离速度':weapon.mythicSkillDesc}</p>
+    <p>仅本局生效，消耗后无法找回。<br>这件大红不计入携红撤离试炼。</p>
+    <div class="red-actions">
+      <button class="btn" id="red-back">取消</button>
+      <button class="btn crimson" id="red-confirm">确认消耗</button>
+    </div>
+  </section>`, true, 'red-confirm');
+  document.getElementById('red-back').onclick = cancel;
+  document.getElementById('red-confirm').onclick = () => {
+    if (currentModalType !== 'red-confirm' || !B || B.ended || !B.bag.items.includes(inst)) return;
+    closeModal();
+    executeFusion(inst, wid);
+  };
+}
 
 function executeFusion(inst, wid) {
   const cfg = byLoot(inst.lootId), rw = B.weapons.find(w => w.id === wid);
   if (!rw) { B.paused = false; return; }
   B.paused = true;
+  B.guide.fused = true;
   B.bag.remove(inst.uid);
   const hadForge = (SAVE.weaponGodForge[wid] || 0) > 0;
   rw.isSuper = true; rw.isMythic = true;
@@ -3741,8 +3831,34 @@ function executeFusion(inst, wid) {
 }
 
 // ---------- 背包弹窗（支持拖拽移动/跨区/直接替换、旋转、丢弃到地面、查看与拾取附近地面战利品） ----------
-let bagSelUid = null, bagSelGroundId = null, bagConfirmFuseUid = null;
+let bagSelUid = null, bagSelGroundId = null;
 let bagDrag = null, bagGridMetrics = { safeCell: 42, mainCell: 42 };
+
+// 切后台或视口重排后，浏览器仍可能补发旧触点的 pointerup 和 click。
+const itemPanel = document.getElementById('modal-content');
+const isItemPanel = () => ['bag', 'red-choice', 'red-confirm'].includes(currentModalType);
+let interruptedItemPress = false;
+function interruptItemPress(e) {
+  if (e.type === 'pointercancel' && !e.isPrimary) return;
+  if (bagDrag) cancelBagDrag();
+  if (isItemPanel()) interruptedItemPress = true;
+}
+itemPanel.addEventListener('pointerdown', e => {
+  if (e.isPrimary) interruptedItemPress = false;
+}, true);
+itemPanel.addEventListener('click', e => {
+  if (!interruptedItemPress || !isItemPanel() || !e.detail) return;
+  e.preventDefault();
+  e.stopPropagation();
+}, true);
+window.addEventListener('pointercancel', interruptItemPress);
+window.addEventListener('blur', interruptItemPress);
+window.addEventListener('pagehide', interruptItemPress);
+window.addEventListener('resize', interruptItemPress);
+window.visualViewport?.addEventListener('resize', interruptItemPress);
+document.addEventListener('visibilitychange', e => {
+  if (document.hidden) interruptItemPress(e);
+});
 
 function findRoomForPos(x, y) {
   if (!B || !B.rooms || !B.rooms.length) return null;
@@ -3781,7 +3897,7 @@ function dropBagItemToGround(uid) {
   const gl = dropLoot(B.px + spread, B.py, removed.lootId, { noAuto: true });
   bagSelUid = null;
   bagSelGroundId = gl.id;
-  bagConfirmFuseUid = null;
+
   SFX.loot();
   showToast(`📤 已将【${cfg.name}】放到脚下地面（不会消失，可随时拖回！）`);
   refreshBattleHud();
@@ -3929,7 +4045,7 @@ function packBigRedsNow() {
   const r = B.bag.packBigRedsToSafeBox();
   if (groundRedCount > 0 || r.moved > 0) SFX.levelUp();
   const msg = groundRedCount > 0
-    ? `🔴 已将脚下 ${groundRedCount} 件大红吸入并护入安全魔匣！${r.moved > 0 ? `（另保护包内 ${r.moved} 件）` : ''}`
+    ? `🔴 已拾取脚下 ${groundRedCount} 件大红！${r.moved > 0 ? `（另保护包内 ${r.moved} 件）` : ''}`
     : r.msg;
   showToast(msg);
   refreshBattleHud();
@@ -3950,7 +4066,7 @@ function openBagModal() {
     bagSelUid = B.bag.items[0]?.uid || null;
   }
   if (!bagSelUid && !bagSelGroundId && nearLoots.length > 0) bagSelGroundId = nearLoots[0].id;
-  bagConfirmFuseUid = null;
+
   renderBagModal();
 }
 
@@ -3964,6 +4080,7 @@ function bagIcon(cfg,size) {
 
 function renderBagModal() {
   cancelBagDrag();
+  document.querySelector('#toast.red-hint')?.classList.remove('show');
   const bag = B.bag;
   const nearLoots = getNearbyGroundLoots();
   const farCount = Math.max(0, B.loots.length - nearLoots.length);
@@ -4024,12 +4141,11 @@ function renderBagModal() {
   if (sel) {
     const cfg = byLoot(sel.lootId); let matchWid = null;
     if (cfg.isBigRed && cfg.fuseWeaponId) { if (cfg.fuseWeaponId === 'ALL' && eqIds.length > 0) matchWid = eqIds[0]; else if (eqIds.includes(cfg.fuseWeaponId)) matchWid = cfg.fuseWeaponId; }
-    const isConf = bagConfirmFuseUid === sel.uid;
     detail = itemDetail(cfg,sel.w,sel.h,`
       <button class="v3-action" onclick="showToast(B.bag.toggleSafe('${sel.uid}').msg);renderBagModal()">${sel.inSafeBox?'移出魔匣':'放入魔匣'}</button>
       ${sel.w!==sel.h?`<button class="v3-action" onclick="showToast(B.bag.rotateItem('${sel.uid}').msg);renderBagModal()">旋转</button>`:''}
       <button class="v3-action" onclick="dropBagItemToGround('${sel.uid}')">放到地面</button>
-      ${cfg.isBigRed?`<button class="v3-action ${matchWid?'danger':'muted'}" onclick="bagTryFuse('${sel.uid}','${matchWid||''}')">${!matchWid?'需装备对应武器':isConf?'再次点击确认觉醒':'局内融合'}</button>`:''}
+      ${cfg.isBigRed?`<button class="v3-action ${matchWid?'danger':'muted'}" onclick="bagTryFuse('${sel.uid}','${matchWid||''}')">${matchWid?'局内融合':treeHeartFusionLimit(sel.lootId)?'本局无法融合':'需装备对应武器'}</button>`:''}
     `);
   } else if (selGround) {
     const cfg = byLoot(selGround.lootId);
@@ -4062,13 +4178,13 @@ function renderBagModal() {
   openModal(`
     <section class="armory pack-menu">
       <div class="pack-head">
-        <h3>探险背包</h3><div class="pack-worth">总估值${firstUI?firstUI.icon('coin'):'<i class="v3-icon"></i>'}<b>${firstUI?firstUI.full(vb.totalVal):fmtGold(vb.totalVal)}</b></div>
+        <h3>探险背包</h3><div class="pack-worth">总估值${firstUI?firstUI.icon('coin'):'<i class="v3-icon"></i>'}<b>${firstUI?firstUI.full(vb.totalVal):vb.totalVal.toLocaleString()}</b></div>
         <button class="pack-close" aria-label="关闭背包" onclick="closeModal();B.paused=false;refreshBattleHud()"></button>
       </div>
-      <div class="pack-progress">${firstUI?'预计带出':'单局带出'} <b>${firstUI ? firstUI.full(projGold)+' / '+firstUI.full(B.ch.conquestGoldGoal) : fmtGold(projGold)+'/'+fmtGold(B.ch.conquestGoldGoal)}</b><span><i style="width:${goalPct}%"></i></span>${projGold>=B.ch.conquestGoldGoal?(firstUI?'撤离达标':'活撤达标'):goalPct+'%'}</div>
+      <div class="pack-progress">预计带出 <b>${firstUI ? firstUI.full(projGold)+' / '+firstUI.full(B.ch.conquestGoldGoal) : projGold.toLocaleString()+'/'+B.ch.conquestGoldGoal.toLocaleString()}</b><span><i style="width:${goalPct}%"></i></span>${projGold>=B.ch.conquestGoldGoal?'待撤离':goalPct+'%'}</div>
       ${fuseReadyItem ? `<div class="pack-tray-line">
         <b>${byLoot(fuseReadyItem.lootId).name} · 可融合</b>
-        <button class="v3-action danger" onclick="bagSelUid='${fuseReadyItem.uid}';bagSelGroundId=null;bagTryFuse('${fuseReadyItem.uid}','${fuseReadyWid}')">${bagConfirmFuseUid===fuseReadyItem.uid?'确认吞噬':'立即融合'}</button>
+        <button class="v3-action danger" onclick="bagSelUid='${fuseReadyItem.uid}';bagSelGroundId=null;bagTryFuse('${fuseReadyItem.uid}','${fuseReadyWid}')">立即融合</button>
       </div>` : ''}
       <div class="pack-grids">
         <div>
@@ -4108,7 +4224,7 @@ function selectBagItem(uid) {
   if (bagJustDragged) { bagJustDragged = false; return; }
   if (!B || currentModalType !== 'bag') return;
   if (bagSelUid === uid && bagSelGroundId === null) return;
-  bagSelUid = uid; bagSelGroundId = null; bagConfirmFuseUid = null;
+  bagSelUid = uid; bagSelGroundId = null;
   renderBagModal();
 }
 function selectGroundChip(gid) {
@@ -4116,12 +4232,12 @@ function selectGroundChip(gid) {
   if (!B || currentModalType !== 'bag') return;
   const numId = Number(gid);
   if (bagSelGroundId === numId && bagSelUid === null) return;
-  bagSelGroundId = numId; bagSelUid = null; bagConfirmFuseUid = null;
+  bagSelGroundId = numId; bagSelUid = null;
   renderBagModal();
 }
 
 function startBagDrag(e, kind, idStr) {
-  if (!B || currentModalType !== 'bag') return;
+  if (!B || currentModalType !== 'bag' || !e.isPrimary) return;
   if (e.button !== undefined && e.button !== 0) return;
   cancelBagDrag();
   let lootId, w, h, uid = null, groundId = null;
@@ -4136,13 +4252,15 @@ function startBagDrag(e, kind, idStr) {
     const cfg = byLoot(lootId); w = cfg.w; h = cfg.h;
   }
   bagDrag = {
-    kind, uid, groundId, lootId, w, h,
+    kind, uid, groundId, lootId, w, h, pointerId: e.pointerId,
     startX: e.clientX, startY: e.clientY, curX: e.clientX, curY: e.clientY,
     active: false, ghostEl: null, srcEl: e.currentTarget, target: null
   };
+  // 拖动期间固定提示条预留的高度，避免提示消失时地面丢弃区移出指下。
+  const layer = itemPanel.parentElement;
+  layer.style.paddingTop = getComputedStyle(layer).paddingTop;
   window.addEventListener('pointermove', onBagDragMove);
   window.addEventListener('pointerup', onBagDragEnd);
-  window.addEventListener('pointercancel', onBagDragEnd);
 }
 
 function updateBagGhostAppearance() {
@@ -4233,7 +4351,7 @@ function evaluateBagDragTarget(clientX, clientY) {
 }
 
 function onBagDragMove(e) {
-  if (!bagDrag) return;
+  if (!bagDrag || e.pointerId !== bagDrag.pointerId) return;
   bagDrag.curX = e.clientX; bagDrag.curY = e.clientY;
   if (!bagDrag.active) {
     if (Math.hypot(e.clientX - bagDrag.startX, e.clientY - bagDrag.startY) < 10) return;
@@ -4251,14 +4369,15 @@ function onBagDragMove(e) {
   evaluateBagDragTarget(e.clientX, e.clientY);
 }
 
-function onBagDragEnd() {
-  if (!bagDrag) return;
+function onBagDragEnd(e) {
+  if (!bagDrag || e.pointerId !== bagDrag.pointerId) return;
   const d = bagDrag;
   cancelBagDrag();
+  if (!B || currentModalType !== 'bag') return;
   if (!d.active) {
     // 短按视为选中该物品
-    if (d.kind === 'bag') { bagSelUid = d.uid; bagSelGroundId = null; bagConfirmFuseUid = null; }
-    else { bagSelGroundId = d.groundId; bagSelUid = null; bagConfirmFuseUid = null; }
+    if (d.kind === 'bag') { bagSelUid = d.uid; bagSelGroundId = null; }
+    else { bagSelGroundId = d.groundId; bagSelUid = null; }
     renderBagModal();
     return;
   }
@@ -4291,9 +4410,9 @@ function onBagDragEnd() {
 function cancelBagDrag() {
   window.removeEventListener('pointermove', onBagDragMove);
   window.removeEventListener('pointerup', onBagDragEnd);
-  window.removeEventListener('pointercancel', onBagDragEnd);
   clearBagDragPreviews();
   if (bagDrag) {
+    itemPanel.parentElement.style.removeProperty('padding-top');
     if (bagDrag.ghostEl && bagDrag.ghostEl.parentNode) bagDrag.ghostEl.parentNode.removeChild(bagDrag.ghostEl);
     if (bagDrag.srcEl) bagDrag.srcEl.classList.remove('dragging');
     bagDrag = null;
@@ -4301,9 +4420,14 @@ function cancelBagDrag() {
 }
 
 function bagTryFuse(uid, wid) {
-  if (!wid) { showToast('需先装备对应武器，或回星门带回学院神铸！'); return; }
-  if (bagConfirmFuseUid !== uid) { bagConfirmFuseUid = uid; showToast('防误触：再次点击确认当场吞噬大红觉醒！'); renderBagModal(); return; }
-  const it = B.bag.items.find(i => i.uid === uid); closeModal(); if (it) executeFusion(it, wid);
+  const inst = B.bag.items.find(i => i.uid === uid);
+  if (!inst) return;
+  if (!wid) {
+    const limit = treeHeartFusionLimit(inst.lootId);
+    showToast(limit ? limit + '，可带回学院神铸' : '本局装备' + byWeapon(byLoot(inst.lootId).fuseWeaponId).name + '后可融合');
+    return;
+  }
+  confirmFusion(inst, wid, renderBagModal);
 }
 
 // ---------- 2D 平台物理、跳跃/二段跳/翻滚、传送石碑与地牢交互 ----------
@@ -4449,6 +4573,7 @@ function hitCrackedWall(cw, dmg = 1) {
     }
     const secRm = B.rooms.find(r => r.id === cw.secretRoomId);
     if (secRm) { secRm.hidden = false; }
+    B.terrain = null;
     B.shake = 0.35; SFX.bigRed();
     for (let k = 0; k < 16; k++) B.particles.push({ x: cw.x + (Math.random()-0.5)*40, y: cw.y - 20 - Math.random()*70, vx: (Math.random()-0.5)*220, vy: -60 - Math.random()*130, col: k%2===0?'#fde047':'#c084fc', life: 0.55 });
     B.floats.push({ x: cw.x, y: cw.y - 84, text: '💥 秘隐暗室开启!', col: '#fde047', life: 1.2 });
@@ -4486,6 +4611,7 @@ function tryJump() {
 function executeJumpIfReady() {
   if (!B || B.jumpBuf <= 0) return;
   if (B.onGround || B.coyote > 0) {
+    B.guide.jumped = true;
     B.vy = JUMP_V; B.onGround = false; B.coyote = 0; B.jumpsLeft = 1; B.jumpBuf = 0;
     SFX.shoot();
     for (let k = 0; k < 5; k++) B.particles.push({ x: B.px + (Math.random()-0.5)*18, y: B.py - 4, vx: (Math.random()-0.5)*90, vy: -20 - Math.random()*50, col: '#d6ccbe', life: 0.28 });
@@ -4540,6 +4666,7 @@ function tryDropThrough() {
     const hitOff = probes.find(dx => isPlat(Math.floor((B.px + dx) / TILE), footTy));
     if (hitOff !== undefined) {
       if (hitOff !== 0) B.px += hitOff * 0.45;
+      B.guide.dropped = true;
       B.py += 4; B.onGround = false; B.vy = Math.max(B.vy, 110);
     }
   } else {
@@ -4653,6 +4780,7 @@ function warpToRune(runeId) {
   B.px = r.x; B.py = r.y; B.vx = 0; B.vy = 0; B.onGround = true; B.jumpsLeft = 2;
   if (B.ally) { B.ally.x = B.px - 36; B.ally.y = B.py; B.ally.vy = 0; }
   B.invuln = Math.max(B.invuln, 1.0);
+  if (firstUI) moonlitGallery.arrive();
   B.paused = false;
   SFX.warp();
   for (let k = 0; k < 14; k++) B.particles.push({ x: B.px, y: B.py - 28, vx: (Math.random()-0.5)*180, vy: (Math.random()-0.5)*180, col: '#38bdf8', life: 0.45 });
@@ -4718,10 +4846,10 @@ function completeArenaTrial() {
   B.props.push({ id: B.nextId++, x: tr.x, y: tr.y, kind: 'golden_reliquary', opened: false, prog: 0, dur: 0.45, highRed: true, roomId: tr.roomId });
   SFX.levelUp(); B.shake = 0.28;
   emitSkillFx({ x: tr.x, y: tr.y - 30, r: 190, dir: 1, full: true, col: '#fde047', life: 0.45, max: 0.45 });
-  B.floats.push({ x: tr.x, y: tr.y - 90, text: '🏆 角斗试炼通关·高红圣匣降临!', col: '#fde047', life: 1.4 });
+  B.floats.push({ x: tr.x, y: tr.y - 90, text: '🏆 角斗厅胜利·高红圣匣降临!', col: '#fde047', life: 1.4 });
   if (B.ch.id === 1) moonlitGallery.completed(tr,B.props.at(-1));
   awakenExtractGates('血封角斗厅通关');
-  showToast('🏆 血封角斗厅试炼通关！+100 魔尘、高红黄金圣匣降临，并获 1 次三选一！');
+  showToast('🏆 血封角斗厅胜利！+100 魔尘、高红黄金圣匣降临，并获 1 次三选一！');
   triggerLevelChoice();
 }
 function getContextTarget() {
@@ -5135,10 +5263,10 @@ function damageEnemy(e, dmg, col, srcType = '', srcX = undefined, visualSource =
       B.bossKilled = true; SFX.bigRed();
       const bossRedRate = (0.14 + B.ch.id * 0.018) * (B.isNightmare ? 1.38 : 1) * (B.isCoop ? 1.15 : 1) * (1 + (B.codexRedRatePct || 0));
       if (Math.random() < bossRedRate) {
-        if(!firstUI)showToast(`🏆 斩杀顶域Boss【${e.name}】！惊爆本章独占大红！`);
+        if(!firstUI)showToast(`领主掉落本章大红，成功撤离才计入试炼`);
         dropLoot(e.x, e.y, pickChapterBigRed());
       } else {
-        if(!firstUI)showToast(`🏆 斩杀顶域Boss【${e.name}】！爆出本章双份传说珍宝！`);
+        if(!firstUI)showToast(`领主掉落两件传说珍宝，成功撤离才计入试炼`);
         dropLoot(e.x - 16, e.y, getChapterLootByRarity(B.ch.id, 'gold'));
         dropLoot(e.x + 12, e.y, getChapterLootByRarity(B.ch.id, 'gold'));
       }
@@ -6167,7 +6295,7 @@ function stepBattle(dt) {
           if (B.blCards && B.blCards.blc_shadow_2) B.manaDust += 25;
           B.floats.push({ x: B.px, y: B.py - 68, text: B.blCards?.blc_shadow_2 ? '💨幽冥疾风+25魔尘!' : '💨影步疾风·翻滚刷新!', col: '#d8b4fe', life: 0.75 });
         }
-        if ((SAVE.onboardingStep || 0) === 1) {
+        if (SAVE.onboardingStep === 1 && pr.kind === 'golden_reliquary') {
           const ob = advanceOnboarding(2);
           if (ob.rewardMsg) showToast(ob.rewardMsg);
         }
@@ -6186,7 +6314,7 @@ function stepBattle(dt) {
           B.floats.push({ x: pr.x, y: pr.y - 84, text: `☠️深渊血咒·杀${reqKills}怪解咒!`, col: '#ff3b4e', life: 1.4 });
           showToast(`☠️ 开启【诅咒圣匣】！爆出本章重宝！深渊血咒降临：需无伤击杀 ${B.curseKillsLeft} 只魔怪解咒！`);
         }
-        else if (pr.guaranteedFirstRun) {
+        else if (pr.guaranteedFirstRun && !SAVE.tutorialHeartClaimed) {
           dropLoot(pr.x, pr.y, pickChapterBigRed());
           dropLoot(pr.x + 24, pr.y, getChapterLootByRarity(B.ch.id, 'gold'));
         } else {
@@ -6220,6 +6348,7 @@ function stepBattle(dt) {
     } else pr.prog = Math.max(0, pr.prog - dt);
   }
   for (let i = B.loots.length - 1; i >= 0; i--) {
+    if (B.paused) break; // 升级和首拾双选分帧处理，避免弹窗互相覆盖。
     const gl = B.loots[i]; gl.bob += dt * 4;
     if (gl.noAuto) continue; // 玩家手动丢到地面的物品不自动吸回，防止再次占格；可在背包「附近地面」随时拖回
     if (Math.hypot(gl.x - B.px, gl.y - B.py) < 40) {
@@ -6296,7 +6425,7 @@ function stepBattle(dt) {
         B.ambush.clearedGateIds.push(B.ambush.gateId);
         const ambushBonus = Math.round(B.bag.totalVal() * 0.15);
         B.bonusGold += ambushBonus;
-        finishBattle(true, `🛡️ 血战击退星门伏击！携暗黑大红荣归魔法学院（守门赏金 +${fmtGold(ambushBonus)}金）！`);
+        finishBattle(true, `击退伏击 · 含守门赏金 +${ambushBonus.toLocaleString()} 金`);
         return;
       }
     } else {
@@ -6333,6 +6462,51 @@ function visibleHudBoss() {
   return boss && Math.hypot(boss.x - B.px, boss.y - B.py) < 620 ? boss : null;
 }
 
+function battleGuide(bossVisible) {
+  if (B.ch.id !== 1 || SAVE.onboardingDismissed || (SAVE.onboardingStep >= 4 && !SAVE.reviewGuide) ||
+      B.ended || bossVisible || B.ambush.active || B.extractProg > 0 || B.escapeTimer > 0 || B.arenaTrial) return '';
+  const guide = B.guide;
+  const elapsed = B.ch.durationSec - B.remainSec;
+  const red = B.bag.items.find(it => it.lootId === 'red_tree_heart');
+  const chest = B.props.find(p => p.guaranteedFirstRun && !p.opened);
+  if (red && !red.inSafeBox) return '打开背包，将树心放入魔匣';
+  if (B.bossKilled) return '领主已击败，成功撤离才计入试炼';
+  if (!red && B.loots.some(gl => gl.lootId === 'red_tree_heart') && getNearbyGroundLoots().some(gl => gl.lootId === 'red_tree_heart'))
+    return '附近有树心，打开背包拾取';
+  if (!red && !SAVE.tutorialHeartClaimed && chest) {
+    if (Math.abs(B.px - guide.startX) >= 12) guide.moved = true;
+    if (!guide.moved && !guide.jumped && !guide.dropped && elapsed < 4) return '左右移动，靠近敌人自动攻击';
+    const dx = chest.x - B.px, dy = chest.y - B.py;
+    if (chest.prog > 0 && Math.hypot(dx, dy) < 46) return '正在开匣，留在圣匣旁';
+    // 在入口按相邻房间的方位引路，起跳时不把横向通道误判为下行竖井。
+    const room = findRoomForPos(B.px, B.py);
+    const target = B.rooms[chest.roomId];
+    if ((room?.id === 0 && target.gx !== room.gx) || (Math.abs(dx) > 80 && Math.abs(dy) < 80))
+      return dx > 0 ? '向右探索，寻找黄金圣匣' : '向左探索，寻找黄金圣匣';
+    if (dy >= 80 && B.onGround && room?.id === 0 && !isVaultSealed(chest.roomId)) {
+      const shaft = B.corridors.find(c => c.aId === room.id && c.bId === chest.roomId);
+      if (shaft) {
+        const tx = Math.floor(B.px / TILE);
+        if (tx < shaft.x0) return '向右走到薄台，圣匣在下方';
+        if (tx >= shaft.x0 + shaft.w) return '向左走到薄台，圣匣在下方';
+        if (!guide.dropped && elapsed < 9 && isPlat(tx, Math.floor(B.py / TILE))) return '圣匣在下方，按 ↓ 下穿平台';
+      }
+    }
+    if (dy <= -80 && !guide.jumped && elapsed < 9) return '向上找黄金圣匣，空中可再跳一次';
+    if (Math.abs(dy) >= 80) return dy > 0 ? '向下探索，寻找黄金圣匣' : '向上探索，寻找黄金圣匣';
+    return '靠近黄金圣匣，自动开匣';
+  }
+  if (!B.bag.items.length) return guide.fused ? '已融合，继续战斗并搜集战利品' : '探索秘境，搜集战利品';
+  if (!B.gateCharged) return '星门休眠，进入第二波自动唤醒';
+  const atEntrance = findNearRune(90)?.roomId === 0;
+  if (red) return atEntrance ? '走进星门光圈，携红守三波' : '点地图回入口，携红撤离需守三波';
+  if (B.bossSpawned) return '领主已苏醒，可前往王座挑战';
+  if (B.bossSealsBroken) return '继续寻找血印，或从星门撤离';
+  if (atEntrance) return '走进星门光圈，带出战利品';
+  if (B.bag.totalVal()+B.bonusGold >= B.ch.conquestGoldGoal) return '估值已够，点地图回入口撤离';
+  return '继续探索，或点地图传回入口撤离';
+}
+
 function refreshBattleHud() {
   if (!B) return;
   const remaining = Math.max(0,B.remainSec);
@@ -6350,7 +6524,7 @@ function refreshBattleHud() {
   hud('hud-phase',firstUI ? wv.name : `W${wv.stage} · ${wv.name}`);
   hud('hud-area',(B.currentRoomName || B.ch.name)+' · '+dTierHud.shortTag.slice(-2));
   hud('hud-resources',`符石 ${B.runestones}　魔尘 ${B.manaDust}`);
-  hud('hud-seal-count',firstUI&&B.bossKilled?'已击败':B.bossSpawned?'已苏醒':B.bossSealsBroken+'/'+B.bossSealsTotal);
+  hud('hud-seal-count',B.bossKilled?'待撤离':B.bossSpawned?'已苏醒':B.bossSealsBroken+'/'+B.bossSealsTotal);
   hud('hud-hp',Math.max(0,Math.round(B.hp))+' / '+B.maxHp);
   document.getElementById('hud-hp-fill').style.width = `${Math.max(0, B.hp/B.maxHp*100)}%`;
   if(firstUI)firstUI.combatArt.vitals(heroStates.reaction(B));
@@ -6533,25 +6707,17 @@ function refreshBattleHud() {
       compEl.textContent = B.bag.items.length > 0 ? (carry.count > 0 ? `🚨 携红站入星门将触发守点伏击！` : `🌌 撤离点就在脚下！站立即可撤离`) : `🌌 ${bestG.name} · 摸1件宝即可撤离`;
     } else {
       compEl.style.borderColor = '#34d399'; compEl.style.color = '#a7f3d0';
-      compEl.textContent = `${bestG.name}　${arrow} ${meters} m · 地图传送`;
+      compEl.textContent = `${bestG.name}　${arrow} ${meters} m${B.ch.id === 1 && findNearRune(90)?.roomId === 0 ? '' : ' · 地图传送'}`;
     }
   }
 
   const obBar = document.getElementById('onboarding-battle-bar');
-  if (firstUI) firstUI.tutorial(obBar,bossHud?.style.display==='block');
-  else if (obBar) {
-    const st = SAVE.onboardingStep || 0;
-    if (!SAVE.onboardingDismissed && st >= 1 && st <= 3) {
-      const msgs = {
-        1: '🎓 <b>引导 2/5</b>：用 <b>A/D</b> 跑、<b>W</b> 二段跳、<b>Space</b> 翻滚，进前方房间开【黄金圣匣】(+500金)',
-        2: '🎓 <b>引导 3/5</b>：按 <b>B</b> 打开背包查看估值，点「🔴大红入匣」保护珍宝（阵亡不掉）',
-        3: '🎓 <b>引导 4/5</b>：沿【撤离罗盘】或按 <b>M</b> 传回【归途星门】站圈撤离（+1,500金）'
-      };
-      obBar.style.display = 'block';
-      obBar.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:6px"><span>${msgs[st]}</span><span style="color:#94a3b8;cursor:pointer;white-space:nowrap" onclick="dismissOnboarding()">跳过</span></div>`;
-    } else {
-      obBar.style.display = 'none';
-    }
+  const goal = battleGuide(bossHud?.style.display === 'block');
+  if (firstUI) firstUI.tutorial(obBar, goal);
+  else if (obBar && obBar.dataset.goal !== goal) {
+    obBar.dataset.goal = goal;
+    obBar.style.display = goal ? 'block' : 'none';
+    obBar.innerHTML = goal ? `<div style="display:flex;justify-content:space-between;align-items:center;gap:6px"><span>${goal}</span><button class="pill-btn" onclick="dismissOnboarding()">跳过</button></div>` : '';
   }
 
   const ctxBtn = document.getElementById('btn-context');
@@ -6603,6 +6769,7 @@ function finishBattle(success, reason) {
   const newMilestone = CODEX_MILESTONES.find(m => prevCodexCnt < m.count && SAVE.codexUnlocked.length >= m.count) || null;
   if (newMilestone && !SAVE.activeTitleId) SAVE.activeTitleId = newMilestone.id;
   SAVE.gold += soldGold; SAVE.isFirstRun = false;
+  if (success && B.ch.id === 1) SAVE.reviewGuide = false;
   if (success) SAVE.totalExtractions = (SAVE.totalExtractions || 0) + 1;
   const obRet = (success && (SAVE.onboardingStep || 0) < 4) ? advanceOnboarding(4) : { advanced: false, rewardMsg: '' };
   let firstClear=false, nextUnl=false, safeBoxUpgradedTier=null;
@@ -6631,38 +6798,40 @@ function finishBattle(success, reason) {
     if (SAVE.unlockedChapterMax < Math.min(CHAPTERS.length, B.ch.id + 1)) { SAVE.unlockedChapterMax = Math.min(CHAPTERS.length, B.ch.id + 1); nextUnl = true; }
   }
   const doneTrialsAfter = ((chProg.bestRunVal || 0) >= B.ch.conquestGoldGoal ? 1 : 0) + (chProg.bossKilled ? 1 : 0) + (chProg.redExtracted ? 1 : 0);
-  const failBossWarn = (!success && B.bossKilled) ? `<div style="color:#fbbf24">⚠️ 虽斩杀领主【${B.ch.bossName}】，但撤离失败未能生还，【斩领主活撤】未计入！</div>` : '';
-  const failRedWarn = (!success && chapterReds > 0) ? `<div style="color:#fbbf24">⚠️ 专属大红已由魔匣保住，但未成功活着撤离，【携大红活撤】未计入！</div>` : '';
+  const failBossWarn = (!success && B.bossKilled) ? `<div style="color:#fbbf24">击败领主但未撤离，试炼进度不变</div>` : '';
+  const failRedWarn = (!success && chapterReds > 0) ? `<div style="color:#fbbf24">魔匣保留的大红不计入试炼</div>` : '';
   persist(); window._lostCache = lost;
+  clearTimeout(toastTimer);
+  document.getElementById('toast').classList.remove('show');
   if (firstUI) return firstUI.result({gold:SAVE.gold-goldBefore,success,reason,totalVal,soldGold,reds,unids,kept,lost,chProg,doneTrialsAfter,firstClear,newMilestone,obRet,safeBoxUpgradedTier,nextUnl});
   openModal(`
-    <h2 style="text-align:center;color:${success?'#f7d277':'#ff788e'}">${success?'🌌 星门归来 · 满载而归！':'💀 陨落深渊 · 撤离失败'}</h2>
+    <h2 style="text-align:center;color:${success?'#f7d277':'#ff788e'}">${success?'撤离成功':'撤离失败'}</h2>
     <div class="settlement" style="margin:10px 0;background:#1c1529;padding:12px;border-radius:12px;font-size:13px;line-height:1.8">
       <div>${reason}</div>
-      <div style="color:#f7d277">💰 获得金币 <b>+${fmtGold(soldGold)}</b> · ${success?"带出":"保留"}总值 ${fmtGold(totalVal)}</div>
+      <div style="color:#f7d277">💰 金币 <b>+${soldGold.toLocaleString()}</b>　<span style="white-space:nowrap">${success?"带出":"保留"}总值 ${totalVal.toLocaleString()}</span></div>
       <div style="color:#ff8ca0">🔴 ${success?"带出":"保留"}大红 <b>${reds} 件</b>${reds ? " · 可用于永久神铸" : ""}</div>
       <div style="color:#c084fc">🎁 第${B.ch.id}章未鉴定匣 <b>${unids} 个</b></div>
       <div style="margin-top:6px;padding:6px 8px;border-radius:8px;background:#140f21;border:1px solid #4c2d73;font-size:11.5px;line-height:1.6">
-        <div style="color:#fde047;font-weight:900">⚔️ 第${B.ch.id}章征服试炼 ${doneTrialsAfter}/3 · 仅活撤计入</div>
-        <div style="color:${(chProg.bestRunVal||0)>=B.ch.conquestGoldGoal?'#6ee7b7':'#f1eadc'}">${(chProg.bestRunVal||0)>=B.ch.conquestGoldGoal?'✅':'💰'} 单局最高带出 <span style="white-space:nowrap">${fmtGold(chProg.bestRunVal||0)} / ${fmtGold(B.ch.conquestGoldGoal)}</span></div>
+        <div style="color:#fde047;font-weight:900">试炼 ${doneTrialsAfter}/3 · ${!success?'本局不计':doneTrialsAfter===3?'本章已通关':'可分局完成'}</div>
+        <div style="color:${(chProg.bestRunVal||0)>=B.ch.conquestGoldGoal?'#6ee7b7':'#f1eadc'}">${(chProg.bestRunVal||0)>=B.ch.conquestGoldGoal?'✅':'💰'} 单局最高带出 <span style="white-space:nowrap">${(chProg.bestRunVal||0).toLocaleString()} / ${B.ch.conquestGoldGoal.toLocaleString()}</span></div>
         <div style="color:${chProg.bossKilled?'#6ee7b7':'#fca5a5'}">${chProg.bossKilled?'✅':'👹'} 击败${B.ch.bossName}后撤离 · ${chProg.bossKilled?'已达成':'未完成'}</div>
         <div style="color:${chProg.redExtracted?'#6ee7b7':'#ff8ca0'}">${chProg.redExtracted?'✅':'🔴'} 携本章大红撤离 · ${chProg.redExtracted?'已达成':'未完成'}</div>
         ${failBossWarn}${failRedWarn}
       </div>
-      ${firstClear?`<div style="color:#3ec98e;font-weight:800">🎉 首通奖励：+${fmtGold(B.ch.firstClearRewardGold)}金 + ${B.ch.firstClearRewardDiamond}💎！</div>`:''}
+      ${firstClear?`<div style="color:#3ec98e;font-weight:800">🎉 首通奖励 +${B.ch.firstClearRewardGold.toLocaleString()}金 + ${B.ch.firstClearRewardDiamond}💎</div>`:''}
       ${newMilestone?`<div style="color:#fde047;font-weight:900">🎖️ 解锁图鉴里程碑：【${newMilestone.badge} ${newMilestone.title}】(${newMilestone.bonusDesc})！</div>`:''}
       ${obRet.advanced?`<div style="color:#6ee7b7;font-weight:800">${obRet.rewardMsg}</div>`:''}
       ${safeBoxUpgradedTier?`<div style="color:#6ee7b7;font-weight:900">🔒 闯关解锁：安全魔匣免费升级至 Lv.${safeBoxUpgradedTier.lv} (${safeBoxUpgradedTier.cols}×${safeBoxUpgradedTier.rows} · ${safeBoxUpgradedTier.cols*safeBoxUpgradedTier.rows}格)！</div>`:''}
       ${nextUnl?`<div style="color:#59bfff;font-weight:800">🔓 已解锁第 ${B.ch.id+1} 章新秘境！</div>`:''}
-      ${!success?`<div style="color:#6ee7b7;font-size:12px;margin-top:4px">🛡️ 安全魔匣保住 ${kept.length} 件；所有武器与【神铸】永不掉落！</div>`:''}
+      ${!success?`<div style="color:#6ee7b7;font-size:12px;margin-top:4px">🛡️ 魔匣保留 ${kept.length} 件 · 遗失 ${lost.length} 件</div>`:''}
     </div>
-    ${!success&&lost.length>0?`<div class="btn coop" style="margin-bottom:8px" onclick="doAdRescue()">✨ 圣光抢救：保住最贵 1 件物品 (激励)</div>`:''}
+    ${!success&&lost.length>0?`<div class="btn coop" style="margin-bottom:8px" onclick="doAdRescue()">抢救最贵 1 件，不复活（激励）</div>`:''}
     <div class="btn primary" onclick="closeModal();B=null;showAcademy()">🏰 返回秘法学院</div>
   `, !success);
 }
 function doAdRescue() {
   const lost=(window._lostCache||[]).sort((a,b)=>byLoot(b.lootId).value-byLoot(a.lootId).value);
-  if(lost.length>0){ const p=byLoot(lost[0].lootId); if(p.isBigRed){SAVE.warehouse[p.id]=(SAVE.warehouse[p.id]||0)+1;if(!SAVE.codexUnlocked.includes(p.id))SAVE.codexUnlocked.push(p.id);}else if(p.isUnidentified){addUnidChest(B.ch.id, 1);}else SAVE.gold+=p.value; persist(); showToast(`✨ 圣光抢救成功！保住了【${p.name}】！`); }
+  if(lost.length>0){ const p=byLoot(lost[0].lootId); if(p.isBigRed){SAVE.warehouse[p.id]=(SAVE.warehouse[p.id]||0)+1;if(!SAVE.codexUnlocked.includes(p.id))SAVE.codexUnlocked.push(p.id);}else if(p.isUnidentified){addUnidChest(B.ch.id, 1);}else SAVE.gold+=p.value; persist(); showToast(`已找回${p.name}`); }
   closeModal(); B=null; showAcademy();
 }
 
@@ -7312,7 +7481,7 @@ function createHeroMotion(c) {
       respond(q,id,age,reaction.side*dir,standing?reaction.mode:'hit')
     }
     at(vec(x,y),0,scale*dir,scale);
-    if(b.stealth>0)c.globalAlpha*=.47;
+    if(b.stealth>0)c.globalAlpha*=firstUI && b.ambush.active ? .73 : .47;
     if(b.onGround)ellipse(0,0,146,22,'#100b1a87');
     if(id===3){c.beginPath();c.rect(-600,-800,1200,804);c.clip()}
     character(id,t,q,true,other);
@@ -9676,7 +9845,7 @@ function drawLootIcon(ctx,c,col,sx,gy,rImg){
   }
 }
 
-// 第一章 · 月光林廊。V3 拱窗远景与 V2 透明拆件共用图集，坐标一律以原图像素计。
+// 第一章 · 月光林廊。竖屏月夜底图独立取景，交互物继续沿用原图集。
 function createMoonlitGallery(c) {
   let sheet, now, gateStart, charged, session;
   const openedAt = new WeakMap();
@@ -9689,112 +9858,38 @@ function createMoonlitGallery(c) {
     c.save(); c.globalAlpha*=strength; c.fillStyle=g;
     c.fillRect(x-r,y-r,r*2,r*2); c.restore();
   }
-  function sky(img,w,h,time) {
+  function sky(img,w,h,time,viewX,viewY) {
     sheet=img; now=firstUI?clock():time; beginsFrame();
     // 只在本局由休眠切换到唤醒时展开光幕，读档和移入视野时不重播。
     if (session!==B.grid) { session=B.grid; charged=B.gateCharged; gateStart=-Infinity; }
     if (!charged && B.gateCharged) gateStart=now;
     charged=B.gateCharged;
-    const dx=Math.sin(B.camX/370), dy=Math.sin(B.camY/315);
-    const cx=w*.5, cy=h*.56-100-8*dy;
-    const span=Math.max(w+110,500);
+    // 统一竖屏画布。远景整体等比取景，月光落在中段，镜头偏移不跟随受击震动。
+    const scene=getSprite('forest_scene'), cx=w*.5, cy=h*.55;
     c.save();
-    c.fillStyle='#0d2638'; c.fillRect(0,0,w,h);
-    // 雾林从画面两侧延伸，中央留出原画的月牙和桥。各层独立随镜头偏移。
-    stamp(499,118,123,190,cx-span/2-8*dx,cy-214,span,496);
-    stamp(4,4,362,486,cx-139-14*dx,cy-171-5*dy,252,338);
-    stamp(742,111,234,199,cx-262-26*dx,cy-186-14*dy,482,377);
-    const shade=c.createLinearGradient(0,cy-210,0,cy+240);
-    shade.addColorStop(0,'#081828'); shade.addColorStop(.25,'rgba(8,27,42,.08)');
-    shade.addColorStop(.46,'rgba(24,68,87,.04)'); shade.addColorStop(.70,'rgba(10,33,51,.32)');
-    shade.addColorStop(1,'#0a1c2d'); c.fillStyle=shade; c.fillRect(0,0,w,h);
-    const rim=c.createRadialGradient(cx,cy,65,cx,cy,Math.max(w*.67,255));
-    rim.addColorStop(0,'transparent'); rim.addColorStop(1,'rgba(3,13,27,.72)');
-    c.fillStyle=rim; c.fillRect(0,0,w,h);
-    if (B.bloodMoon) { c.fillStyle=firstUI?'#640b2845':'rgba(102,4,29,.33)'; c.fillRect(0,0,w,h); }
-    // 薄雾只在拱窗远景流动，贴地的警戒色留给机关。
-    if(firstUI){
-      for(const s of [-1,1]){
-        c.save();
-        c.translate(cx+s*(w*.39+18*sin(now*.29+s))+18*dx,cy+s*53+7*sin(now*.38));
-        c.rotate(-.14);c.scale(1,.16);
-        glow(0,0,w*.64,B.bloodMoon?'#c783a4':'#a7e9fa',firstUI.combatArt.busy ? .07 : .17);
-        c.restore()
-      }
+    c.fillStyle='#071a2c'; c.fillRect(0,0,w,h);
+    if(scene) {
+      const size=Math.max(w*1.08/scene.naturalWidth,h*.94/scene.naturalHeight);
+      const sw=scene.naturalWidth*size, sh=scene.naturalHeight*size;
+      const dx=Math.sin(viewX/460)*w*.035, dy=Math.sin(viewY/370)*h*.018;
+      c.drawImage(scene,cx-sw/2-dx,cy-sh*.45-dy-Math.max(0,690-h)*.10,sw,sh);
     }
+    const shade=c.createLinearGradient(0,0,0,h);
+    shade.addColorStop(.16,'#071a2c');
+    shade.addColorStop(.38,'#07162d4f');
+    shade.addColorStop(.55,'#09243a47');
+    shade.addColorStop(.77,'#06172edb');
+    shade.addColorStop(1,'#060f21');
+    c.fillStyle=shade; c.fillRect(0,0,w,h);
+    if (B.bloodMoon) { c.fillStyle='#640b2859'; c.fillRect(0,0,w,h); }
+    // 只留少量缓慢的林间微光，战斗密集时主动淡出。
     c.fillStyle='#d2ffff';
-    for(let i=0;i<26;i++) {
+    for(let i=0;i<9;i++) {
       const x=(i*137.1+now*3+w)%w+6*Math.sin(now*.6+i);
-      const y=cy+173-(i*83+now*7)%336;
-      c.globalAlpha=(.28+.24*Math.sin(i*11+now*1.7))*(firstUI?.combatArt.busy ? .3 : 1);
-      c.fillRect(x,y,1.4,1.4);
+      const y=cy+153-(i*83+now*7)%306;
+      c.globalAlpha=(.34+.22*Math.sin(i*11+now*1.7))*(firstUI?.combatArt.busy ? .16 : 1);
+      c.fillRect(x,y,1.5,1.5);
     }
-    c.restore();
-  }
-
-  // 地形只读格值和四邻。先铺墙身再铺顶面，草叶和垂藤不参与碰撞。
-  function wall(tx,ty,x,y,cracked) {
-    const left=!isSolid(tx-1,ty),right=!isSolid(tx+1,ty);
-    const below=!isSolid(tx,ty+1),top=!isSolid(tx,ty-1);
-    c.fillStyle='#081727'; c.fillRect(x,y,TILE+.7,TILE+.7);
-    const edge=left||right||below||top||cracked;
-    c.globalAlpha=edge ? (top || cracked ? .82 : .63) : .14;
-    stamp(513,578,102,45,x,y,TILE+.5,TILE+.5);
-    c.globalAlpha=1;
-    if (left||right||below) {
-      c.fillStyle='#07191f';
-      if(left) c.fillRect(x,y,2,TILE);
-      if(right) c.fillRect(x+TILE-2,y,2,TILE);
-      if(below) c.fillRect(x,y+TILE-3,TILE,3);
-    }
-  }
-  function arch(x,y,deep) {
-    // 柱根渐隐在墙身内，不越过下方洞口。
-    c.save(); c.translate(x,y+19);
-    for (const dir of [1,-1]) {
-      c.save(); c.scale(dir,1);
-      stamp(1322,610,96,67,0,0,TILE*1.5,52);
-      if (deep) {
-        stamp(1323,638,8,26,0,49,6,42);
-        stamp(1408,659,10,12,54,49,6,42);
-      }
-      c.restore();
-    }
-    const end=deep?91:52;
-    const fade=c.createLinearGradient(0,21,0,end);
-    fade.addColorStop(0,'rgba(8,23,39,0)'); fade.addColorStop(1,'#081727');
-    c.fillStyle=fade; c.fillRect(-60,21,120,end-20);
-    c.restore();
-  }
-  function ledge(tx,ty,x,y,thin) {
-    const connects = n => thin ? isPlat(n,ty) : isSolid(n,ty)&&!isSolid(n,ty-1);
-    const left=!connects(tx-1), right=!connects(tx+1);
-    const n=(tx+ty*3)%3;
-    // 端头、长台拱肩均限制在实体格内，竖井与可穿越薄台下方始终留空。
-    if (!thin && !left && !right && tileAt(tx,ty+1)===1) {
-      // 连续三格才拼整拱，遇到空洞、内转角或裂纹墙立即断开。
-      if (tx%3===1 && tileAt(tx-1,ty+1)===1 && tileAt(tx+1,ty+1)===1 &&
-          tileAt(tx-1,ty)===1 && tileAt(tx+1,ty)===1) {
-        const deep=tileAt(tx-1,ty+2)===1 && tileAt(tx,ty+2)===1 && tileAt(tx+1,ty+2)===1;
-        arch(x+TILE/2,y,deep);
-      }
-    }
-    const u=thin ? (left?1113:right?1415:[1205,1307,1253][n])
-                 : (left?1102:right?1425:[1186,1315,1240][n]);
-    const v=thin?480:387, height=thin?46:77, scale=thin ? .53 : .52;
-    const dy=y-(thin?9:15)*scale;
-    if(left && right) {
-      stamp(u,v,40,height,x,dy,TILE/2+.35,height*scale);
-      stamp(thin?1455:1465,v,40,height,x+TILE/2,dy,TILE/2,height*scale);
-    } else {
-      stamp(u,v,80,height,x,dy,TILE+(right?0:.4),height*scale);
-    }
-  }
-  function foliage(w,h) {
-    c.save();
-    const dx=Math.sin(B.camX/135)*13,dy=Math.sin(B.camY/125)*11;
-    stamp(1265,111,238,111,-24-dx,-14-dy,w+48,Math.min(185,h*.25));
-    stamp(1265,241,238,69,-23-dx,h-201-dy,w+46,216);
     c.restore();
   }
 
@@ -9849,7 +9944,20 @@ function createMoonlitGallery(c) {
   // 波次唤醒和试炼结算先于 heroMotion.move。所有触发都以本次更新结束时的
   // 动作时钟为起点，让首个可见帧从 0 开始。暂停时 beginStep 不运行。
   let stepOwner,stepEnd;
-  function beginStep(dt){stepOwner=B.heroFx;stepEnd=clock()+dt}
+  // 传送后第一帧就显示石碑脚点。只抵消旧房间留下的镜头位移，
+  // 按原跟随速度衰减，不改 B.camX/Y、怪物索敌或守圈计时。
+  const arrivals=new WeakMap();
+  function arrive(){
+    arrivals.set(B,{x:B.px-B.camX,y:B.py-46-B.camY});
+  }
+  function beginStep(dt){
+    stepOwner=B.heroFx;stepEnd=clock()+dt;
+    const shift=arrivals.get(B);
+    if(!shift)return;
+    shift.x*=1-min(1,dt*7.5);
+    shift.y*=1-min(1,dt*6.5);
+    if(abs(shift.x)+abs(shift.y)<.01)arrivals.delete(B);
+  }
   function mark(p){openedAt.set(p,stepOwner===B.heroFx?stepEnd:clock())}
   function healing(p,dt){
     const now=clock(),last=springs.get(p);
@@ -10494,6 +10602,8 @@ function createMoonlitGallery(c) {
       const {k,p,x,y}=o,on=o===focused;
       if(p.opened)return;
       if(k==='rune'){
+        // 守圈时石碑交互仍保留在右下按钮。
+        if(firstUI&&B.ambush.active)return;
         const beside=labels.some(l=>l.gate&&abs(l.x-x)<l.w/2+42&&abs(l.y-y+103)<32);
         objectHint(p.active?'传送石碑':'未激活石碑',x,y-(beside||(!on&&badges.length)?68:91),on,p.active?'#a9edff':'#d2cfdc')
       }else if(k==='moon_spring'){
@@ -10501,6 +10611,7 @@ function createMoonlitGallery(c) {
         const full=B.hp>=B.maxHp&&Math.hypot(B.px-p.x,B.py-p.y)<52;
         const pct=p.healMax?Math.ceil(100*p.healLeft/p.healMax):100;
         if(firstUI){
+          if(B.ambush.active&&!healing&&!full)return;
           const name=healing?'回复中':full?'生命已满':'月光泉';
           objectHint(name+(pct<100?' '+pct+'%':''),x,y-57,false,'#aeffeb');
           return
@@ -10597,7 +10708,7 @@ function createMoonlitGallery(c) {
       }
     }
   }
-  return {targetRing,sky,wall,ledge,foliage,gate,rune,prop,front,hints,gateText,labels,monsterPlates,beginStep,mark,healing,message,
+  return {targetRing,sky,gate,rune,prop,front,hints,gateText,labels,monsterPlates,arrive,get arrival(){return arrivals.get(B)},beginStep,mark,healing,message,
     completed,beginReward,endReward,pickup,groundLoot,pickupLight,picked:f=>messages.get(f)?.drop,deferTag,groundTip,holdMessage};
 }
 const moonlitGallery=createMoonlitGallery(document.getElementById('game-canvas').getContext('2d'));
@@ -10720,10 +10831,10 @@ function createChapterOneMechanisms(c) {
     }
   }
   const eyeFace='M0 -34L28 -1L0 31L-28 -1Z';
-  function eyeHang(h,H){
-    // 站地时地面在 .56H + 46。仅调整悬链，侦测上界仍是 ceilY。
-    if(firstUI)return max(0,min(h-105,Math.ceil(h+154-H*.56)));
-    return max(0,min(72,Math.ceil(h+106-H*.56)))
+  function eyeHang(h,originY){
+    // 悬链、眼座及留白跟随绘制原点，侦测上界仍是 ceilY。
+    if(firstUI)return max(0,min(h-105,Math.ceil(h+154-originY)));
+    return max(0,min(72,Math.ceil(h+106-originY)))
   }
   function scan(tr,dx,h){
     const hidden=B.stealth>0;
@@ -10741,11 +10852,11 @@ function createChapterOneMechanisms(c) {
     c.fillStyle='#efdfff';c.fillRect(-34,y,68,1);
     c.restore()
   }
-  function eye(tr,H){
+  function eye(tr,originY){
     // 侦测与眼球共用逻辑层的角度，隐身时仍然巡视，报警期间撤去整条侦测带。
     const dx=sin(tr.angle)*95,h=tr.y-tr.ceilY,cd=tr.alertCd;
     const alarm=cd>5,ready=cd<=0,col=alarm?'#ff5054':'#c890ff';
-    const hang=eyeHang(h,H);
+    const hang=eyeHang(h,originY);
     c.save();c.translate(0,-h);
     if(hang){
       c.fillStyle='#101a30';c.fillRect(-8,-44,16,hang+10);
@@ -10793,20 +10904,20 @@ function createChapterOneMechanisms(c) {
     }
     c.restore()
   }
-  function trap(tr,x,y,W,H){
+  function trap(tr,x,y,W,H,originY){
     const eyeTrap=tr.kind==='watcher_eye';
     if(!eyeTrap&&tr.kind!=='dragon_vent'&&tr.kind!=='thorns')return false;
     const margin=eyeTrap?(firstUI?130:98):48,up=eyeTrap?tr.y-tr.ceilY+56:tr.kind==='dragon_vent'?124:42;
     if(x<-margin||x>W+margin||y<-14||y>H+up)return true;
     at(x,y);
     if(eyeTrap){
-      eye(tr,H);
-      if(firstUI)firstUI.fieldLabels.reserve(x,y+tr.ceilY-tr.y+eyeHang(tr.y-tr.ceilY,H),64,59);
+      eye(tr,originY);
+      if(firstUI)firstUI.fieldLabels.reserve(x,y+tr.ceilY-tr.y+eyeHang(tr.y-tr.ceilY,originY),64,59);
     }else if(tr.kind==='thorns')thorn(tr);else vent(tr,clock());
     c.restore();return true
   }
   // 书架、石碑可能与陷阱同格。只把判定边线提到交互物前面，火焰和眼座不挡宝箱。
-  function rims(toSX,toSY,W,H){
+  function rims(toSX,toSY,W,H,originY){
     for(const tr of B.traps){
       if(tr.kind==='dragon_vent'&&tr.phase>tr.cycle-2.35){
         const x=toSX(tr.x),y=toSY(tr.y);
@@ -10836,7 +10947,7 @@ function createChapterOneMechanisms(c) {
         const x=toSX(tr.x),y=toSY(tr.ceilY),dx=sin(tr.angle)*95,h=tr.y-tr.ceilY;
         if(x+dx<-35||x+dx>W+35||y>H+1||toSY(tr.y)<-13)continue;
         // 扫过眼座时避开瞳孔，边线的上下限始终是 ceilY 与地面下 12。
-        const hang=eyeHang(h,H);
+        const hang=eyeHang(h,originY);
         c.save();c.translate(x,y+hang);
         c.clip(new Path2D('M-132 '+(-max(90,hang+1))+'H132V'+(h+16)+'H-132Z'+eyeFace),'evenodd');
         c.strokeStyle='#ddafffe6';c.lineWidth=1;
@@ -11132,28 +11243,6 @@ function createChapterOneMechanisms(c) {
       c.restore()
     }
   }
-  // 暗室即使已被邻近探索，破墙前仍以同图集的内层石砖封住，不覆盖人物或改写格值。
-  function cover(cw,img,toSX,toSY,W,H){
-    const rm=B.rooms[cw.secretRoomId];
-    if(!rm?.hidden||cw.broken)return;
-    function bricks(x0,x1,y0,y1){
-      if(x1<=x0||toSX(x1*TILE)<0||toSX(x0*TILE)>W||toSY((y1+1)*TILE)<0||toSY(y0*TILE)>H)return;
-      c.save();
-      c.fillStyle='#081727';
-      for(let j=y0;j<=y1;j++)for(let i=x0;i<x1;i++){
-        if(j===y1&&tileAt(i,j)!==1)continue;
-        const x=toSX(i*TILE),y=toSY(j*TILE);
-        c.fillRect(x,y,TILE+.5,TILE+.5);
-        if(img){
-          c.globalAlpha=.14;c.drawImage(img,513,578,102,45,x,y,TILE+.5,TILE+.5);c.globalAlpha=1
-        }
-      }
-      c.restore()
-    }
-    bricks(rm.tx,rm.tx+rm.tw,rm.ty,rm.ty+rm.th);
-    const right=rm.tx>=cw.tx0+cw.tw;
-    bricks(right?cw.tx0+cw.tw:rm.tx+rm.tw,right?rm.tx:cw.tx0,cw.ty0,cw.ty0+cw.th)
-  }
   function hint(target,toSX,toSY,W,H){
     const obj=target.obj,wall=target.kind==='cracked_wall';
     const locked=!wall&&obj.sealed;
@@ -11170,7 +11259,7 @@ function createChapterOneMechanisms(c) {
     c.textAlign='left';c.textBaseline='middle';c.fillStyle='#ffd684';c.fillText('E',8,.6);
     c.fillStyle=edge;c.fillText(text,23,.6);c.restore()
   }
-  return {trap,rims,wall,wallHit,ward,cover,foreground,hint,strike,
+  return {trap,rims,wall,wallHit,ward,foreground,hint,strike,
     denied(w){deniedAt.set(w,clock())},
     contact(w,e){contacts.set(w,{side:e.x<w.x?-1:1,y:max(-w.h+6,min(-6,e.y-w.y-35))})}
   };
@@ -11679,6 +11768,101 @@ function isDamageNumber(f) {
   return /^(?:💥|🛡️)?-?\d+!?$/u.test(f.text);
 }
 
+// 每局只烘焙当前章节的一张小图集。深墙、苔边和走面分别调色，台面下沿渐隐到岩层。
+function terrainSheet(pieces) {
+  const img=getSprite(pieces[0].image);
+  if(!img) return null;
+  const sheet=document.createElement('canvas');
+  sheet.width=img.naturalWidth/2; sheet.height=img.naturalHeight/2;
+  const g=sheet.getContext('2d');
+  const forest=B.ch.id===1;
+  const colors=Object.fromEntries(pieces.map(p=>[p.kind,p.tint]));
+  g.drawImage(img,0,0,sheet.width,sheet.height);
+  g.globalCompositeOperation='multiply';
+  function band(a,b,tint) {
+    g.fillStyle=tint||'#ffffff';
+    g.fillRect(0,a,sheet.width,b-a);
+  }
+  band(0,340,colors.wall);
+  band(340,forest?470:542,colors.floor);
+  band(forest?470:542,forest?550:627,colors.bridge);
+  if(forest) band(550,627,colors.side);
+  g.globalCompositeOperation='destination-in';
+  g.drawImage(img,0,0,sheet.width,sheet.height);
+  if(forest) {
+    const fade=g.createLinearGradient(0,388,0,451);
+    fade.addColorStop(0,'#0000'); fade.addColorStop(1,'#000');
+    g.globalCompositeOperation='destination-out';
+    band(388,465,fade);
+  }
+  return sheet;
+}
+
+// 用一张软边阴影贴图给墙面留出纵深，圆形末端避免井口出现矩形色块。
+function makeTerrainShadow() {
+  const sheet=document.createElement('canvas');
+  sheet.width=32; sheet.height=128;
+  const g=sheet.getContext('2d');
+  const brush=g.createLinearGradient(0,0,32,0);
+  brush.addColorStop(0,'#03091682'); brush.addColorStop(1,'#03091600');
+  g.fillStyle=brush; g.fillRect(0,32,32,64);
+  for(const cy of [32,96]) {
+    const cap=g.createRadialGradient(0,cy,0,0,cy,32);
+    cap.addColorStop(0,'#03091682'); cap.addColorStop(1,'#03091600');
+    g.fillStyle=cap; g.fillRect(0,cy===32?0:96,32,32);
+  }
+  return sheet;
+}
+
+function paintTerrain(c, x0, y0, width, height) {
+  const forest=B.ch.id===1;
+  const terrain=B.terrain ??= buildTerrain(forest?terrainMask(B.grid,B.rooms,B.crackedWalls):B.grid,TILE,B.ch.id,B.ch.accentHex);
+  const img=B.terrainSheet ??= terrainSheet(terrain);
+  const shade=B.terrainShadow ??= makeTerrainShadow();
+  // 整个地形层共用一次镜头取整，相邻裁片不会各自落在半像素上。
+  const ox=Math.round(x0), oy=Math.round(y0);
+  c.save();
+  c.translate(ox,oy);
+  for(const p of terrain) {
+    if(p.kind!=='side' && p.kind!=='ceiling') continue;
+    const side=p.kind==='side';
+    const x=side?p.line:p.x, y=side?p.y+p.h/2:p.line;
+    if(x+ox+(side?32:p.w+32)<0 || x+ox>width+32 || y+oy+(side?p.w/2+32:32)<0 || y+oy>height+(side?p.w/2+32:32)) continue;
+    c.save();
+    c.translate(x,y);
+    if(side) c.scale(-p.turn,1);
+    else c.rotate(Math.PI/2);
+    const top=side?-p.w/2:-p.w;
+    c.drawImage(shade,0,0,32,32,0,top-32,32,32);
+    c.drawImage(shade,0,32,32,64,0,top,32,p.w);
+    c.drawImage(shade,0,96,32,32,0,top+p.w,32,32);
+    c.restore();
+  }
+  for(const p of terrain) {
+    const {x,y,w,h,turn,kind,line}=p, cx=x+w/2, cy=y+h/2;
+    const hw=(turn?h:w)/2, hh=(turn?w:h)/2;
+    if(cx+ox+hw<0||cx+ox-hw>width||cy+oy+hh<0||cy+oy-hh>height) continue;
+    if(img) {
+      const transform=turn||p.flipX||p.flipY;
+      if(transform) {
+        c.save(); c.translate(cx,cy);
+        if(turn) c.rotate(turn*Math.PI/2);
+        c.scale(p.flipX?-1:1,p.flipY?-1:1);
+      }
+      c.drawImage(img,p.u/2,p.v/2,p.sw/2,p.sh/2,transform?-w/2:x,transform?-h/2:y,w,h);
+      if(transform) c.restore();
+    } else if(kind==='wall'||kind==='bridge') {
+      c.fillStyle=kind==='wall'?B.ch.floorHex:B.ch.accentHex;
+      c.fillRect(x,kind==='wall'?y:line,w,kind==='wall'?h:7);
+    }
+    if(kind==='floor'||kind==='bridge') {
+      c.fillStyle=forest?(kind==='bridge'?'#a1e9ea9e':'#e2efad9e'):B.ch.accentHex+'a8';
+      c.fillRect(x,line,w,kind==='bridge'?1.4:2);
+    }
+  }
+  c.restore();
+}
+
 function drawHandDrawnSanctum() {
   const canvas = document.getElementById('game-canvas');
   const rect = canvas.getBoundingClientRect();
@@ -11693,14 +11877,20 @@ function drawHandDrawnSanctum() {
     const offset = firstUI?.combatArt.recoil(heroStates.reaction(B)) || ch01Defeats.camera(shkX,shkY);
     if (offset) { shkX = offset.x; shkY = offset.y; }
   }
-  const toSX = wx => W / 2 + (wx - B.camX) + shkX;
+  const shift = firstUI && moonlitGallery.arrival;
+  const viewX = B.camX + (shift?.x || 0), viewY = B.camY + (shift?.y || 0);
+  const toSX = wx => W / 2 + (wx - viewX) + shkX;
   const hitKick = heroMotion.kick(B.heroFx);
-  const toSY = wy => H * 0.56 + (wy - B.camY) + shkY + hitKick;
+  // 短屏留出守圈半径与薄台落脚边。只调整绘制原点，不改世界相机和锁敌判定。
+  const beltY = firstUI ? document.getElementById('hud-weapons').getBoundingClientRect().top-rect.top : H;
+  const alertsY = firstUI ? document.querySelector('.combat-alerts').getBoundingClientRect().bottom-rect.top : 0;
+  const originY = firstUI && beltY>0 ? Math.min(H*.56, beltY-46-122-12) : H*.56;
+  const toSY = wy => originY + (wy - viewY) + shkY + hitKick;
 
   if (firstUI) { firstUI.fieldLabels.begin(); firstUI.combatArt.begin(B); }
   const gallery = B.ch.id === 1 && getSprite('ch01_environment');
   if (gallery) {
-    moonlitGallery.sky(gallery,W,H,now);
+    moonlitGallery.sky(gallery,W,H,now,viewX,viewY);
     ctx.textAlign='center';
   } else {
     // 1. 死亡细胞式深邃视差背景（暗夜穹顶 + 血月/秘境远景尖塔）
@@ -11776,7 +11966,9 @@ function drawHandDrawnSanctum() {
     // 房间名暗纹水印 + 深度收益梯度标识 (#4)
     const rmTier = getDepthTier(rm.depth || 0);
     // 当前浅层房名已在 HUD 展示，中层和极深仍保留收益倍率。
-    if (!firstUI || (rm.visited && (rm.name!==B.currentRoomName || rmTier.tier>1))) {
+    // 邻室水印只在完整进入游玩区时绘制，避免半行字混入武器和背包。
+    if (!firstUI || (rm.visited && !B.ambush.active && ry>=alertsY+4 && ry+36<beltY &&
+        (rm.name!==B.currentRoomName || rmTier.tier>1))) {
       ctx.fillStyle = rm.depth >= 6 ? 'rgba(255,130,150,0.75)' : rm.depth >= 3 ? 'rgba(253,224,71,0.58)' : 'rgba(241,234,220,0.44)';
       ctx.font = B.ch.id===1 ? galleryFont(12) : 'bold 11px "KaiTi", serif'; ctx.textAlign = 'left';
       const depthText = firstUI ? firstUI.plain(rmTier.tag) : rmTier.tag;
@@ -11787,11 +11979,16 @@ function drawHandDrawnSanctum() {
         const left = eye.x - rm.tx*TILE, right = rw - left;
         const x = left >= right ? rx + 12 : toSX(eye.x) + 48;
         const available = Math.max(left, right) - 60;
-        if (ctx.measureText(roomTitle).width > available) {
-          ctx.fillText(rm.name, x, ry + 18, available);
-          ctx.fillText(depthText, x, ry + 31, available);
-        } else ctx.fillText(roomTitle, x, ry + 18);
-      } else ctx.fillText(roomTitle, rx + 12, ry + 18);
+        const span = ctx.measureText(roomTitle).width;
+        if (!firstUI || (x>=4 && x+Math.min(span,available)<=W-4)) {
+          if (span > available) {
+            ctx.fillText(rm.name, x, ry + 18, available);
+            ctx.fillText(depthText, x, ry + 31, available);
+          } else ctx.fillText(roomTitle, x, ry + 18);
+        }
+      } else if (!firstUI || (rx+12>=4 && rx+12+ctx.measureText(roomTitle).width<=W-4)) {
+        ctx.fillText(roomTitle, rx+12, ry+18);
+      }
     }
     // 血封角斗厅激活时的封室猩红结界边框 (#3)
     if (B.arenaTrial && B.arenaTrial.roomId === rm.id) {
@@ -11810,90 +12007,8 @@ function drawHandDrawnSanctum() {
     ctx.fillRect(cx, cy, c.w * TILE, c.h * TILE);
   }
 
-  // 3. 渲染视野内的实体岩壁砖块（Tile=1）与可下穿哥特石木平台（Tile=2）！
-  const minTx = Math.max(0, Math.floor((B.camX - W/2 - 60) / TILE));
-  const maxTx = Math.min(MAP_W - 1, Math.ceil((B.camX + W/2 + 60) / TILE));
-  const minTy = Math.max(0, Math.floor((B.camY - H*0.6 - 60) / TILE));
-  const maxTy = Math.min(MAP_H - 1, Math.ceil((B.camY + H*0.6 + 60) / TILE));
-
-  for (let ty = minTy; ty <= maxTy; ty++) {
-    for (let tx = minTx; tx <= maxTx; tx++) {
-      const t = B.grid[ty][tx];
-      if (t === 0) continue;
-      const sx = toSX(tx * TILE), sy = toSY(ty * TILE);
-      if (gallery) {
-        if (t !== 2) moonlitGallery.wall(tx,ty,sx,sy,t===3);
-        continue; // 裂纹按整面墙的耐久统一绘制。
-      }
-      if (t === 1) {
-        // 实体手绘石壁
-        ctx.fillStyle = '#0c0812';
-        ctx.fillRect(sx, sy, TILE + 0.6, TILE + 0.6);
-        const upOpen = tileAt(tx, ty - 1) !== 1;
-        const dnOpen = tileAt(tx, ty + 1) !== 1;
-        const lOpen  = tileAt(tx - 1, ty) !== 1;
-        const rOpen  = tileAt(tx + 1, ty) !== 1;
-        if (upOpen || dnOpen || lOpen || rOpen) {
-          // 靠空腔边缘绘制手绘厚石砖块与地形苔藓/发光石沿！
-          ctx.fillStyle = B.ch.floorHex;
-          ctx.fillRect(sx + 1, sy + 1, TILE - 2, TILE - 2);
-          ctx.strokeStyle = '#07050a'; ctx.lineWidth = 2;
-          ctx.strokeRect(sx + 1, sy + 1, TILE - 2, TILE - 2);
-          if (upOpen) {
-            ctx.fillStyle = B.ch.accentHex;
-            ctx.globalAlpha = 0.72;
-            ctx.fillRect(sx, sy, TILE, 5);
-            ctx.globalAlpha = 1;
-            ctx.strokeStyle = '#07050a'; ctx.lineWidth = 2;
-            ctx.beginPath(); ctx.moveTo(sx, sy + 5); ctx.lineTo(sx + TILE, sy + 5); ctx.stroke();
-          }
-        }
-      } else if (t === 3) {
-        // 隐藏裂纹符文石壁（攻击 / 暗影翻滚 / E键 击碎后开启【秘隐暗室】！）
-        const pulse = 0.55 + 0.45 * Math.sin(now * 5 + tx + ty);
-        if (!gallery) {
-          ctx.fillStyle = B.ch.floorHex;
-          ctx.fillRect(sx + 1, sy + 1, TILE - 2, TILE - 2);
-          ctx.strokeStyle = '#07050a'; ctx.lineWidth = 2;
-          ctx.strokeRect(sx + 1, sy + 1, TILE - 2, TILE - 2);
-        }
-        if (B.ch.id === 1) continue;
-        // 发光暗紫/琥珀符文裂纹
-        ctx.strokeStyle = `rgba(232,121,249,${0.55 + pulse * 0.4})`;
-        ctx.lineWidth = 2.2;
-        ctx.beginPath();
-        ctx.moveTo(sx + 6, sy + 5); ctx.lineTo(sx + 18, sy + 18); ctx.lineTo(sx + 13, sy + 28); ctx.lineTo(sx + 29, sy + 36);
-        ctx.moveTo(sx + 18, sy + 18); ctx.lineTo(sx + 33, sy + 11);
-        ctx.stroke();
-      } else if (t === 2) {
-        // 单向穿透浮空魔石平台（可从下往上跳穿，按 S 下穿！）
-        ctx.fillStyle = '#3b2c4a';
-        ctx.fillRect(sx, sy, TILE, 10);
-        ctx.fillStyle = B.ch.accentHex;
-        ctx.globalAlpha = 0.85;
-        ctx.fillRect(sx, sy, TILE, 3);
-        ctx.globalAlpha = 1;
-        ctx.strokeStyle = '#07050a'; ctx.lineWidth = 1.8;
-        ctx.strokeRect(sx, sy, TILE, 10);
-        // 平台下方装饰铆钉/微弱符纹
-        ctx.fillStyle = '#f7d277';
-        ctx.fillRect(sx + 6, sy + 5, 3, 3);
-        ctx.fillRect(sx + TILE - 9, sy + 5, 3, 3);
-      }
-    }
-  }
-
-  if (gallery) {
-    for (let ty=minTy; ty<=maxTy; ty++) {
-      for (let tx=minTx; tx<=maxTx; tx++) {
-        const tile=B.grid[ty][tx];
-        if (tile===2 || (tile===1 && !isSolid(tx,ty-1))) {
-          moonlitGallery.ledge(tx,ty,toSX(tx*TILE),toSY(ty*TILE),tile===2);
-        }
-      }
-    }
-    moonlitGallery.foliage(W,H);
-  }
+  // 3. 实体、竖边、台面和跳台。暗壁反馈仍在原来的机关层。
+  paintTerrain(ctx,toSX(0),toSY(0),W,H);
 
   firstUI?.bossArt.backdrop(ctx,W,H,toSX,toSY);
   // 3.5 垂直竖井下穿口微光指引箭头（让玩家一眼看出可按 S 下穿！）
@@ -11901,7 +12016,7 @@ function drawHandDrawnSanctum() {
     const sx = toSX(sd.x), sy = toSY(sd.y);
     if (sx < -60 || sx > W + 60 || sy < -40 || sy > H + 40) continue;
     if(firstUI){
-      if(Math.abs(sd.x-B.px)<130&&Math.abs(sd.y-B.py)<58)firstUI.fieldLabels.hint('下穿 · S',sx,sy+21,'#a2dbf9','shaft');
+      if(!B.ambush.active&&B.onGround&&Math.abs(sd.x-B.px)<130&&Math.abs(sd.y-B.py)<58)firstUI.fieldLabels.hint('下穿 · S',sx,sy+21,'#a2dbf9','shaft');
       continue;
     }
     const pulse = 0.5 + 0.45 * Math.sin(now * 4);
@@ -11914,12 +12029,22 @@ function drawHandDrawnSanctum() {
   // 3.6 第一章整面暗壁与崩裂碎石，其他章节沿用原有提示。
   for (const cw of (B.crackedWalls || [])) {
     if (B.ch.id === 1) {
-      ch01Mechanisms.cover(cw,gallery,toSX,toSY,W,H);
       ch01Mechanisms.wall(cw,toSX(cw.x),toSY(cw.y),W,H);
       continue;
     }
     if (cw.broken) continue;
     const sx = toSX(cw.x), sy = toSY(cw.y - cw.h * 0.5);
+    ctx.save();
+    ctx.strokeStyle = 'rgba(232,121,249,'+(.73+.18*Math.sin(now*5+cw.tx0))+')';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    for(let i=0;i<cw.tw;i++) for(let j=0;j<cw.th;j++){
+      const x=toSX((cw.tx0+i)*TILE), y=toSY((cw.ty0+j)*TILE);
+      ctx.moveTo(x+6,y+5); ctx.lineTo(x+18,y+18); ctx.lineTo(x+13,y+28); ctx.lineTo(x+29,y+36);
+      ctx.moveTo(x+18,y+18); ctx.lineTo(x+33,y+11);
+    }
+    ctx.stroke();
+    ctx.restore();
     if (sx < -80 || sx > W + 80 || sy < -80 || sy > H + 80) continue;
     if (cw.hitFlash > 0) {
       ctx.fillStyle = 'rgba(255,255,255,0.45)';
@@ -12049,7 +12174,7 @@ function drawHandDrawnSanctum() {
   // 6. 3 大魔幻陷阱（龙息火口 / 奥术监控魔眼 / 诅咒毒荆棘）
   for (const tr of B.traps) {
     const sx = toSX(tr.x), gy = toSY(tr.y);
-    if (B.ch.id === 1 && ch01Mechanisms.trap(tr,sx,gy,W,H)) continue;
+    if (B.ch.id === 1 && ch01Mechanisms.trap(tr,sx,gy,W,H,originY)) continue;
     if (sx < -80 || sx > W + 80 || gy < -140 || gy > H + 120) continue;
     if (tr.kind === 'dragon_vent') {
       const warnStart = tr.cycle - 2.35, fireStart = tr.cycle - 1.25;
@@ -12247,7 +12372,7 @@ function drawHandDrawnSanctum() {
     }
   }
 
-  if (B.ch.id === 1) ch01Mechanisms.rims(toSX,toSY,W,H);
+  if (B.ch.id === 1) ch01Mechanisms.rims(toSX,toSY,W,H,originY);
 
   // 8. 通道【秘法符文结界】与【古神血印封印】（支持水平/垂直双向封印！）
   for (const w of B.wards) {
@@ -12416,7 +12541,7 @@ function drawHandDrawnSanctum() {
     ? ['rune','blood_seal','trial_monolith','abyss_obelisk'].includes(ctxTgt?.kind)
     : hunters && ctxTgt?.kind==='rune' && B.ally &&
       Math.abs(B.ally.x-ctxTgt.x)<44 && Math.abs(B.ally.y-34-ctxTgt.y)<55);
-  if (ringBehind) moonlitGallery.targetRing(toSX(ctxTgt.x),toSY(ctxTgt.y));
+  if (ringBehind && !(firstUI && defense && ctxTgt.kind==='rune')) moonlitGallery.targetRing(toSX(ctxTgt.x),toSY(ctxTgt.y));
   // 11. 手绘魔怪与变体技能预警
   if (heroReady) heroMotion.drawEvents(B.heroFx, toSX, toSY, false);
   for (const e of B.enemies) {
@@ -12563,7 +12688,7 @@ function drawHandDrawnSanctum() {
     ctx.beginPath(); ctx.ellipse(psx, pgy - 28, 32, 40, 0, 0, Math.PI * 2); ctx.stroke();
   }
   if (B.bag.items.some(i => byLoot(i.lootId).isBigRed)) {
-    ctx.strokeStyle = 'rgba(230,46,73,0.85)'; ctx.lineWidth = 3;
+    ctx.strokeStyle = firstUI && defense ? 'rgba(230,46,73,.34)' : 'rgba(230,46,73,0.85)'; ctx.lineWidth = 3;
     ctx.beginPath(); ctx.ellipse(psx, pgy - 28, 28, 36, 0, 0, Math.PI*2); ctx.stroke();
   }
   if (shW && !drawnShields) {
@@ -12686,7 +12811,8 @@ function drawHandDrawnSanctum() {
   if (B.ch.id === 1) {
     const toast = document.getElementById('toast');
     const casting=document.getElementById('boss-cast-alert').textContent;
-    const notice=firstUI&&(H<=760||toast.dataset.growth)&&toast.classList.contains('gallery-notice')&&!toast.classList.contains('defeat-notice');
+    const notice=firstUI&&(toast.classList.contains('ambush-notice')||
+      ((H<=760||toast.dataset.growth)&&toast.classList.contains('gallery-notice')&&!toast.classList.contains('defeat-notice')));
     if ((casting||notice)&&toast.classList.contains('show')) {
       const alerts = document.querySelector('.combat-alerts');
       const y = alerts.offsetTop + alerts.offsetHeight + (casting?4:3) + 'px';
@@ -12926,11 +13052,11 @@ function openPauseModal() {
             <path d="m29 14 9 7m-8 1 8-9" stroke="#98261e" stroke-width="3"/>
           </svg>`}地牢地图<small>查看路线与传送</small>
         </button>
-        <button class="v3-action" onclick="closeModal();openBagModal()">${firstUI?firstUI.icon('safe'):'<i class="v3-icon"></i>'}探险背包<small>估值 ${fmtGold(B.bag.totalVal())} 金</small></button>
+        <button class="v3-action" onclick="closeModal();openBagModal()">${firstUI?firstUI.icon('safe'):'<i class="v3-icon"></i>'}探险背包<small>估值 ${B.bag.totalVal().toLocaleString()} 金</small></button>
       </div>
       <button class="v3-action armory-pick" onclick="closeModal();B.paused=false">${firstUI?'':'<i class="v3-icon"></i>'}继续探索</button>
-      <button class="retreat" onclick="closeModal();finishBattle(false,'主动中止探索并撤回魔法学院')">${firstUI?'放弃本局':'放弃探索，返回学院'}</button>
-      <p class="pause-note">${firstUI?(safeCnt?`魔匣保留 ${safeCnt} 件，背包内的战利品会遗失`:'放弃后，背包内的战利品会遗失'):`放弃后仅保留魔匣内的 ${safeCnt} 件战利品和全部武器`}</p>
+      <button class="retreat" onclick="closeModal();finishBattle(false,'主动放弃探索')">${firstUI?'放弃本局':'放弃探索，返回学院'}</button>
+      <p class="pause-note">放弃不计试炼 · 魔匣保留 ${safeCnt} 件，遗失 ${B.bag.items.length-safeCnt} 件</p>
     </section>
   `, false, 'pause');
 }
@@ -12944,6 +13070,10 @@ window.addEventListener('keydown', e => {
   const repeat = !!B.keyMap[e.code];
   B.keyMap[e.code] = true;
   if (isOverlayBusy()) {
+    if (!repeat && e.code === 'Escape' && (currentModalType === 'red-info' || currentModalType === 'red-confirm')) {
+      document.getElementById('red-back').click();
+      return;
+    }
     if (!repeat && e.code === 'KeyR' && currentModalType === 'bag') {
       if (bagDrag && bagDrag.active) {
         if (bagDrag.w !== bagDrag.h) {

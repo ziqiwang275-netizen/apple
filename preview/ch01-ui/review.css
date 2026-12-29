@@ -52,6 +52,10 @@ html[data-review] {
 [data-review] .departure {position:absolute;bottom:.9cqh;left:0;right:0;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:.8cqh;padding-inline:4%;background:linear-gradient(transparent,#17132bd9 28%,#19152c 90%)}
 [data-review] #academy-view .blade {font:700 clamp(14px,4.3cqw,19px)/1.55 var(--book);letter-spacing:.04em;filter:drop-shadow(0 1px 4px #090619)}
 [data-review] .blade small {font:600 .77em var(--body-face);color:#ffda92;letter-spacing:0}
+[data-review] .trial-rule {font:600 var(--hint)/1.35 var(--body-face);color:#ffe4b7;text-align:center}
+@media(min-height:736px){
+  [data-review] .departure:has(.trial-rule) {gap:.45cqh}
+}
 [data-review] .departure .goals span {color:#cfc3d5}
 [data-review] .departure .goals b {color:#fff0ce;font-size:1.05em}
 [data-review] .departure .goals .achieved b {color:#9be4c6}

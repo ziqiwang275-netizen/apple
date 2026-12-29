@@ -86,6 +86,7 @@ export class SpriteLoader {
         x = 0,
         y = 0,
         tint?: Color,
+        fit: 'stretch' | 'contain' = 'stretch',
     ): Node {
         const node = new Node(`Spr_${key}`);
         node.layer = Layers.Enum.UI_2D;
@@ -101,6 +102,12 @@ export class SpriteLoader {
         this.loadFrame(key, sf => {
             if (!sf || !node.isValid || !sp.isValid) return;
             sp.spriteFrame = sf;
+            // trim=false 时保留原画的透明边距，只缩放图像，不改变父级卡牌的触控范围。
+            if (fit === 'contain') {
+                const { width, height } = sf.originalSize;
+                const scale = Math.min(w / width, h / height);
+                ut.setContentSize(width * scale, height * scale);
+            }
         });
         return node;
     }

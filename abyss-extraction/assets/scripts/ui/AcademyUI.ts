@@ -1,4 +1,4 @@
-import { Color, Component, Node } from 'cc';
+import { Color, Component, Node, sys, view } from 'cc';
 import {
     BAG_TIERS,
     BAG_UPGRADE_COSTS,
@@ -31,6 +31,8 @@ export class AcademyUI extends Component {
     private _tab: AcademyTab = 'lobby';
     private _selectedWeaponId = 'sword_dragon';
     private _nightmareMode = false;
+    private _backdrop!: Node;
+    private _lobbyArt!: Node;
     private _root!: Node;
     private _modalRoot!: Node;
     private _onStartBattle!: (chapterId: number, isNightmare: boolean, isCoop: boolean) => void;
@@ -44,21 +46,38 @@ export class AcademyUI extends Component {
         this._onToast = onToast;
         this._selectedWeaponId = SaveManager.inst.data.mainWeaponId;
 
+        this._backdrop = createUINode('Bg', this.node, 720, 1280);
+        drawBox(this._backdrop, '#0b0812', 255, undefined, 0, 0);
+        this._lobbyArt = SpriteLoader.createSpriteNode('lobby_bg', this._backdrop, 720, 1280);
         this._root = createUINode('AcademyRoot', this.node, 720, 1280, 0, 0);
         this._modalRoot = createUINode('AcademyModals', this.node, 720, 1280, 0, 0);
+        this.fitViewport();
         this.render();
+    }
+
+    protected onEnable(): void {
+        view.on('design-resolution-changed', this.fitViewport, this);
+    }
+
+    protected onDisable(): void {
+        view.off('design-resolution-changed', this.fitViewport, this);
+    }
+
+    private fitViewport(): void {
+        // 学院底图为 9:16，按屏幕等比居中铺满。内容独立放在设备安全区内。
+        const { width, height } = view.getVisibleSize();
+        const cover = Math.max(width / 720, height / 1280);
+        this._backdrop.setScale(cover, cover, 1);
+        const safe = sys.getSafeAreaRect(false);
+        const scale = Math.min(1, safe.width / 720, safe.height / 1280);
+        this._root.setScale(scale, scale, 1);
+        this._root.setPosition(safe.x + (safe.width - width) / 2, safe.y + (safe.height - height) / 2);
     }
 
     public render(): void {
         this._root.removeAllChildren();
         const save = SaveManager.inst.data;
-
-        // 暗黑史诗插画背景（全屏手绘魔法学院大厅背景图）
-        const bg = createUINode('Bg', this._root, 720, 1280, 0, 0);
-        drawBox(bg, '#0b0812', 255, undefined, 0, 0);
-        if (this._tab === 'lobby') {
-            SpriteLoader.createSpriteNode('lobby_bg', bg, 720, 1280, 0, 0);
-        }
+        this._lobbyArt.active = this._tab === 'lobby';
 
         // 顶栏资产
         const topBar = createUINode('TopBar', this._root, 700, 86, 0, 588);
@@ -79,7 +98,7 @@ export class AcademyUI extends Component {
         );
         createLabel(`💰 ${formatGold(save.gold)}`, topBar, 24, '#fde047', 190, 36, -15, 0, 'center', true);
         createLabel(`💎 ${save.diamond}`, topBar, 24, '#38bdf8', 140, 36, 155, 0, 'center', true);
-        createButton('奖学金', topBar, 96, 44, 285, 0, () => {
+        createButton('奖学金', topBar, 104, 60, 285, 0, () => {
             const res = SaveManager.inst.claimScholarship();
             this._onToast(res.msg);
             this.render();
@@ -131,10 +150,13 @@ export class AcademyUI extends Component {
         const isCleared = save.clearedChapters.indexOf(ch.id) !== -1;
 
         // 顶部透明标题与紧凑章节选择条
-        createLabel('《深渊秘境：暗黑史诗》', this._root, 34, '#fde047', 620, 44, 0, 502, 'center', true);
-        const chPill = createUINode('ChapterPill', this._root, 500, 58, 0, 438);
+        const title = createLabel('《深渊秘境：暗黑史诗》', this._root, 34, '#fde047', 620, 56, 0, 504, 'center', true);
+        title.enableOutline = true;
+        title.outlineWidth = 3;
+        title.outlineColor = new Color(17, 11, 26);
+        const chPill = createUINode('ChapterPill', this._root, 526, 72, 0, 434);
         drawBox(chPill, '#120a1c', 225, ch.accentHex, 2.5, 28);
-        createButton('◀', chPill, 52, 46, -214, 0, () => {
+        createButton('◀', chPill, 72, 60, -214, 0, () => {
             save.selectedChapterId = ch.id > 1 ? ch.id - 1 : CHAPTERS.length;
             this._nightmareMode = false;
             SaveManager.inst.save();
@@ -152,7 +174,7 @@ export class AcademyUI extends Component {
             'center',
             true,
         );
-        createButton('▶', chPill, 52, 46, 214, 0, () => {
+        createButton('▶', chPill, 72, 60, 214, 0, () => {
             save.selectedChapterId = ch.id < CHAPTERS.length ? ch.id + 1 : 1;
             this._nightmareMode = false;
             SaveManager.inst.save();
@@ -162,31 +184,35 @@ export class AcademyUI extends Component {
         const exclRedNames = getChapterExclusiveBigReds(ch.id).map(r => r.name).join(' / ');
         const chProg = SaveManager.inst.getChapterProgress(ch.id);
         const doneTrials = ((chProg.bestRunVal || 0) >= ch.conquestGoldGoal ? 1 : 0) + (chProg.bossKilled ? 1 : 0) + (chProg.redExtracted ? 1 : 0);
-        createLabel(`🔴 专属：${exclRedNames}   |   👹 ${ch.bossName}`, this._root, 18, '#ff8095', 620, 28, 0, 386, 'center', true);
-        if (isUnlocked && !isCleared) {
+        const showTrials = isUnlocked && !isCleared;
+        const info = createUINode('ChapterInfo', this._root, 650, showTrials ? 154 : 112, 0, showTrials ? 310 : 331);
+        drawBox(info, '#100c1c', 218);
+        const infoTop = showTrials ? 50 : 29;
+        createLabel(`🔴 专属：${exclRedNames}   |   👹 ${ch.bossName}`, info, 22, '#ff99ad', 626, 34, 0, infoTop, 'center', true);
+        if (showTrials) {
             createLabel(
-                `⚔️硬核征服(${doneTrials}/3)：💰单局${formatGold(Math.min(chProg.bestRunVal || 0, ch.conquestGoldGoal))}/${formatGold(ch.conquestGoldGoal)}  👹领主活撤${chProg.bossKilled ? '✅' : '0/1'}  🔴大红活撤${chProg.redExtracted ? '✅' : '0/1'}`,
-                this._root,
-                14,
+                `单局带出 ${chProg.bestRunVal >= ch.conquestGoldGoal ? '✅' : (chProg.bestRunVal || 0).toLocaleString() + '/' + ch.conquestGoldGoal.toLocaleString()}   击败领主后撤离 ${chProg.bossKilled ? '✅' : '0/1'}   带出本章大红 ${chProg.redExtracted ? '✅' : '0/1'}`,
+                info,
+                21,
                 '#fde68a',
-                660,
-                24,
+                626,
+                34,
                 0,
-                312,
+                -51,
                 'center',
                 true,
             );
         }
         createButton(
             this._nightmareMode ? '🔥 噩梦难度 (红率×1.45)' : isCleared ? '🌑 普通难度 (点切噩梦)' : '🌑 普通难度 (首通开噩梦)',
-            this._root,
-            260,
-            36,
+            info,
+            326,
+            54,
             0,
-            344,
+            infoTop - 50,
             () => {
                 if (!isCleared) {
-                    this._onToast('请先通关本章普通难度解锁噩梦模式！');
+                    this._onToast('普通难度完成三项试炼后解锁噩梦');
                     return;
                 }
                 this._nightmareMode = !this._nightmareMode;
@@ -195,7 +221,7 @@ export class AcademyUI extends Component {
             this._nightmareMode ? '#7f1d1d' : '#1b1429',
             this._nightmareMode ? '#ff3b4e' : '#7c3aed',
             '#fef08a',
-            16,
+            20,
         );
 
         // 左侧垂直图标轨（展馆 / 血脉 / 魔匣）
@@ -229,7 +255,7 @@ export class AcademyUI extends Component {
         }, '#3b0b1a', '#ff3b4e', '#fecdd3', 17);
 
         // 中央法阵石台手绘猎人 + 悬浮本命手绘魔器
-        SpriteLoader.createSpriteNode('hero', this._root, 240, 310, -14, -58);
+        SpriteLoader.createSpriteNode('hero', this._root, 240, 344, -20, 36, undefined, 'contain');
         const wSizeMap: Record<string, [number, number]> = {
             sword_dragon: [102, 156],
             staff_arcane: [96, 168],
@@ -241,28 +267,36 @@ export class AcademyUI extends Component {
             flask_thunder: [68, 76],
         };
         const [ww, wh] = wSizeMap[mainW.id] || [100, 130];
-        SpriteLoader.createSpriteNode(mainW.id, this._root, ww, wh, 96, -24);
+        SpriteLoader.createSpriteNode(mainW.id, this._root, ww, wh, 96, 46, undefined, 'contain');
 
         // 新手前 10 分钟引导卡片（仅在未完成且未跳过时显示）
-        if (!save.onboardingDismissed && (save.onboardingStep || 0) < 6) {
+        if (ch.id === 1 && (save.onboardingDismissed || (save.onboardingStep >= 6 && !save.reviewGuide))) {
+            createButton('开启引导', this._root, 160, 56, 0, -192, () => {
+                save.onboardingDismissed = false;
+                save.reviewGuide = save.onboardingStep >= 4;
+                SaveManager.inst.save();
+                this.render();
+            }, '#27272a', '#71717a', '#cbd5e1', 17);
+        } else if (!save.onboardingDismissed && (ch.id === 1 || save.onboardingStep === 4 || save.onboardingStep === 5)) {
             const st = save.onboardingStep || 0;
-            const obBox = createUINode('OnboardingBar', this._root, 640, 62, 0, -192);
+            const obBox = createUINode('OnboardingBar', this._root, 640, 72, 0, -192);
             drawBox(obBox, '#211433', 245, st === 4 ? '#34d399' : '#fbbf24', 2, 12);
-            if (st <= 3) {
-                createLabel('🎓 新手引导 1/5：0 门票首探第 1 章，进图开金箱摸大红并撤离！', obBox, 16, '#fde047', 490, 38, -56, 0, 'left', true);
-                createButton('跳过', obBox, 82, 36, 258, 0, () => {
+            if (st <= 3 || (st >= 6 && save.reviewGuide)) {
+                createLabel(!save.tutorialHeartClaimed ? '寻找黄金圣匣，靠近自动开匣' : save.warehouse.red_tree_heart ? '树心已入库，携红试炼需成功撤离' : '搜集战利品，唤醒星门后撤离', obBox, 21, '#fde047', 484, 42, -58, 0, 'left', true);
+                createButton('跳过', obBox, 104, 54, 252, 0, () => {
                     save.onboardingDismissed = true;
+                    save.reviewGuide = false;
                     SaveManager.inst.save();
                     this.render();
-                }, '#27272a', '#71717a', '#cbd5e1', 15);
+                }, '#27272a', '#71717a', '#e2e8f0', 19);
             } else if (st === 4) {
-                createLabel('🎓 引导 5/5：去【圣物熔炉】强化武器或【仓库鉴定】领 +2,000金！', obBox, 16, '#6ee7b7', 470, 38, -68, 0, 'left', true);
+                createLabel('🎓 强化武器或鉴定圣物，领 2,000 金', obBox, 20, '#6ee7b7', 470, 38, -68, 0, 'left', true);
                 createButton('去强化', obBox, 108, 38, 246, 0, () => {
                     this._tab = 'forge';
                     this.render();
                 }, '#065f46', '#34d399', '#ffffff', 16);
             } else {
-                createLabel('🎓 新手试炼完成！已掌握搜打撤、裂纹密室与神铸全流程！', obBox, 16, '#fde047', 470, 38, -68, 0, 'left', true);
+                createLabel('🎓 新手引导完成，可领取奖励', obBox, 20, '#fde047', 470, 38, -68, 0, 'left', true);
                 createButton('领💎50', obBox, 108, 38, 246, 0, () => {
                     const r = SaveManager.inst.advanceOnboarding(6);
                     if (r.rewardMsg) this._onToast(r.rewardMsg);
@@ -276,9 +310,9 @@ export class AcademyUI extends Component {
             gfTier > 0 ? `🔴 ${mainW.mythicName} · 神铸${gfTier}阶 (永不掉落)` : `本命：${mainW.name} Lv.${save.weaponLevels[mainW.id] || 1} · 点去神铸`,
             this._root,
             450,
-            44,
+            54,
             0,
-            -252,
+            -266,
             () => {
                 this._tab = 'forge';
                 this.render();
@@ -286,11 +320,11 @@ export class AcademyUI extends Component {
             gfTier > 0 ? '#4c0519' : '#140c21',
             gfTier > 0 ? '#ff3b4e' : '#d4af37',
             gfTier > 0 ? '#ff8095' : '#fde047',
-            18,
+            20,
         );
 
         createButton(
-            isUnlocked ? (isCleared ? '⚔️ 开始探索 (已征服)' : `⚔️ 开始探索 (征服${doneTrials}/3)`) : `🔒 完成第 ${ch.id - 1} 章征服试炼解锁`,
+            isUnlocked ? (isCleared ? '⚔️ 开始探索 (已通关)' : `⚔️ 开始探索 (试炼 ${doneTrials}/3)`) : `🔒 完成第 ${ch.id - 1} 章三项试炼解锁`,
             this._root,
             375,
             96,
@@ -324,22 +358,14 @@ export class AcademyUI extends Component {
         );
 
         const ticket = this._nightmareMode ? ch.ticketCost * 2 : ch.ticketCost;
-        const goalTip = ch.id === CHAPTERS.length
-            ? `终局通关：估值≥${formatGold(ch.unlockGoalValue)} 或斩杀Boss`
-            : ch.id < save.unlockedChapterMax
-                ? '已解锁下章 · 自由刷红摸金'
-                : `过关目标：估值≥${formatGold(ch.unlockGoalValue)} 或斩杀Boss`;
-        createLabel(
-            `门票：${ticket === 0 ? '免费' : formatGold(ticket) + '金'}  |  ${goalTip}  |  神铸永不掉落`,
-            this._root,
-            17,
-            '#cbd5e1',
-            660,
-            28,
-            0,
-            -428,
-            'center',
-        );
+        const goalTip = !isUnlocked ? `通关第 ${ch.id - 1} 章后解锁`
+            : isCleared ? (ch.id < save.unlockedChapterMax ? '已通关 · 下一章已解锁' : '本章已通关')
+            : '三项试炼可分局完成，成功撤离才计入';
+        const entryTip = showTrials ? (ch.id < CHAPTERS.length ? '完成三项解锁下一章' : '完成三项通关') : '神铸永不掉落';
+        const entryInfo = createUINode('EntryInfo', this._root, 650, 86, 0, -460);
+        drawBox(entryInfo, '#100c1c', 218);
+        createLabel(goalTip, entryInfo, 22, '#f4f4f5', 620, 34, 0, 17, 'center', true);
+        createLabel(`门票：${ticket === 0 ? '免费' : formatGold(ticket) + '金'}    |    ${entryTip}`, entryInfo, 21, '#dbe2f1', 620, 32, 0, -17);
     }
 
     private tryEnterChapter(chapterId: number, isCoop: boolean): void {
@@ -404,7 +430,7 @@ export class AcademyUI extends Component {
         // 武器神铸详情主面板（含暗黑手绘武器与专属大红原画）
         const detail = createUINode('ForgeDetail', this._root, 650, 620, 0, -50);
         drawBox(detail, '#161124', 248, gfTier > 0 ? '#ff3b4e' : w.colorHex, 3, 20);
-        SpriteLoader.createSpriteNode(w.id, detail, 118, 118, -230, 210);
+        SpriteLoader.createSpriteNode(w.id, detail, 118, 118, -230, 210, undefined, 'contain');
 
         createLabel(
             gfTier > 0 ? `🔴 ${w.mythicName}  [神铸 ${gfTier}/5阶]` : `${w.name}  [Lv.${lv}]`,

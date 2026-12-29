@@ -41,14 +41,18 @@ export class GameApp extends Component {
 
     public showToast(msg: string): void {
         this._toastLabel.string = msg;
-        this._toastRoot.active = true;
-        this._toastTimer = 2.6;
+        this._toastRoot.active = !!msg;
+        this._toastTimer = msg ? 2.6 : 0;
+        if (!msg) return;
         // 置顶确保不被弹窗遮挡
         this._toastRoot.setSiblingIndex(this.node.children.length - 1);
     }
 
     public enterAcademy(): void {
-        this._stageRoot.removeAllChildren();
+        // 快速结算返回时，上一局的战斗提示不应遮住学院资源栏。
+        this.showToast('');
+        // 离局后销毁战斗页，让 BattleController.onDestroy 注销全局按键监听。
+        this._stageRoot.destroyAllChildren();
         const node = createUINode('AcademyPage', this._stageRoot, 720, 1280, 0, 0);
         const ui = node.addComponent(AcademyUI);
         ui.initAcademy(
@@ -58,7 +62,8 @@ export class GameApp extends Component {
     }
 
     public enterBattle(chapterId: number, isNightmare: boolean, isCoop: boolean): void {
-        this._stageRoot.removeAllChildren();
+        // 回访时会重建学院，进局就销毁旧页并释放其文字和精灵节点。
+        this._stageRoot.destroyAllChildren();
         const node = createUINode('BattlePage', this._stageRoot, 720, 1280, 0, 0);
         const battle = node.addComponent(BattleController);
         battle.initBattle(

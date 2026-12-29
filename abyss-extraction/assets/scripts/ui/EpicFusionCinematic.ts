@@ -1,7 +1,7 @@
 import { Color, Component, Graphics, Node, UITransform } from 'cc';
 import { LootConfig, WeaponConfig } from '../config/GameConfig';
 import { SpriteLoader } from '../core/SpriteLoader';
-import { createLabel, createUINode, hexColor } from './UIHelper';
+import { createLabel, createUINode, createViewportNode, hexColor } from './UIHelper';
 
 export interface EpicFusionOptions {
     redCfg: LootConfig;
@@ -36,7 +36,7 @@ export class EpicFusionCinematic extends Component {
     private _shards: ShardItem[] = [];
 
     public static play(parent: Node, opts: EpicFusionOptions): Node {
-        const root = createUINode('EpicFusionCinematic', parent, 720, 1280, 0, 0);
+        const root = createViewportNode('EpicFusionCinematic', parent);
         const comp = root.addComponent(EpicFusionCinematic);
         comp.init(opts);
         return root;
@@ -62,7 +62,7 @@ export class EpicFusionCinematic extends Component {
         this._redNode = SpriteLoader.createSpriteNode(opts.redCfg.id, this.node, 156, 156, 0, 50);
 
         // 阶段2 神话武器手绘原画节点（初始隐藏）
-        this._weaponNode = SpriteLoader.createSpriteNode(opts.weaponCfg.id, this.node, 220, 220, 0, 60);
+        this._weaponNode = SpriteLoader.createSpriteNode(opts.weaponCfg.id, this.node, 220, 220, 0, 60, undefined, 'contain');
         this._weaponNode.active = false;
 
         // 底部觉醒横幅
@@ -99,8 +99,9 @@ export class EpicFusionCinematic extends Component {
         const cy = 50;
 
         // 深邃暗黑背景 + 猩红脉冲核心
+        const { width, height } = this.node.getComponent(UITransform)!;
         g.fillColor = hexColor('#07030a', 248);
-        g.rect(-360, -640, 720, 1280);
+        g.rect(-width / 2, -height / 2, width, height);
         g.fill();
 
         g.fillColor = hexColor(t < 0.34 ? '#9f1239' : '#e11d48', t < 0.34 ? 95 : 135);
@@ -221,7 +222,7 @@ export class EpicFusionCinematic extends Component {
 
             if (flash > 0) {
                 g.fillColor = new Color(255, 240, 220, Math.round(flash * 210));
-                g.rect(-360, -640, 720, 1280);
+                g.rect(-width / 2, -height / 2, width, height);
                 g.fill();
             }
         }

@@ -21,18 +21,19 @@ const chapterReview = (() => {
     const red = getChapterExclusiveBigReds(ch.id).map(r=>r.name).join('、');
     const goals = [
       [best>=ch.conquestGoldGoal, 'coin', result ? '单局最高' : '单局带出', best>=ch.conquestGoldGoal?full(best):`${full(best)} / ${full(ch.conquestGoldGoal)}`],
-      [progress.bossKilled, 'boss', '击败领主', ch.bossName],
-      [progress.redExtracted, 'ruby', '带出大红', red]
+      [progress.bossKilled, 'boss', result ? '击败领主后撤离' : '击败后撤离', ch.bossName],
+      [progress.redExtracted, 'ruby', result ? '携本章大红撤离' : '带出大红', red]
     ];
-    return `<div class="goals">${goals.map(([ok,key,name,value])=>`<div class="${ok?'achieved':''}">${icon(key)}<span>${name}</span><b>${value}</b></div>`).join('')}</div>`;
+    const rule = result ? '' : `<div class="trial-rule">解锁第二章 ${goals.filter(([ok])=>ok).length}/3 · 可分局，成功撤离才算</div>`;
+    return `${rule}<div class="goals">${goals.map(([ok,key,name,value])=>`<div class="${ok?'achieved':''}">${icon(key)}<span>${name}</span><b>${value}</b></div>`).join('')}</div>`;
   }
   const go = tab => `currentTab='${tab}';renderAcademy()`;
   function nextStep(){
     const step = SAVE.onboardingStep || 0;
-    if (SAVE.onboardingDismissed || step >= 6) return '';
-    if (step === 5) return `<div class="next-step">新手试炼完成<button class="focus-gold" onclick="claimOnboardingFinal()">领取 ${icon('diamond')}50</button></div>`;
+    if (SAVE.onboardingDismissed || (step >= 6 && !SAVE.reviewGuide)) return '';
+    if (step === 5) return `<div class="next-step">新手引导完成<button class="focus-gold" onclick="claimOnboardingFinal()">领取 ${icon('diamond')}50</button></div>`;
     if (step === 4) return `<div class="next-step">强化武器或鉴定圣物匣<button class="focus-gold" onclick="${go('forge')}">去强化 ›</button></div>`;
-    return `<div class="next-step"><span>新手</span>开黄金圣匣，带大红从星门撤离<button onclick="dismissOnboarding()">跳过</button></div>`;
+    return `<div class="next-step"><span>新手</span>${lobbyGoal()}<button onclick="dismissOnboarding()">跳过</button></div>`;
   }
   const effects = {
     sword_dragon: ['重劈释放大范围龙息，穿透结界','每攻击 5 次，幼龙横扫整层'],
@@ -697,9 +698,9 @@ const chapterReview = (() => {
       return msg.startsWith('💥 击破')?'破盾 · 2.6 秒内伤害提高 45%':'领主狂暴，先击破护盾';
     }
     if(msg.startsWith('⚔️ 血封角斗厅已封锁'))return '坚守 28 秒或击败 3 波魔怪';
-    if(msg.startsWith('🏆 血封角斗厅'))return '试炼完成 · 获得圣匣和升级机会';
+    if(msg.startsWith('🏆 血封角斗厅'))return '角斗厅胜利 · 获得圣匣和升级机会';
     if(msg.startsWith('🎓 新手指引奖励'))return '开匣奖励 +500 金';
-    if(msg.startsWith('🎓 恭喜毕业'))return '试炼完成 +50 钻石';
+    if(msg.startsWith('🎓 恭喜毕业'))return '新手引导完成 +50 钻石';
     if(msg.startsWith('仅当金币低于'))return '金币不足 1,500 时可领补给，首章免门票';
     if(msg.startsWith('已隐藏新手'))return '已跳过引导，可在秘境录重新开启';
     if(msg.startsWith('🎓 已重新'))return '已开启新手引导';
@@ -731,7 +732,7 @@ const chapterReview = (() => {
       <div class="manual"><b>探索古树</b>靠近敌人会自动攻击。连按跳跃可二段跳，翻滚能躲开攻击。
       <b>寻找宝物</b>打开黄金圣匣。大红可以当场融合，也可以带回学院永久神铸。放入魔匣，阵亡也能保留。
       <b>从星门撤离</b>点小地图传送到已激活的石碑。带上战利品，站在星门光圈内。携带大红会引来伏击。
-      <b>解锁下一章</b>成功撤离才计入试炼，可分多局完成。单局带出价值达到 ${full(byChapter(1).conquestGoldGoal)}、击败${byChapter(1).bossName}、带出${getChapterExclusiveBigReds(1).map(r=>r.name).join('、')}。
+      <b>解锁下一章</b>完成三项试炼，可分多局。仅成功撤离的对局计入。单局带出总值达到 ${full(byChapter(1).conquestGoldGoal)}、击败${byChapter(1).bossName}后撤离、携${getChapterExclusiveBigReds(1).map(r=>r.name).join('、')}撤离。
       <b>键盘操作</b>A / D 移动　W 跳跃　S 下穿　空格翻滚<br>E 交互　B 背包　M 地图　Esc 暂停</div>
       <div class="guide-actions">
         <button type="button" class="btn primary" onclick="closeModal()">知道了</button>
@@ -843,12 +844,10 @@ const chapterReview = (() => {
   function result({gold,success,reason,totalVal,soldGold,reds,unids,kept,lost,chProg,doneTrialsAfter,firstClear,newMilestone,obRet,safeBoxUpgradedTier,nextUnl}){
     const ch=B.ch;
     combatArt.vitals();
-    const summary=plain(reason).replace(/^血战击退星门伏击.*守门赏金 (.*)金）！$/,'击退伏击 · 含守门赏金 $1 金')
+    const summary=plain(reason)
       .replace(/^在【(.+?)】遭【(.+?)】命中，触发【深渊血咒】陨落！$/,'$1 · $2触发深渊血咒')
       .replace(/^在【(.+?)】死于【(.+?)】！$/,'$1 · 被$2击败')
-      .replace(/^成功激活【(.*?)】.*$/,'$1').replace('深渊裂隙坍缩，未能及时返回归途星门！','时间耗尽').replace('使用【归途卷轴】召唤星门成功撤离！','使用归途卷轴').replace('主动中止探索并撤回魔法学院','主动放弃探索');
-    clearTimeout(toastTimer);
-    $('toast').classList.remove('show');
+      .replace(/^成功激活【(.*?)】.*$/,'$1').replace('深渊裂隙坍缩，未能及时返回归途星门！','时间耗尽').replace('使用【归途卷轴】召唤星门成功撤离！','使用归途卷轴');
     const income=[`本局 +${full(soldGold)}`];
     if(firstClear) income.push('首通 +'+full(ch.firstClearRewardGold));
     if(obRet.advanced) income.push('首撤 +'+full(gold-soldGold-(firstClear?ch.firstClearRewardGold:0)));
@@ -862,12 +861,14 @@ const chapterReview = (() => {
       </div>
       <h3>首章试炼 <b>${doneTrialsAfter}/3</b></h3>
       ${trials(ch,chProg,true)}
-      ${!success?'<small>本局未撤离，试炼进度不变</small>':doneTrialsAfter<3?'<small>试炼可分多局完成</small>':''}
+      ${!success ? `<small>${B.bossKilled?'击败领主但未撤离':reds?'魔匣保留大红':'未成功撤离'}，试炼进度不变</small>` :
+        doneTrialsAfter===2&&!chProg.bossKilled ? '<small>还需击败领主后成功撤离，解锁第二章</small>' :
+        doneTrialsAfter<3 ? '<small>三项可分局完成，全部达成解锁第二章</small>' : ''}
       ${firstClear?`<p>首通奖励　${icon('diamond')} +${ch.firstClearRewardDiamond}</p>`:''}
       ${newMilestone?`<p>新称号 · ${newMilestone.title}　${newMilestone.bonusDesc}</p>`:''}
       ${safeBoxUpgradedTier?`<p>魔匣升级至 ${safeBoxUpgradedTier.cols}×${safeBoxUpgradedTier.rows} 格</p>`:''}
       ${nextUnl?'<p>已解锁第二章</p>':''}
-      ${!success&&lost.length?'<button class="v3-action" onclick="doAdRescue()">抢救最贵的 1 件物品（激励）</button>':''}
+      ${!success&&lost.length?'<button class="v3-action" onclick="doAdRescue()">抢救最贵 1 件，不复活（激励）</button>':''}
       <button class="v3-action armory-pick" onclick="closeModal();B=null;showAcademy()">返回学院</button>
     </section>`,!success);
   }
@@ -1299,7 +1300,7 @@ const chapterReview = (() => {
       if(age>=2.6)return false;
       if(!bar.classList.contains('triumph')){
         bar.className='triumph';
-        $('boss-hud-name').innerHTML=icon('boss')+'击败 '+win.name;
+        $('boss-hud-name').innerHTML=icon('boss')+'领主已败，待撤离';
         $('boss-hud-state').textContent='掉落 '+win.reward;
         bar.classList.toggle('red-drop',win.red);
       }
@@ -1697,18 +1698,15 @@ const chapterReview = (() => {
       !B.bag.items.length?'拾取战利品后可撤离': B.extractProg>0?gate.name:
       carry.count?'携大红撤离会触发伏击':'站进星门光圈撤离';
   }
-  function tutorial(el,bossVisible){
-    const step=SAVE.onboardingStep;
-    const enabled=!bossVisible&&!SAVE.onboardingDismissed&&step>=1&&step<=3&&!B.ambush?.active&&!B.extractProg&&!B.escapeTimer&&!B.arenaTrial;
-    const key=enabled?String(step):'off';
-    const guideBag=enabled&&step===2, guideMap=enabled&&step===3;
+  function tutorial(el,text){
+    const enabled=!!text, key=text || 'off';
+    const guideBag=text.includes('打开背包'), guideMap=text.includes('地图');
     $('bag-float-btn').classList.toggle('help-action',guideBag);
     $('minimap-box').classList.toggle('help-action',guideMap);
     if(el.dataset.step===key && (!enabled || el.style.display!=='none'))return;
     el.dataset.step=key;
     el.style.display=enabled?'flex':'none';
     if(!enabled){el.replaceChildren();return;}
-    const text=['','靠近黄金圣匣，自动开匣','打开背包，查看魔匣保护的物品','点地图传回入口，从星门撤离'][step];
     el.innerHTML=`<span>${text}</span><button onclick="dismissOnboarding()">跳过</button>`;
   }
   function bloodline(el){

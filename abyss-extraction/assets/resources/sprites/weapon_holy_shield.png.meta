@@ -1,0 +1,134 @@
+{
+  "ver": "1.0.27",
+  "importer": "image",
+  "imported": true,
+  "uuid": "a54a549b-79bb-4e39-891b-9159efc4e407",
+  "files": [
+    ".json",
+    ".png"
+  ],
+  "subMetas": {
+    "6c48a": {
+      "importer": "texture",
+      "uuid": "a54a549b-79bb-4e39-891b-9159efc4e407@6c48a",
+      "displayName": "weapon_holy_shield",
+      "id": "6c48a",
+      "name": "texture",
+      "userData": {
+        "wrapModeS": "repeat",
+        "wrapModeT": "repeat",
+        "minfilter": "linear",
+        "magfilter": "linear",
+        "mipfilter": "none",
+        "anisotropy": 0,
+        "isUuid": true,
+        "imageUuidOrDatabaseUri": "a54a549b-79bb-4e39-891b-9159efc4e407",
+        "visible": false
+      },
+      "ver": "1.0.22",
+      "imported": true,
+      "files": [
+        ".json"
+      ],
+      "subMetas": {}
+    },
+    "f9941": {
+      "importer": "sprite-frame",
+      "uuid": "a54a549b-79bb-4e39-891b-9159efc4e407@f9941",
+      "displayName": "weapon_holy_shield",
+      "id": "f9941",
+      "name": "spriteFrame",
+      "userData": {
+        "trimThreshold": 1,
+        "rotated": false,
+        "offsetX": 0,
+        "offsetY": 0,
+        "trimX": 2,
+        "trimY": 2,
+        "width": 264,
+        "height": 380,
+        "rawWidth": 268,
+        "rawHeight": 384,
+        "borderTop": 0,
+        "borderBottom": 0,
+        "borderLeft": 0,
+        "borderRight": 0,
+        "packable": true,
+        "pixelsToUnit": 100,
+        "pivotX": 0.5,
+        "pivotY": 0.5,
+        "meshType": 0,
+        "vertices": {
+          "rawPosition": [
+            -132,
+            -190,
+            0,
+            132,
+            -190,
+            0,
+            -132,
+            190,
+            0,
+            132,
+            190,
+            0
+          ],
+          "indexes": [
+            0,
+            1,
+            2,
+            2,
+            1,
+            3
+          ],
+          "uv": [
+            2,
+            382,
+            266,
+            382,
+            2,
+            2,
+            266,
+            2
+          ],
+          "nuv": [
+            0.007462686567164179,
+            0.005208333333333333,
+            0.9925373134328358,
+            0.005208333333333333,
+            0.007462686567164179,
+            0.9947916666666666,
+            0.9925373134328358,
+            0.9947916666666666
+          ],
+          "minPos": [
+            -132,
+            -190,
+            0
+          ],
+          "maxPos": [
+            132,
+            190,
+            0
+          ]
+        },
+        "isUuid": true,
+        "imageUuidOrDatabaseUri": "a54a549b-79bb-4e39-891b-9159efc4e407@6c48a",
+        "atlasUuid": "",
+        "trimType": "auto"
+      },
+      "ver": "1.0.12",
+      "imported": true,
+      "files": [
+        ".json"
+      ],
+      "subMetas": {}
+    }
+  },
+  "userData": {
+    "type": "sprite-frame",
+    "fixAlphaTransparencyArtifacts": false,
+    "hasAlpha": true,
+    "redirect": "a54a549b-79bb-4e39-891b-9159efc4e407@6c48a"
+  }
+}

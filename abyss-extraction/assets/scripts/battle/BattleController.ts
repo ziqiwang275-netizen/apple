@@ -46,6 +46,8 @@ import {
     generateDeadCellsBiome,
 } from './DeadCellsBiomeGenerator';
 import { BagItemInstance, GridBag } from './GridBag';
+import { buildTerrain, terrainMask } from './TerrainLayout';
+import { TerrainRenderer } from './TerrainRenderer';
 
 const GRAV = 1280;
 const JUMP_V = -525;
@@ -268,6 +270,8 @@ export class BattleController extends Component {
     private _onToast: (msg: string) => void = () => {};
 
     private _worldGfx!: Graphics;
+    private _terrain!: TerrainRenderer;
+    private _surfaceGfx!: Graphics;
     private _spriteLayer!: Node;
     private _fxGfx!: Graphics;
     private _minimapGfx!: Graphics;
@@ -292,6 +296,7 @@ export class BattleController extends Component {
     private _bagValLabel!: Label;
     private _bagBtnNode!: Node;
     private _statusBanner!: Label;
+    private _skipGuide!: Node;
     private _weaponsBar!: Node;
     private _contextBtnLabel!: Label;
     private _consumableLabels: Label[] = [];
@@ -379,6 +384,7 @@ export class BattleController extends Component {
     private _bloodlineHudLabel!: Label;
     private _hasRefresh = true;
     private _hasTakeAll = true;
+    private _guide = { startX:0, moved:false, jumped:false, dropped:false, fused:false };
     private _bossKilled = false;
     private _adRescueUsed = false;
 
@@ -501,6 +507,7 @@ export class BattleController extends Component {
 
         this.buildLayers();
         this.buildBiomeDungeon();
+        this.rebuildTerrain();
         this.bindInputs();
         this.openInitialWeaponChoice();
     }
@@ -534,6 +541,8 @@ export class BattleController extends Component {
     private buildLayers(): void {
         const worldNode = createUINode('SanctumWorld', this.node, 720, 1280, 0, 0);
         this._worldGfx = worldNode.addComponent(Graphics);
+        this._terrain = new TerrainRenderer(this.node,this._chapter.id===1);
+        this._surfaceGfx = createUINode('Surface',this.node,720,1280).addComponent(Graphics);
 
         this._spriteLayer = createUINode('SpriteEntityLayer', this.node, 720, 1280, 0, 0);
 
@@ -563,6 +572,15 @@ export class BattleController extends Component {
         const bannerBg = createUINode('BannerBg', this._hudRoot, 420, 38, 0, 476);
         drawBox(bannerBg, '#160d24', 220, '#8b5cf6', 1.5, 19);
         this._statusBanner = createLabel('💠 符石:0 | ✨ 魔尘:60', bannerBg, 18, '#e9d5ff', 400, 32, 0, 0, 'center', true);
+
+        this._skipGuide = createButton('跳过', bannerBg, 76, 34, 162, 0, () => {
+            const save = SaveManager.inst.data;
+            save.onboardingDismissed = true;
+            save.reviewGuide = false;
+            SaveManager.inst.save();
+            this.refreshHud();
+        }, '#27272a', '#71717a', '#cbd5e1', 16);
+        this._skipGuide.active = false;
 
         createButton('⏸ 暂停', this._hudRoot, 106, 40, -290, 476, () => {
             this.openPauseModal();
@@ -659,7 +677,7 @@ export class BattleController extends Component {
     }
 
     private buildBiomeDungeon(): void {
-        const gen = generateDeadCellsBiome(this._chapter.bossName, SaveManager.inst.data.isFirstRun, this._chapter.id);
+        const gen = generateDeadCellsBiome(this._chapter.bossName, this._chapter.id === 1 && !SaveManager.inst.data.tutorialHeartClaimed, this._chapter.id);
         this._grid = gen.grid;
         this._rooms = gen.rooms;
         this._corridors = gen.corridors;
@@ -674,6 +692,7 @@ export class BattleController extends Component {
         this._starGateX = gen.starGateX;
         this._starGateY = gen.starGateY;
         this._px = gen.spawnX;
+        this._guide.startX = this._px;
         this._py = gen.spawnY;
         this._camX = this._px;
         this._camY = this._py - 60;
@@ -780,6 +799,7 @@ export class BattleController extends Component {
     }
 
     protected onDestroy(): void {
+        this._terrain?.dispose();
         input.off(Input.EventType.KEY_DOWN, this.onKeyDown, this);
         input.off(Input.EventType.KEY_UP, this.onKeyUp, this);
     }
@@ -790,6 +810,11 @@ export class BattleController extends Component {
         if (this._modalRoot && this._modalRoot.children.length > 0) {
             if (!repeat && (ev.keyCode === KeyCode.ESCAPE || ev.keyCode === KeyCode.KEY_M || ev.keyCode === KeyCode.KEY_B)) {
                 const top = this._modalRoot.children[this._modalRoot.children.length - 1];
+                if (ev.keyCode === KeyCode.ESCAPE && top && (top.name === 'FusionConfirmation' || top.name === 'WeaponInfo')) {
+                    top.active = false;
+                    top.destroy();
+                    return;
+                }
                 if (top && (top.name === 'DungeonMapModal' || top.name === 'BagModal' || top.name === 'PauseModal')) {
                     if (ev.keyCode === KeyCode.ESCAPE || (ev.keyCode === KeyCode.KEY_M && top.name === 'DungeonMapModal') || (ev.keyCode === KeyCode.KEY_B && top.name === 'BagModal')) {
                         top.destroy();
@@ -902,6 +927,7 @@ export class BattleController extends Component {
     private executeJumpIfReady(): void {
         if (this._jumpBuf <= 0) return;
         if (this._onGround || this._coyote > 0) {
+            this._guide.jumped = true;
             this._vy = JUMP_V;
             this._onGround = false;
             this._coyote = 0;
@@ -956,6 +982,7 @@ export class BattleController extends Component {
             const hitOff = probes.find(dx => this.isPlat(Math.floor((this._px + dx) / DC_TILE), footTy));
             if (hitOff !== undefined) {
                 if (hitOff !== 0) this._px += hitOff * 0.45;
+                this._guide.dropped = true;
                 this._py += 4;
                 this._onGround = false;
                 this._vy = Math.max(this._vy, 110);
@@ -1027,14 +1054,20 @@ export class BattleController extends Component {
             if (pool.indexOf(wid) === -1 && save.unlockedWeapons.indexOf(wid) !== -1) pool.push(wid);
             if (pool.length >= 3) break;
         }
+        for (const id of save.unlockedWeapons) if (pool.length < 3 && !pool.includes(id)) pool.push(id);
+        // 仅替换首章默认初选顺序，不改副武池和升级抽卡权重。
+        const recommended = this._chapter.id === 1 && !save.tutorialHeartClaimed && save.mainWeaponId === 'sword_dragon' &&
+            save.subWeaponPool.join(',') === 'shield_holy,staff_arcane,bow_elf,whip_crimson,tome_necro' &&
+            ['sword_dragon','bow_elf','staff_arcane'].every(id => save.unlockedWeapons.includes(id));
+        if (recommended) pool.splice(0, 3, 'sword_dragon', 'bow_elf', 'staff_arcane');
         const opts: ThreeChoiceOption[] = pool.slice(0, 3).map(wid => {
             const w = getWeaponById(wid);
             const gf = save.weaponGodForge[wid] || 0;
             return {
                 kind: 'new_weapon',
-                tagText: gf > 0 ? `神铸 ${gf}阶` : '初始魔器',
+                tagText: recommended && wid === 'bow_elf' ? '首章推荐' : gf > 0 ? `神铸 ${gf}阶` : '初始魔器',
                 title: w.name,
-                desc: gf > 0 ? `🔴神铸加成\n战力+${Math.round(SaveManager.inst.getWeaponPowerMult(wid) * 100 - 100)}%` : (WEAPON_TAGLINES[wid] || w.theme),
+                desc: recommended && wid === 'bow_elf' ? '远程穿透\n可融合树心' : gf > 0 ? `🔴神铸加成\n战力+${Math.round(SaveManager.inst.getWeaponPowerMult(wid) * 100 - 100)}%` : (WEAPON_TAGLINES[wid] || w.theme),
                 borderHex: gf > 0 ? '#ff3b4e' : w.colorHex,
                 bgHex: gf > 0 ? '#300b17' : '#1b142c',
                 weaponId: wid,
@@ -1049,7 +1082,7 @@ export class BattleController extends Component {
                 picked.forEach(p => this.applyChoiceOption(p));
                 this._paused = false;
                 this.refreshHud();
-                this._onToast('死亡细胞式非线性地牢已展开！W 二段跳、S 下穿石台、Space 翻滚、M 打开传送地图！');
+                if (this._chapter.id !== 1) this._onToast('W 二段跳、S 下穿石台、Space 翻滚、M 打开传送地图！');
             },
             () => {},
         );
@@ -1326,6 +1359,7 @@ export class BattleController extends Component {
             }
             const secRm = this._rooms.find(r => r.id === cw.secretRoomId);
             if (secRm) secRm.hidden = false;
+            this.rebuildTerrain();
             this._shakeTimer = 0.35;
             this.spawnFloatingText(cw.x, cw.y - 84, '💥 秘隐暗室开启!', '#fde047');
             this._onToast('💥 轰开隐藏裂纹石壁！发现【秘隐暗室】与珍稀圣匣！');
@@ -1510,38 +1544,44 @@ export class BattleController extends Component {
         createLabel('⏸ 探索已暂停', panel, 32, '#fde047', 500, 46, 0, 198, 'center', true);
         createLabel(`${this._chapter.name} · ${this._currentRoomName}`, panel, 20, '#a69b8d', 500, 32, 0, 152, 'center');
         const safeCnt = this._bag.items.filter(i => i.inSafeBox).length;
+        // destroy() 到帧末才移除节点。切换菜单时先移出弹窗层，全程保持暂停。
+        const detachPause = () => {
+            modal.removeFromParent();
+            modal.destroy();
+        };
         createButton('▶ 继续探索', panel, 460, 64, 0, 76, () => {
             modal.destroy();
             this._paused = false;
         }, '#b45309', '#fbbf24', '#ffffff', 23);
         createButton('🗺️ 地牢全图与传送石碑', panel, 460, 64, 0, -4, () => {
-            modal.destroy();
+            detachPause();
             this.openDungeonMapModal();
         }, '#0e4a5c', '#38bdf8', '#e0f2fe', 21);
-        createButton(`🎒 打开网格背包 (💰 ${formatGold(this._bag.getTotalValue())})`, panel, 460, 64, 0, -84, () => {
-            modal.destroy();
+        createButton(`🎒 打开网格背包 (💰 ${this._bag.getTotalValue().toLocaleString()})`, panel, 460, 64, 0, -84, () => {
+            detachPause();
             this.openBagModal();
         }, '#065f46', '#34d399', '#ecfdf5', 21);
-        createButton(`🏰 放弃并撤回学院（保魔匣 ${safeCnt} 件）`, panel, 460, 64, 0, -164, () => {
+        createButton(`放弃本局 · 魔匣保留 ${safeCnt} 件，试炼不计`, panel, 460, 64, 0, -164, () => {
             modal.destroy();
-            this.finishBattle(false, '主动中止探索并撤回魔法学院');
+            this.finishBattle(false, '主动放弃探索');
         }, '#7f1d1d', '#f43f5e', '#fecdd3', 20);
     }
 
+    private canPickUpFromBag(gl: GroundLootEntity): boolean {
+        return Math.abs(gl.x - this._px) <= 135 && Math.abs(gl.y - this._py) <= 52 &&
+            !this.isPathBlockedBySealedWard(this._px, this._py - 24, gl.x, gl.y - 16) &&
+            this.hasLineOfSight(this._px, this._py - 24, gl.x, gl.y - 16);
+    }
+
     private openBagModal(): void {
-        if (this._ended) return;
+        if (this._ended || this._modalRoot.children.length > 0) return;
         this._paused = true;
         if (SaveManager.inst.data.onboardingStep === 2) {
             const ob = SaveManager.inst.advanceOnboarding(3);
             if (ob.rewardMsg) this._onToast(ob.rewardMsg);
         }
         const nearby = this._groundLoots
-            .filter(gl =>
-                Math.abs(gl.x - this._px) <= 135 &&
-                Math.abs(gl.y - this._py) <= 52 &&
-                !this.isPathBlockedBySealedWard(this._px, this._py - 24, gl.x, gl.y - 16) &&
-                this.hasLineOfSight(this._px, this._py - 24, gl.x, gl.y - 16),
-            )
+            .filter(gl => this.canPickUpFromBag(gl))
             .sort((a, b) => getLootById(b.lootId).value - getLootById(a.lootId).value)
             .map(gl => ({ id: gl.id, lootId: gl.lootId, noAuto: gl.noAuto }));
         BattleOverlays.showBagModal(
@@ -1570,13 +1610,23 @@ export class BattleController extends Component {
                 }
                 this.refreshHud();
             },
-            inst => this.onPickupBigRed(inst),
+            inst => {
+                // 首章仅在首拾双选接管时退出背包，重复拾取和跳过引导都继续暂停。
+                if (this.onPickupBigRed(inst)) return true;
+                if (this._chapter.id === 1) return false;
+                this._paused = false;
+                return true;
+            },
             this._chapter.conquestGoldGoal,
             this._bonusGold,
         );
     }
 
-    private onPickupBigRed(inst: BagItemInstance): void {
+    /** 返回本次拾取是否打开了首拾双选。 */
+    private onPickupBigRed(picked: BagItemInstance): boolean {
+        // 一键入匣可能重排并重建物品对象，以 UID 读取最终保护位置。
+        const inst = this._bag.items.find(item => item.uid === picked.uid);
+        if (!inst) return false;
         const cfg = getLootById(inst.lootId);
         const eqIds = this._weapons.map(w => w.id);
         let matchWid: string | null = null;
@@ -1588,34 +1638,39 @@ export class BattleController extends Component {
                 ? getWeaponById(cfg.fuseWeaponId).name
                 : this._weapons[0]?.cfg.name || '任意魔器';
 
-        if (!SaveManager.inst.data.hasSeenBigRedTutorial) {
-            SaveManager.inst.data.hasSeenBigRedTutorial = true;
+        const save = SaveManager.inst.data;
+        if (cfg.id === 'red_tree_heart' && !save.tutorialHeartClaimed) {
+            save.tutorialHeartClaimed = true;
+            SaveManager.inst.save();
+        }
+        const limit = matchWid ? '' : BattleOverlays.treeHeartFusionLimit(cfg.id, eqIds.length);
+        const hint = (inst.inSafeBox ? '魔匣已保护' : '背包内未保护') + ' · ' +
+            (matchWid ? '可在背包融合' : limit || '装备' + targetName + '后可融合');
+        if (!save.hasSeenBigRedTutorial && !save.onboardingDismissed) {
+            save.hasSeenBigRedTutorial = true;
             SaveManager.inst.save();
             this._paused = true;
             BattleOverlays.showBigRedTutorialModal(
-                this._modalRoot,
-                inst.lootId,
-                matchWid !== null,
-                targetName,
-                () => {
-                    if (matchWid) this.executeInMatchFusion(inst, matchWid);
-                    else this._paused = false;
-                },
+                this._modalRoot, inst.lootId, matchWid, inst.inSafeBox, targetName,
+                () => { if (matchWid) this.executeInMatchFusion(inst, matchWid); },
                 () => {
                     this._paused = false;
-                    this._onToast(`已装入行囊！通过传送石碑返回【归途星门】即可永久神铸！`);
+                    this._onToast(hint);
                 },
+                limit,
             );
-        } else {
-            this._onToast(`🔴 爆出大红【${cfg.name}】！开背包可[局内融合]或传送回星门带出神铸！`);
+            return true;
         }
+        this._onToast(hint);
+        return false;
     }
 
     private executeInMatchFusion(inst: BagItemInstance, weaponId: string): void {
         const redCfg = getLootById(inst.lootId);
         const rw = this._weapons.find(w => w.id === weaponId);
-        if (!rw) { this._paused = false; return; }
+        if (!rw || !this._bag.items.includes(inst)) { this._paused = false; return; }
         this._paused = true;
+        this._guide.fused = true;
         this._bag.removeItem(inst.uid);
         const hadGodForge = (SaveManager.inst.data.weaponGodForge[weaponId] || 0) > 0;
         rw.isSuper = true;
@@ -1778,9 +1833,9 @@ export class BattleController extends Component {
         this.addProp({ id: this._nextId++, x: tr.x, y: tr.y, roomId: tr.roomId, kind: 'golden_reliquary', opened: false, prog: 0, dur: 0.45, highRed: true });
         this._shakeTimer = 0.28;
         this._slashes.push({ x: tr.x, y: tr.y - 30, radius: 190, dir: 1, full: true, colorHex: '#fde047', life: 0.45, maxLife: 0.45 });
-        this.spawnFloatingText(tr.x, tr.y - 90, '🏆 角斗试炼通关·高红圣匣降临!', '#fde047');
+        this.spawnFloatingText(tr.x, tr.y - 90, '🏆 角斗厅胜利·高红圣匣降临!', '#fde047');
         this.awakenExtractGates('血封角斗厅通关');
-        this._onToast('🏆 血封角斗厅试炼通关！+100 魔尘、高红黄金圣匣降临，并获 1 次三选一！');
+        this._onToast('🏆 血封角斗厅胜利！+100 魔尘、高红黄金圣匣降临，并获 1 次三选一！');
         this.triggerLevelUpChoice();
     }
 
@@ -2051,7 +2106,7 @@ export class BattleController extends Component {
                     this._ambush.clearedGateIdxs.push(this._ambush.gateIdx);
                     const ambushBonus = Math.round(this._bag.getTotalValue() * 0.15);
                     this._bonusGold += ambushBonus;
-                    this.finishBattle(true, `🛡️ 血战击退星门伏击！携暗黑大红荣归魔法学院（守门赏金 +${formatGold(ambushBonus)}金）！`);
+                    this.finishBattle(true, `击退伏击 · 含守门赏金 +${ambushBonus.toLocaleString()} 金`);
                     return;
                 }
             } else {
@@ -2837,7 +2892,7 @@ export class BattleController extends Component {
                         this._blShadowHaste = 2.5; this._dashCd = 0;
                         this.spawnFloatingText(this._px, this._py - 68, '💨影步疾风·翻滚刷新!', '#d8b4fe');
                     }
-                    if (SaveManager.inst.data.onboardingStep === 1) {
+                    if (SaveManager.inst.data.onboardingStep === 1 && pr.kind === 'golden_reliquary') {
                         const ob = SaveManager.inst.advanceOnboarding(2);
                         if (ob.rewardMsg) this._onToast(ob.rewardMsg);
                     }
@@ -2860,7 +2915,7 @@ export class BattleController extends Component {
                         this.dropLoot(pr.x + 24, pr.y, this.rollRegularLoot(true, false));
                         this.spawnFloatingText(pr.x, pr.y - 84, `☠️深渊血咒·杀${reqKills}怪解咒!`, '#ff3b4e');
                         this._onToast(`☠️ 开启【诅咒圣匣】！爆出本章重宝！深渊血咒降临：需无伤击杀 ${this._curseKillsLeft} 只魔怪解咒！`);
-                    } else if (pr.guaranteedFirstRun) {
+                    } else if (pr.guaranteedFirstRun && !SaveManager.inst.data.tutorialHeartClaimed) {
                         this.dropLoot(pr.x, pr.y, this.pickChapterBigRed());
                         this.dropLoot(pr.x + 26, pr.y, getChapterLootByRarity(this._chapter.id, 'gold'));
                     } else {
@@ -2899,6 +2954,7 @@ export class BattleController extends Component {
         }
 
         for (let i = this._groundLoots.length - 1; i >= 0; i--) {
+            if (this._paused) break; // 升级和首拾双选分帧处理。
             const gl = this._groundLoots[i];
             gl.bobPhase += dt * 4;
             if (gl.noAuto) continue;
@@ -3192,10 +3248,10 @@ export class BattleController extends Component {
                 this._bossKilled = true;
                 const bossRedRate = (0.14 + this._chapter.id * 0.018) * (this._isNightmare ? 1.38 : 1) * (this._isCoopPreview ? 1.15 : 1) * (1 + this._codexRedRatePct);
                 if (Math.random() < bossRedRate) {
-                    this._onToast(`🏆 斩杀顶域 Boss【${e.name}】！惊爆本章独占大红！`);
+                    this._onToast(`领主掉落本章大红，成功撤离才计入试炼`);
                     this.dropLoot(e.x, e.y, this.pickChapterBigRed());
                 } else {
-                    this._onToast(`🏆 斩杀顶域 Boss【${e.name}】！爆出本章双份传说珍宝！`);
+                    this._onToast(`领主掉落两件传说珍宝，成功撤离才计入试炼`);
                     this.dropLoot(e.x - 16, e.y, getChapterLootByRarity(this._chapter.id, 'gold'));
                     this.dropLoot(e.x + 12, e.y, getChapterLootByRarity(this._chapter.id, 'gold'));
                 }
@@ -3267,9 +3323,14 @@ export class BattleController extends Component {
         this._floats.push({ node: lb.node, wx, wy, life: 0.72 });
     }
 
-    // ==================== 死亡细胞式 2D 砖块地牢渲染 + 精灵同步 ====================
+    // ==================== 地形布局、视口裁剪与精灵同步 ====================
+    private rebuildTerrain(): void {
+        const grid = this._chapter.id === 1 ? terrainMask(this._grid,this._rooms,this._crackedWalls) : this._grid;
+        this._terrain.setLayout(buildTerrain(grid,DC_TILE,this._chapter.id,this._chapter.accentHex));
+    }
+
     private renderBiomeWorld(): void {
-        const g = this._worldGfx;
+        let g = this._worldGfx;
         const fx = this._fxGfx;
         g.clear();
         fx.clear();
@@ -3302,48 +3363,17 @@ export class BattleController extends Component {
             g.fill();
         }
 
-        // 视野内实体岩壁与单向浮空石台
-        const minTx = Math.max(0, Math.floor((this._camX - 420) / DC_TILE));
-        const maxTx = Math.min(DC_MAP_W - 1, Math.ceil((this._camX + 420) / DC_TILE));
-        const minTy = Math.max(0, Math.floor((this._camY - 700) / DC_TILE));
-        const maxTy = Math.min(DC_MAP_H - 1, Math.ceil((this._camY + 700) / DC_TILE));
-
-        for (let ty = minTy; ty <= maxTy; ty++) {
-            for (let tx = minTx; tx <= maxTx; tx++) {
-                const t = this._grid[ty][tx];
-                if (t === 0) continue;
-                const sx = toSX(tx * DC_TILE);
-                const syBot = toSY((ty + 1) * DC_TILE);
-                if (t === 1) {
-                    const edge = this.tileAt(tx, ty - 1) !== 1 || this.tileAt(tx, ty + 1) !== 1 || this.tileAt(tx - 1, ty) !== 1 || this.tileAt(tx + 1, ty) !== 1;
-                    g.fillColor = hexColor(edge ? this._chapter.gridHex : '#0c0812', 255);
-                    g.rect(sx, syBot, DC_TILE, DC_TILE);
-                    g.fill();
-                    if (this.tileAt(tx, ty - 1) !== 1) {
-                        g.fillColor = hexColor(this._chapter.accentHex, 190);
-                        g.rect(sx, syBot + DC_TILE - 5, DC_TILE, 5);
-                        g.fill();
-                    }
-                } else if (t === 3) {
-                    // 隐藏裂纹符文石壁
-                    g.fillColor = hexColor(this._chapter.gridHex, 255);
-                    g.rect(sx, syBot, DC_TILE, DC_TILE);
-                    g.fill();
-                    g.strokeColor = hexColor('#e879f9', 225);
-                    g.lineWidth = 2.2;
-                    g.moveTo(sx + 6, syBot + DC_TILE - 6);
-                    g.lineTo(sx + 20, syBot + DC_TILE - 20);
-                    g.lineTo(sx + 32, syBot + 6);
-                    g.stroke();
-                } else if (t === 2) {
-                    g.fillColor = hexColor('#3b2c4a', 255);
-                    g.rect(sx, syBot + DC_TILE - 10, DC_TILE, 10);
-                    g.fill();
-                    g.fillColor = hexColor(this._chapter.accentHex, 220);
-                    g.rect(sx, syBot + DC_TILE - 3, DC_TILE, 3);
-                    g.fill();
-                }
-            }
+        g = this._surfaceGfx;
+        g.clear();
+        this._terrain.draw(g,toSX(0),toSY(0),this._camX,this._camY,this._bloodMoonTriggered,this._chapter.accentHex);
+        for (const cw of this._crackedWalls) {
+            if (cw.broken) continue;
+            const x=toSX(cw.x), y=toSY(cw.y-cw.h/2);
+            if (Math.abs(x)>460 || Math.abs(y)>740) continue;
+            g.strokeColor = hexColor(cw.hitFlash>0?'#ffffff':'#e879f9',225);
+            g.lineWidth=2.2;
+            g.moveTo(x-18,y+24); g.lineTo(x+3,y); g.lineTo(x-5,y-13); g.lineTo(x+12,y-28);
+            g.moveTo(x+3,y); g.lineTo(x+19,y+14); g.stroke();
         }
 
         // 全图 3 处撤离点（脉冲翡翠光圈 / 携红伏击战红色防御圈 + 精灵）
@@ -3435,7 +3465,7 @@ export class BattleController extends Component {
 
         // 交互物精灵
         for (const pr of this._props) {
-            const vis = !pr.opened;
+            const vis = !pr.opened && !(this._chapter.id===1 && this._rooms[pr.roomId]?.hidden);
             const sx = toSX(pr.x);
             const sy = toSY(pr.y);
             if (pr.sprNode && pr.sprNode.isValid) {
@@ -3683,6 +3713,52 @@ export class BattleController extends Component {
         g.fill();
     }
 
+    private battleGuide(bossVisible: boolean): string {
+        const save = SaveManager.inst.data;
+        if (this._chapter.id !== 1 || save.onboardingDismissed || (save.onboardingStep >= 4 && !save.reviewGuide) ||
+            this._ended || bossVisible || this._ambush.active || this._extractProgress > 0 || this._escapeScrollTimer > 0 || this._arenaTrial) return '';
+        const guide = this._guide;
+        const elapsed = this._chapter.durationSec - this._remainSec;
+        const red = this._bag.items.find(it => it.lootId === 'red_tree_heart');
+        const chest = this._props.find(p => p.guaranteedFirstRun && !p.opened);
+        if (red && !red.inSafeBox) return '打开背包，将树心放入魔匣';
+        if (this._bossKilled) return '领主已击败，成功撤离才计入试炼';
+        if (!red && this._groundLoots.some(gl => gl.lootId === 'red_tree_heart' && this.canPickUpFromBag(gl)))
+            return '附近有树心，打开背包拾取';
+        if (!red && !save.tutorialHeartClaimed && chest) {
+            if (Math.abs(this._px - guide.startX) >= 12) guide.moved = true;
+            if (!guide.moved && !guide.jumped && !guide.dropped && elapsed < 4) return '左右移动，靠近敌人自动攻击';
+            const dx = chest.x - this._px, dy = chest.y - this._py;
+            if (chest.prog > 0 && Math.hypot(dx, dy) < 46) return '正在开匣，留在圣匣旁';
+            // 在入口按相邻房间的方位引路，起跳时不把横向通道误判为下行竖井。
+            const room = this.roomAtPos(this._px, this._py);
+            const target = this._rooms[chest.roomId];
+            if ((room?.id === 0 && target.gx !== room.gx) || (Math.abs(dx) > 80 && Math.abs(dy) < 80))
+                return dx > 0 ? '向右探索，寻找黄金圣匣' : '向左探索，寻找黄金圣匣';
+            if (dy >= 80 && this._onGround && room?.id === 0 && !this.isVaultSealed(chest.roomId)) {
+                const shaft = this._corridors.find(c => c.aId === room.id && c.bId === chest.roomId);
+                if (shaft) {
+                    const tx = Math.floor(this._px / DC_TILE);
+                    if (tx < shaft.x0) return '向右走到薄台，圣匣在下方';
+                    if (tx >= shaft.x0 + shaft.w) return '向左走到薄台，圣匣在下方';
+                    if (!guide.dropped && elapsed < 9 && this.isPlat(tx, Math.floor(this._py / DC_TILE))) return '圣匣在下方，按 ↓ 下穿平台';
+                }
+            }
+            if (dy <= -80 && !guide.jumped && elapsed < 9) return '向上找黄金圣匣，空中可再跳一次';
+            if (Math.abs(dy) >= 80) return dy > 0 ? '向下探索，寻找黄金圣匣' : '向上探索，寻找黄金圣匣';
+            return '靠近黄金圣匣，自动开匣';
+        }
+        if (!this._bag.items.length) return guide.fused ? '已融合，继续战斗并搜集战利品' : '探索秘境，搜集战利品';
+        if (!this._gateCharged) return '星门休眠，进入第二波自动唤醒';
+        const atEntrance = this.findNearRune(90)?.roomId === 0;
+        if (red) return atEntrance ? '走进星门光圈，携红守三波' : '点地图回入口，携红撤离需守三波';
+        if (this._bossSpawned) return '领主已苏醒，可前往王座挑战';
+        if (this._bossSealsBroken) return '继续寻找血印，或从星门撤离';
+        if (atEntrance) return '走进星门光圈，带出战利品';
+        if (this._bag.getTotalValue()+this._bonusGold >= this._chapter.conquestGoldGoal) return '估值已够，点地图回入口撤离';
+        return '继续探索，或点地图传回入口撤离';
+    }
+
     private refreshHud(): void {
         const wv = this.getTimeWaveInfo();
         const m = Math.floor(Math.max(0, this._remainSec) / 60);
@@ -3702,7 +3778,7 @@ export class BattleController extends Component {
             const pct = Math.min(100, Math.round((this._extractProgress / (this._chapter.extractSec / this._extractSpeedMult)) * 100));
             this._statusBanner.string = `🌌 星门吟唱中... ${pct}%`;
         } else {
-            const sealTxt = this._bossSpawned ? '👹Boss已醒' : `🔑血印:${this._bossSealsBroken}/${this._bossSealsTotal}`;
+            const sealTxt = this._bossKilled ? '领主已败，待撤离' : this._bossSpawned ? '👹领主已醒' : `🔑血印:${this._bossSealsBroken}/${this._bossSealsTotal}`;
             this._statusBanner.string = `${sealTxt} | 💠符石:${this._runestones} | ✨${this._manaDust}`;
         }
 
@@ -3741,7 +3817,8 @@ export class BattleController extends Component {
             this._consumableLabels[i].string = `${cfg.icon}\nx${SaveManager.inst.data.consumables[cid] || 0}`;
         }
 
-        this._weaponsBar.removeAllChildren();
+        // 旧槽位不再复用，需要销毁节点才能释放每个标签的文字纹理。
+        this._weaponsBar.destroyAllChildren();
         for (let i = 0; i < 4; i++) {
             const rw = this._weapons[i];
             const slot = createUINode('WSlot_' + i, this._weaponsBar, 158, 38, -246 + i * 164, 0);
@@ -3778,12 +3855,18 @@ export class BattleController extends Component {
             } else if (bestD < 75) {
                 this._extractCompassLabel.string = this._bag.items.length > 0 ? (carry.count > 0 ? '🚨 携红站入星门将触发守点伏击！' : '🌌 撤离点就在脚下！站立撤离') : `🌌 ${bestG.name} · 摸1件宝即可撤离`;
             } else {
-                this._extractCompassLabel.string = `🌌 ${bestG.name} ${arrow} ${meters}m · 点地图直传`;
+                this._extractCompassLabel.string = `🌌 ${bestG.name} ${arrow} ${meters}m${this._chapter.id === 1 && this.findNearRune(90)?.roomId === 0 ? '' : ' · 点地图直传'}`;
             }
         }
 
         // Boss 顶部专属状态血条 & 护盾条
         const bossEnt = this._enemies.find(e => e.kind === 'boss');
+        const goal = this.battleGuide(!!bossEnt && Math.hypot(bossEnt.x - this._px, bossEnt.y - this._py) < 620);
+        if (this._skipGuide.active !== !!goal) {
+            this._skipGuide.active = !!goal;
+            this._statusBanner.node.setPosition(goal ? -40 : 0, 0);
+        }
+        if (goal) this._statusBanner.string = goal;
         if (bossEnt && Math.hypot(bossEnt.x - this._px, bossEnt.y - this._py) < 620) {
             this._bossBarBox.active = true;
             const stateTag = bossEnt.stunTimer > 0 ? '💥虚弱易伤!' : bossEnt.phase >= 2 ? '🔥P2狂暴' : 'P1';
@@ -3821,6 +3904,7 @@ export class BattleController extends Component {
     private finishBattle(success: boolean, reason: string): void {
         this._ended = true;
         this._paused = true;
+        this._onToast(''); // 结算页不延续战斗中尚未消失的提示。
 
         const save = SaveManager.inst.data;
         const kept = success ? this._bag.items : this._bag.items.filter(i => i.inSafeBox);
@@ -3851,19 +3935,19 @@ export class BattleController extends Component {
 
         save.gold += soldGold;
         save.isFirstRun = false;
+        if (success && this._chapter.id === 1) save.reviewGuide = false;
         if (success) save.totalExtractions = (save.totalExtractions || 0) + 1;
 
         const lines: string[] = [
             reason,
-            `💰 获得金币 +${formatGold(soldGold)} · ${success ? "带出" : "保留"}总值 ${formatGold(totalVal)}`,
-            `🔴 ${success ? "带出" : "保留"}大红 ${redCount} 件${redCount ? " · 可用于永久神铸" : ""}`,
-            `🎁 带出第${this._chapter.id}章未鉴定圣物匣：${unidCount} 个`,
+            `💰 金币 +${soldGold.toLocaleString()} · ${success ? "带出" : "保留"}总值 ${totalVal.toLocaleString()}`,
+            `🔴 ${success ? "带出" : "保留"}大红 ${redCount} 件 · 第${this._chapter.id}章待鉴定匣 ${unidCount} 个`,
         ];
 
         const newMs = SaveManager.inst.getCodexBonuses().unlocked.find(m => prevCodexCnt < m.count && save.codexUnlocked.length >= m.count);
         if (newMs) {
             if (!save.activeTitleId) save.activeTitleId = newMs.id;
-            lines.push(`🎖️ 解锁图鉴里程碑：【${newMs.badge} ${newMs.title}】(${newMs.bonusDesc})！`);
+            lines.push(`🎖️ 新称号 ${newMs.title} · ${newMs.bonusDesc}`);
         }
         if (success && (save.onboardingStep || 0) < 4) {
             const ob = SaveManager.inst.advanceOnboarding(4);
@@ -3880,9 +3964,15 @@ export class BattleController extends Component {
             chProg.extracts = (chProg.extracts || 0) + 1;
         }
         const doneTrials = ((chProg.bestRunVal || 0) >= this._chapter.conquestGoldGoal ? 1 : 0) + (chProg.bossKilled ? 1 : 0) + (chProg.redExtracted ? 1 : 0);
-        lines.push(`⚔️ 硬核征服试炼 (${doneTrials}/3 · 均需存活撤离)：单局最高带出 ${formatGold(chProg.bestRunVal || 0)}/${formatGold(this._chapter.conquestGoldGoal)} | 斩领主活撤${chProg.bossKilled ? '✅' : '0/1'} | 携大红活撤${chProg.redExtracted ? '✅' : '0/1'}`);
-        if (!success && this._bossKilled) lines.push(`⚠️ 虽斩杀领主【${this._chapter.bossName}】但未能活着撤离，领主征服未计入！`);
-        if (!success && chapterRedCount > 0) lines.push('⚠️ 专属大红已由魔匣保住，但未成功活着撤离，【携大红活撤】未计入！');
+        const trialTip = !success ? (this._bossKilled ? '击败领主但未撤离，进度不变' : '未成功撤离，进度不变')
+            : doneTrials === 3 ? '本章已通关'
+            : doneTrials === 2 && !chProg.bossKilled ? '还需击败领主后成功撤离'
+            : this._chapter.id < CHAPTERS.length ? '可分局完成，三项全达成解锁下章' : '三项可分局完成';
+        lines.push(
+            `试炼 ${doneTrials}/3 · ${trialTip}`,
+            `单局最高带出 ${(chProg.bestRunVal || 0).toLocaleString()} / ${this._chapter.conquestGoldGoal.toLocaleString()}${chProg.bestRunVal >= this._chapter.conquestGoldGoal ? ' ✅' : ''}`,
+            `击败领主后撤离 ${chProg.bossKilled ? '✅' : '0/1'}   携本章大红撤离 ${chProg.redExtracted ? '✅' : '0/1'}`,
+        );
 
         if (SaveManager.inst.isChapterConquered(this._chapter.id)) {
             if (save.clearedChapters.indexOf(this._chapter.id) === -1) {
@@ -3892,7 +3982,7 @@ export class BattleController extends Component {
                 if (this._chapter.unlockWeaponId && save.unlockedWeapons.indexOf(this._chapter.unlockWeaponId) === -1) {
                     save.unlockedWeapons.push(this._chapter.unlockWeaponId);
                 }
-                lines.push(`🎉 首通奖励：+${formatGold(this._chapter.firstClearRewardGold)}金 + ${this._chapter.firstClearRewardDiamond}💎`);
+                lines.push(`🎉 首通奖励 +${this._chapter.firstClearRewardGold.toLocaleString()}金 + ${this._chapter.firstClearRewardDiamond}💎`);
             }
             const safeUp = SaveManager.inst.syncChapterSafeBoxUnlock();
             if (safeUp) {
@@ -3903,7 +3993,10 @@ export class BattleController extends Component {
                 lines.push(`🔓 已解锁第 ${this._chapter.id + 1} 章新秘境！`);
             }
         }
-        if (!success) lines.push(`🛡️ 安全魔匣保住 ${kept.length} 件物品；所有武器与【神铸】永不掉落！`);
+        if (!success) {
+            lines.push(`🛡️ 魔匣保留 ${kept.length} 件 · 遗失 ${lost.length} 件`);
+            if (chapterRedCount > 0) lines.push('魔匣保留的大红不计入试炼');
+        }
         SaveManager.inst.save();
 
         BattleOverlays.showSettlementModal(
@@ -3913,6 +4006,7 @@ export class BattleController extends Component {
             !success && !this._adRescueUsed && lost.length > 0,
             () => {
                 this._adRescueUsed = true;
+                let recoveryTip = '';
                 lost.sort((a, b) => getLootById(b.lootId).value - getLootById(a.lootId).value);
                 if (lost.length > 0) {
                     const top = getLootById(lost[0].lootId);
@@ -3925,9 +4019,10 @@ export class BattleController extends Component {
                         save.gold += top.value;
                     }
                     SaveManager.inst.save();
-                    this._onToast(`✨ 圣光抢救成功！保住了【${top.name}】！`);
+                    recoveryTip = `已找回${top.name}，试炼进度不变`;
                 }
                 this._onExitBattle();
+                if (recoveryTip) this._onToast(recoveryTip);
             },
             () => this._onExitBattle(),
         );
