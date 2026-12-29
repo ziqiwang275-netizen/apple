@@ -1,4 +1,5 @@
 import { sys } from 'cc';
+import { formatGold } from "../ui/UIHelper";
 import {
     BAG_TIERS,
     BAG_UPGRADE_COSTS,
@@ -15,6 +16,7 @@ import {
     SMELT_BIG_RED_GOLD,
     SafeBoxTierConfig,
     WEAPONS,
+    getChapterExclusiveBigReds,
     getCodexMilestoneBonuses,
     getConsumableById,
     getLootById,
@@ -27,7 +29,9 @@ const SAVE_KEY = 'ABYSS_EXTRACTION_SAVE_V1';
 
 export interface ChapterProgressData {
     goldAccum: number;
+    bestRunVal: number;
     bossKilled: boolean;
+    redExtracted: boolean;
     extracts: number;
 }
 
@@ -51,8 +55,9 @@ export interface PlayerSaveData {
     mainWeaponId: string;                      // 本命主武器
     subWeaponPool: string[];                   // 最多5把共鸣副武器
 
-    // 仓库资产（带出的大红、古董、未鉴定匣）
+    // 仓库资产（带出的大红、古董、按来源章节绑定的未鉴定匣）
     warehouse: Record<string, number>;         // lootId -> count
+    unidByChapter: Record<number, number>;     // chapterId -> count（严格锁定来源章节，绝不跨章开红！）
     consumables: Record<string, number>;       // consumableId -> count
     equippedConsumables: string[];             // 最多带3个进图
 
@@ -114,6 +119,7 @@ export class SaveManager {
             mainWeaponId: 'sword_dragon',
             subWeaponPool: ['shield_holy', 'staff_arcane', 'bow_elf', 'whip_crimson', 'tome_necro'],
             warehouse: {},
+            unidByChapter: {},
             consumables: {
                 item_heal: 3,
                 item_smoke: 2,
@@ -155,10 +161,25 @@ export class SaveManager {
                 merged.safeBoxLevel = Math.min(SAFEBOX_TIERS.length, Math.max(merged.safeBoxLevel || 1, legacyLv, chSafeLv));
                 merged.bagLevel = Math.min(BAG_TIERS.length, Math.max(1, merged.bagLevel || 1));
                 if (!merged.chapterProgress) merged.chapterProgress = {};
+                if (!merged.unidByChapter || typeof merged.unidByChapter !== 'object') merged.unidByChapter = {};
+                const rawUnid = merged.warehouse['loot_unid_chest'] || 0;
+                const sumByCh = Object.keys(merged.unidByChapter).reduce((s, k) => s + Math.max(0, Number(merged.unidByChapter[Number(k)]) || 0), 0);
+                if (sumByCh === 0 && rawUnid > 0) {
+                    const safeCh = Math.max(1, Math.min(merged.selectedChapterId || 1, merged.unlockedChapterMax || 1));
+                    merged.unidByChapter[safeCh] = rawUnid;
+                }
+                merged.warehouse['loot_unid_chest'] = Object.keys(merged.unidByChapter).reduce((s, k) => s + Math.max(0, Number(merged.unidByChapter[Number(k)]) || 0), 0);
                 for (const cid of (merged.clearedChapters || [])) {
                     const ch = CHAPTERS.find(c => c.id === cid);
-                    if (ch && !merged.chapterProgress[cid]) {
-                        merged.chapterProgress[cid] = { goldAccum: ch.conquestGoldGoal, bossKilled: true, extracts: ch.conquestExtractGoal };
+                    if (ch) {
+                        const curP = merged.chapterProgress[cid];
+                        merged.chapterProgress[cid] = {
+                            goldAccum: Math.max(curP?.goldAccum || 0, ch.conquestGoldGoal),
+                            bestRunVal: Math.max(curP?.bestRunVal || 0, ch.conquestGoldGoal),
+                            bossKilled: true,
+                            redExtracted: true,
+                            extracts: Math.max(curP?.extracts || 0, ch.conquestExtractGoal),
+                        };
                     }
                 }
                 if (parsed.onboardingStep === undefined && (merged.totalExtractions > 0 || !merged.isFirstRun)) {
@@ -222,16 +243,19 @@ export class SaveManager {
     public getChapterProgress(chapterId: number): ChapterProgressData {
         if (!this.data.chapterProgress) this.data.chapterProgress = {};
         if (!this.data.chapterProgress[chapterId]) {
-            this.data.chapterProgress[chapterId] = { goldAccum: 0, bossKilled: false, extracts: 0 };
+            this.data.chapterProgress[chapterId] = { goldAccum: 0, bestRunVal: 0, bossKilled: false, redExtracted: false, extracts: 0 };
         }
-        return this.data.chapterProgress[chapterId];
+        const p = this.data.chapterProgress[chapterId];
+        if (p.bestRunVal === undefined) p.bestRunVal = 0;
+        if (p.redExtracted === undefined) p.redExtracted = false;
+        return p;
     }
 
     public isChapterConquered(chapterId: number): boolean {
         const ch = CHAPTERS.find(c => c.id === chapterId);
         if (!ch) return false;
         const p = this.getChapterProgress(chapterId);
-        return p.goldAccum >= ch.conquestGoldGoal && p.bossKilled && p.extracts >= ch.conquestExtractGoal;
+        return (p.bestRunVal || 0) >= ch.conquestGoldGoal && !!p.bossKilled && !!p.redExtracted;
     }
 
     // 获取图鉴里程碑累计加成
@@ -317,7 +341,7 @@ export class SaveManager {
                     this.data.codexUnlocked.push(id);
                 }
             } else if (cfg.isUnidentified) {
-                this.data.warehouse[id] = (this.data.warehouse[id] || 0) + 1;
+                this.addUnidChest(chapterId, 1);
                 storedUnidCount++;
             } else {
                 soldGold += cfg.value;
@@ -328,11 +352,18 @@ export class SaveManager {
         this.data.totalExtractions += 1;
         this.data.isFirstRun = false;
 
-        // 首通与章节推进判断
+        // 硬核征服试炼推进判断（单局高额带出 + 斩杀领主存活撤离 + 携本关专属大红存活撤离）
         const ch = CHAPTERS.find(c => c.id === chapterId);
+        const chProg = this.getChapterProgress(chapterId);
+        if (soldGold > 0) chProg.goldAccum = (chProg.goldAccum || 0) + soldGold;
+        chProg.bestRunVal = Math.max(chProg.bestRunVal || 0, totalValue);
+        if (bossKilled) chProg.bossKilled = true;
+        if (storedBigReds.some(rid => getLootById(rid).chapterId === chapterId)) chProg.redExtracted = true;
+        chProg.extracts = (chProg.extracts || 0) + 1;
+
         let firstClearTriggered = false;
         let unlockedNextChapter = false;
-        if (ch && (totalValue >= ch.unlockGoalValue || bossKilled)) {
+        if (ch && this.isChapterConquered(chapterId)) {
             if (this.data.clearedChapters.indexOf(chapterId) === -1) {
                 this.data.clearedChapters.push(chapterId);
                 this.data.gold += ch.firstClearRewardGold;
@@ -417,17 +448,35 @@ export class SaveManager {
         return { ok: true, msg: `已无损剥离，全额退回【${getLootById(w.bigRedId).name}】x${totalReds}` };
     }
 
-    // 圣物鉴定室：定向鉴定 1 个未鉴定圣物匣（严格产出当前选中章节的专属池，且下调大红概率）
-    public appraiseOneChest(): { ok: boolean; lootId?: string; msg: string } {
-        const cnt = this.data.warehouse['loot_unid_chest'] || 0;
-        if (cnt <= 0) return { ok: false, msg: '仓库里没有未鉴定圣物匣' };
-        this.data.warehouse['loot_unid_chest'] = cnt - 1;
+    public getUnidTotal(): number {
+        if (!this.data.unidByChapter) this.data.unidByChapter = {};
+        const tot = Object.keys(this.data.unidByChapter).reduce((s, k) => s + Math.max(0, Number(this.data.unidByChapter[Number(k)]) || 0), 0);
+        this.data.warehouse['loot_unid_chest'] = tot;
+        return tot;
+    }
 
-        const ch = CHAPTERS.find(c => c.id === this.data.selectedChapterId) || CHAPTERS[0];
+    public addUnidChest(chapterId: number, delta = 1): number {
+        if (!this.data.unidByChapter) this.data.unidByChapter = {};
+        const cid = Math.max(1, Math.min(CHAPTERS.length, Math.floor(chapterId || 1)));
+        const next = Math.max(0, (this.data.unidByChapter[cid] || 0) + delta);
+        if (next > 0) this.data.unidByChapter[cid] = next;
+        else delete this.data.unidByChapter[cid];
+        return this.getUnidTotal();
+    }
+
+    // 圣物鉴定室：严格按来源章节定向鉴定 1 个未鉴定圣物匣（绝不跨章产出后面关卡大红！）
+    public appraiseOneChest(chapterId?: number): { ok: boolean; lootId?: string; msg: string } {
+        const cid = Math.floor(chapterId || Math.min(this.data.selectedChapterId, this.data.unlockedChapterMax));
+        if (cid > this.data.unlockedChapterMax) return { ok: false, msg: '尚未解锁该章节，无法鉴定！' };
+        if ((this.data.unidByChapter[cid] || 0) <= 0) return { ok: false, msg: `仓库里没有第${cid}章未鉴定圣物匣` };
+        this.addUnidChest(cid, -1);
+
+        const ch = CHAPTERS.find(c => c.id === cid) || CHAPTERS[0];
         const redChance = 0.04 + (this.data.appraisalLevel - 1) * 0.015;
+        const exclReds = getChapterExclusiveBigReds(ch.id);
         let pickedId = 'loot_elf_crown';
-        if (Math.random() < redChance) {
-            pickedId = ch.exclusiveBigRedIds[Math.floor(Math.random() * ch.exclusiveBigRedIds.length)];
+        if (Math.random() < redChance && exclReds.length > 0) {
+            pickedId = exclReds[Math.floor(Math.random() * exclReds.length)].id;
             this.data.warehouse[pickedId] = (this.data.warehouse[pickedId] || 0) + 1;
             if (this.data.codexUnlocked.indexOf(pickedId) === -1) {
                 this.data.codexUnlocked.push(pickedId);
@@ -446,9 +495,44 @@ export class SaveManager {
             ok: true,
             lootId: pickedId,
             msg: res.isBigRed
-                ? `红光炸裂！鉴定出第${ch.id}章独占大红【${res.name}】（已存入仓库，可用于神铸！）`
+                ? `红光炸裂！鉴定出第${ch.id}章专属大红【${res.name}】（已存入仓库，可用于神铸！）`
                 : `鉴定出第${ch.id}章【${res.name}】，已折算金币入账！`,
         };
+    }
+
+    // 一键全部鉴定指定来源章节的全部未鉴定圣物匣（绝不跨章！）
+    public appraiseAllChests(chapterId?: number): { ok: boolean; count: number; totalGold: number; redNames: string[]; msg: string } {
+        const cid = Math.floor(chapterId || Math.min(this.data.selectedChapterId, this.data.unlockedChapterMax));
+        if (cid > this.data.unlockedChapterMax) return { ok: false, count: 0, totalGold: 0, redNames: [], msg: '尚未解锁该章节，无法鉴定！' };
+        const total = this.data.unidByChapter[cid] || 0;
+        if (total <= 0) return { ok: false, count: 0, totalGold: 0, redNames: [], msg: `仓库里没有第${cid}章未鉴定圣物匣` };
+        const ch = CHAPTERS.find(c => c.id === cid) || CHAPTERS[0];
+        const redChance = 0.04 + (this.data.appraisalLevel - 1) * 0.015;
+        const exclReds = getChapterExclusiveBigReds(ch.id);
+        const golds = LOOT_ITEMS.filter(l => !l.isBigRed && !l.isUnidentified && l.chapterId === ch.id && (l.rarity === 'gold' || l.rarity === 'purple'));
+        const fallback = LOOT_ITEMS.find(l => l.chapterId === ch.id) || LOOT_ITEMS[0];
+        const bonus = 1 + (this.data.appraisalLevel - 1) * 0.08;
+        let totalGold = 0;
+        const redNames: string[] = [];
+        this.addUnidChest(cid, -total);
+        for (let i = 0; i < total; i++) {
+            if (Math.random() < redChance && exclReds.length > 0) {
+                const picked = exclReds[Math.floor(Math.random() * exclReds.length)];
+                this.data.warehouse[picked.id] = (this.data.warehouse[picked.id] || 0) + 1;
+                if (this.data.codexUnlocked.indexOf(picked.id) === -1) this.data.codexUnlocked.push(picked.id);
+                redNames.push(picked.name);
+            } else {
+                const item = golds.length > 0 ? golds[Math.floor(Math.random() * golds.length)] : fallback;
+                totalGold += Math.round(item.value * bonus);
+            }
+        }
+        this.data.gold += totalGold;
+        if (this.data.onboardingStep === 4) this.advanceOnboarding(5);
+        this.save();
+        const msg = redNames.length > 0
+            ? `🔴 批量鉴定第${ch.id}章 ${total} 匣爆出 ${redNames.length} 件本关专属大红【${redNames.slice(0, 2).join('、')}${redNames.length > 2 ? '等' : ''}】+ 💰${formatGold(totalGold)}！`
+            : `✨ 一键鉴定第${ch.id}章 ${total} 个圣物匣，共折算 💰 ${formatGold(totalGold)}！`;
+        return { ok: true, count: total, totalGold, redNames, msg };
     }
 
     // 统计仓库中可参与三合一熔炼的非创世魔核大红总数

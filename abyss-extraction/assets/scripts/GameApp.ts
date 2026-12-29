@@ -21,8 +21,8 @@ export class GameApp extends Component {
 
         this._stageRoot = createUINode('StageRoot', this.node, 720, 1280, 0, 0);
 
-        // 全局底部偏上飘字 Toast（彻底避让顶部撤离罗盘、血脉徽章与魔匣/地图弹窗！）
-        this._toastRoot = createUINode('ToastRoot', this.node, 640, 62, 0, -290);
+        // 全局顶部安全区飘字 Toast（彻底避让所有底部按钮、背包魔匣底栏、三选一与全图返回按钮！）
+        this._toastRoot = createUINode('ToastRoot', this.node, 640, 62, 0, 588);
         drawBox(this._toastRoot, '#09070f', 240, '#fde047', 2, 14);
         this._toastLabel = createLabel('', this._toastRoot, 20, '#fef08a', 610, 56, 0, 0, 'center', true);
         this._toastRoot.active = false;

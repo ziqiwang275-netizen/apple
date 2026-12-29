@@ -1,0 +1,1261 @@
+/* 仅审阅页的第一章。画布与背景共享同一脚点，操作区随可用高度留出空间。 */
+html[data-review] {
+  --ui:url(../sprites/battle_ui_v3.png);
+  --cream:#fff0ce;
+  --metal:#ffcf80;
+}
+[data-review] #academy-view {
+  container-type:size;
+  background:#19152e;
+  --nav:clamp(54px,9cqh,83px);
+}
+[data-review] #academy-view:has(.is-lobby) {background:linear-gradient(0deg,#141224 1%,transparent 28%),url(terrace.png) center/100% 100% no-repeat}
+[data-review] #academy-view button {appearance:none;color:inherit;font:inherit;cursor:pointer;border:none;background:none;padding:0;text-shadow:0 2px 3px #100915}
+[data-review] #academy-view button:active {filter:brightness(1.35);scale:.96}
+[data-review] .crest {display:inline-block;width:1.35em;height:1.35em;vertical-align:-.32em;flex:none;background:url(icons.png) var(--cell) no-repeat;background-size:400% 400%;filter:drop-shadow(0 2px 2px #0e081689);pointer-events:none}
+[data-review] #academy-view .crest.anvil,[data-review] .rack-art.bow_elf {background:url(smithing.png) 0 0 / 200% 200% no-repeat}
+[data-review] #academy-view .crest.anvil {filter:brightness(1.48) drop-shadow(0 2px 2px #0e0816) drop-shadow(0 0 3px #fda05250)}
+[data-review] #academy-top,[data-review] #academy-nav {background:none;border:0;flex-wrap:nowrap;color:var(--cream);flex:none;padding-inline:3.5%;gap:3cqw}
+[data-review] #academy-top {padding-block:calc(5px + env(safe-area-inset-top)) 0;font:650 clamp(13px,4cqw,17px)/1.2 var(--body-face);height:calc(6.8cqh + env(safe-area-inset-top));min-height:42px}
+[data-review] #academy-top :is(.profile,span){display:flex;align-items:center;gap:1cqw;white-space:nowrap}
+[data-review] #academy-top .profile {font:700 clamp(13px,3.75cqw,16px) var(--book);gap:1.7cqw;min-width:0;margin-right:auto}
+[data-review] #academy-top .profile span {display:block;overflow:hidden;text-overflow:ellipsis}
+[data-review] .profile i {width:min(10cqw,6cqh);aspect-ratio:1;background-position:66.66667% 33.33333%}
+[data-review] #academy-top .grant {font:bold 26px/1 var(--book);color:var(--metal);width:32px;min-height:36px;margin-left:-1cqw}
+[data-review] #academy-nav {height:calc(var(--nav) + env(safe-area-inset-bottom));padding:0 0 env(safe-area-inset-bottom);gap:0;background:linear-gradient(#19152c,#100e21);border-top:1px solid #a7886538}
+[data-review] #academy-nav button,[data-review] .shortcuts button {color:#fff1d7;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;font:700 clamp(13px,3.9cqw,17px)/1.3 var(--book);gap:.3cqh}
+[data-review] #academy-nav button {flex:1;height:100%;color:#d1c5d8}
+[data-review] #academy-nav button[aria-pressed=false] .crest {filter:saturate(.84) brightness(.94) drop-shadow(0 2px 2px #0e081689)}
+[data-review] #academy-nav button[aria-pressed=true]::before {
+  content:"";position:absolute;inset:-1px 16% auto;height:2px;
+  background:linear-gradient(90deg,transparent,#ffd37b,transparent)
+}
+[data-review] #academy-nav button[aria-pressed=true] {background:radial-gradient(ellipse 51% 96% at 50% 0%,#efa44d4d,transparent);color:#ffda92}
+[data-review] #academy-nav .crest,[data-review] .shortcuts .crest {width:min(9.5cqw,4.8cqh);height:min(9.5cqw,4.8cqh)}
+[data-review] #academy-body.is-lobby {overflow:visible;color:var(--cream);text-align:center}
+[data-review] .journey {position:absolute;top:1.4cqh;width:100%;font:700 clamp(14px,4.3cqw,19px)/1.2 var(--book);text-shadow:0 2px 4px #080619}
+[data-review] .journey h1 {font:900 min(11.4cqw,5.7cqh)/1.2 var(--book);letter-spacing:.08em;margin:0;text-indent:.08em;background:linear-gradient(#fffad5 16%,#ffdb9c 47%,#e99a4c 78%,#ffe6ad);background-clip:text;color:transparent;text-shadow:none;filter:drop-shadow(0 2px 1px #211322)}
+[data-review] .filigree,[data-review] .blade {display:flex;align-items:center;justify-content:center;gap:12px;margin:0 auto}
+[data-review] :is(.filigree,.blade)::before,[data-review] :is(.filigree,.blade)::after {content:"";width:13cqw;height:1px;background:linear-gradient(90deg,transparent,#f3c277)}
+[data-review] :is(.filigree,.blade)::after{rotate:180deg}
+[data-review] .filigree {height:1.5cqh;gap:6cqw;background:radial-gradient(closest-side,#ffcf75 40%,transparent) center / 9px 9px no-repeat}
+[data-review] .journey div:last-of-type {display:flex;justify-content:center;align-items:center;gap:1cqw}
+[data-review] .journey div button {width:11cqw;height:max(28px,4.6cqh)}
+[data-review] .journey div button::before {content:"";display:inline-block;width:9px;height:9px;border:solid #ffd281;border-width:2px 2px 0 0;rotate:45deg}
+[data-review] .journey div button:first-child::before {rotate:-135deg}
+[data-review] #academy-view .mode {font:600 var(--hint)/1.4 var(--body-face);padding:3px 13px;color:#ffedce;border:1px solid #ecc68a61;border-radius:20px;background:#251e36ac}
+[data-review] #academy-view .nightmare {background:#691431}
+[data-review] .wings {position:absolute;top:22cqh;bottom:auto;height:34.5cqh;width:100%;display:flex;justify-content:space-between;padding-inline:1.3cqw}
+[data-review] .shortcuts {display:flex;flex-direction:column;justify-content:space-evenly;width:16cqw;background:radial-gradient(ellipse closest-side,#15112b9c,transparent)}
+[data-review] #academy-view .shortcuts button {font-size:clamp(12px,3.5cqw,15px);font-weight:650;gap:.42cqh;text-shadow:0 1px 2px #060417,0 0 6px #0a0716,0 0 9px #070417}
+[data-review] .shortcuts b {position:absolute;right:0;top:0;min-width:17px;padding:1px 3px;border:1px solid #ffbd7c;background:#971930;color:white;font:600 11px var(--body-face);border-radius:20px}
+[data-review] .departure {position:absolute;bottom:.9cqh;left:0;right:0;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:.8cqh;padding-inline:4%;background:linear-gradient(transparent,#17132bd9 28%,#19152c 90%)}
+[data-review] #academy-view .blade {font:700 clamp(14px,4.3cqw,19px)/1.55 var(--book);letter-spacing:.04em;filter:drop-shadow(0 1px 4px #090619)}
+[data-review] .blade small {font:600 .77em var(--body-face);color:#ffda92;letter-spacing:0}
+[data-review] .departure .goals span {color:#cfc3d5}
+[data-review] .departure .goals b {color:#fff0ce;font-size:1.05em}
+[data-review] .departure .goals .achieved b {color:#9be4c6}
+[data-review] .goals {display:flex;justify-content:space-evenly;align-items:center;width:100%;font:500 var(--hint)/1.4 var(--body-face);color:#e2d8d0}
+[data-review] .goals>div {flex:1;white-space:nowrap}
+[data-review] .goals>div+div {border-left:1px solid #ffdca53d}
+[data-review] .goals .crest {margin-right:3px}
+[data-review] .goals b {display:block;font-weight:600;color:#ffdfa5}
+[data-review] .achieved b {color:#a7ebca}
+[data-review] .achieved span::after {content:" ✓";color:#8affca}
+[data-review] .next-step {display:flex;align-items:center;justify-content:center;gap:2cqw;font-size:var(--hint);line-height:1.35;color:#ddd3e4}
+[data-review] .next-step>span {color:#ffcf80}
+[data-review] #academy-view .next-step button {padding:3px 4px;color:#ccc1d2}
+[data-review] #academy-view .next-step .focus-gold {color:#ffda93}
+[data-review] .depart-row {display:flex;align-items:center;width:100%;gap:3.5%;margin-top:.5cqh}
+[data-review] #academy-view .depart-row button {position:relative;height:clamp(44px,7.3cqh,66px);flex:1.55;border-radius:28px;border:2px solid #ffc96e;box-shadow:inset 0 0 0 2px #9a4618,inset 0 0 0 3px #ffd988, inset 0 0 16px 6px #612413,0 3px 0 #672917,0 6px 10px #080616;background:radial-gradient(ellipse at 50% 120%,#ffae36,transparent 68%),linear-gradient(#ed9537,#bf5319 52%,#a3380a);font:800 min(6.9cqw,3.5cqh)/1 var(--book);text-shadow:0 2px 1px #5b1e0d,0 0 4px #461507;color:#fff2cb;letter-spacing:.04em}
+[data-review] #academy-view .depart-row .team {flex:1;height:clamp(39px,5.8cqh,54px);border-color:#cf9867;background:linear-gradient(#76405b,#402039);box-shadow:inset 0 0 0 2px #4c2332,inset 0 0 8px 1px #cd8756,0 3px 0 #43252c,0 5px 8px #060518;text-shadow:0 2px 3px #170917;font-size:min(4.4cqw,2.5cqh);letter-spacing:0}
+[data-review] .team .crest {margin-right:1cqw}
+@media(prefers-reduced-motion:no-preference){
+ /* 只让双层金边反光，留出静止间隔，不改变文字和按钮的亮度。 */
+ [data-review] .departure:not(:has(.focus-gold)) .solo::after,
+ [data-review] .smith-actions .temper:not(:disabled)::after {
+   content:"";position:absolute;pointer-events:none;
+   width:46%;left:27%;top:-8px;height:16px;opacity:0;
+   background:
+     radial-gradient(ellipse 42% 1.6px at 50% 7px,#fffef0 8%,#fff6cbcc 45%,transparent),
+     radial-gradient(ellipse 34% 1px at 44% 10.5px,#fff4cfbf,transparent),
+     radial-gradient(ellipse 50% 7px at 50% 7px,#ffdc887a,transparent);
+   animation:rim-light 5.4s linear infinite;
+ }
+ [data-review] :is(.focus-gold:not(.temper),#battle-view .help-action){animation:beacon 2.8s ease-in-out infinite}
+}
+@keyframes rim-light {
+  0%,9% {opacity:0;transform:translateX(-54%)}
+  16% {opacity:.75;transform:translateX(-32%)}
+  24% {opacity:1;transform:translateX(0)}
+  32% {opacity:.65;transform:translateX(32%)}
+  39%,100% {opacity:0;transform:translateX(54%)}
+}
+@keyframes beacon {50%{filter:drop-shadow(0 0 7px #ffad42af) brightness(1.12)}}
+@media(max-height:735px){
+ [data-review] .journey{top:.25cqh}
+ [data-review] .departure{gap:.35cqh}
+ [data-review] .next-step>span{display:none}
+ [data-review] .goals{font-size:12px}
+ [data-review] .wings{top:21cqh;height:33cqh}
+}
+@media(max-height:660px){
+ [data-review] #academy-view:has(.is-lobby){background-size:100% 92%;background-position:center top}
+ [data-review] #lobby-fx-canvas {height:92%}
+ [data-review] .wings{height:31cqh;top:20cqh}
+ [data-review] .shortcuts button{font-size:13px}
+ [data-review] .journey div button{height:26px}
+ [data-review] .journey h1{font-size:5cqh}
+}
+
+
+[data-review] #academy-view .mode::after {display:inline-block;content:"";width:5px;height:5px;border:solid currentColor;border-width:0 1px 1px 0;rotate:45deg;margin:0 0 3px 8px}
+[data-review] .profile i {border-radius:50%;outline:1px solid #dfa85b;background-size:460% 460%;background-position:65.5% 33.8%;background-color:#341b34}
+[data-review] .shortcuts button {white-space:nowrap;word-break:keep-all}
+[data-review] .etched {width:1.1em;height:1.1em;stroke:currentColor;stroke-width:2;fill:none;vertical-align:-.18em;stroke-linecap:round;stroke-linejoin:round}
+[data-review] .is-subtab .v3-icon {display:inline-block;vertical-align:middle;width:26px;height:26px}
+[data-review] .is-subtab {background:linear-gradient(#151126ba,#221a2f),url(terrace.png) center/cover;padding:12px 3%;gap:10px}
+[data-review] .is-subtab .card,[data-review] #modal-content .card {border:1px solid #755874!important;border-radius:12px;background:#1d172cde;box-shadow:0 3px 9px #10091c5e}
+[data-review] .is-subtab .card:has(.emerald){border-color:#689586!important}
+[data-review] :is(.is-subtab,#modal-content) .btn {border-width:1px;box-shadow:inset 0 0 0 2px #ffec9112,0 2px 4px #0c0615}
+[data-review] #modal-content{background:linear-gradient(150deg,#30233e,#181326 72%);border:1px solid #d4a066;border-radius:16px;box-shadow:inset 0 0 0 3px #2a1c32,inset 0 0 0 4px #876048,0 10px 30px #050311a1}
+[data-review] #modal-content h2{text-align:center;color:var(--metal)}
+[data-review] .companion {font:500 var(--copy)/1.6 var(--body-face);color:#eee5ef}
+[data-review] .companion p {margin:10px 2px;text-wrap:pretty}
+[data-review] .companion b {color:#ffda94}
+[data-review] .companion p b {display:block}
+[data-review] .companion-bonus {padding:8px 11px;border-radius:10px;background:#150f23ab}
+[data-review] .companion-bonus div {display:flex;justify-content:space-between;gap:5px;line-height:1.8}
+[data-review] .companion-actions {display:grid;grid-template-columns:1.5fr 1fr;gap:8px;margin-top:14px}
+[data-review] .companion-actions .btn {padding:8px 4px;min-height:44px;font-size:var(--copy)}
+[data-review] .blood-choice {
+  display:grid;grid-template-columns:1fr auto;align-items:center;gap:3px 5px;
+  margin-bottom:7px;padding:7px 10px 9px;color:#ded4e5;
+  font:500 13px/1.45 var(--body-face);text-wrap:pretty
+}
+[data-review] .blood-choice .blood-name {font-size:var(--name);font-weight:750}
+[data-review] #modal-content .blood-choice .btn {min-width:64px;min-height:34px;padding:5px 8px;font-size:13px;white-space:nowrap}
+[data-review] .blood-choice>div:not(.blood-name) {grid-column:1/-1}
+[data-review] .blood-choice span {display:inline-block;max-width:100%}
+[data-review] .blood-choice .blood-skill {color:#ffdc9c;font-weight:600;text-wrap:balance}
+[data-review] .manual {line-height:1.6;font-size:var(--copy);color:#ebdfe1}
+[data-review] .manual b {display:block;color:#ffda9c;margin-top:9px}
+[data-review] .guide-actions {display:flex;gap:6px;margin-top:15px}
+[data-review] .guide-actions .btn {flex:1;min-height:44px;padding-inline:3px;font-size:var(--copy)}
+[data-review] .guide-save {
+  display:flex;align-items:center;justify-content:space-between;border-top:1px solid #87604880;
+  margin-top:16px;padding-top:6px;font-size:var(--hint);color:#d1c4de
+}
+[data-review] .guide-save button,[data-review] .reset-close {
+  background:none;border:0;min-height:44px;cursor:pointer;color:#ffadac;font-size:13px;padding:0 8px
+}
+[data-review] .guide-warning {position:relative;padding-block:6px 2px}
+[data-review] .guide-warning h2 {padding-inline:28px}
+[data-review] .guide-warning .reset-close {position:absolute;right:-8px;top:-4px;width:40px;font-size:23px;color:var(--cream)}
+[data-review] .guide-warning p {margin:14px 2px 0;color:#ebdfe1;font-size:var(--copy);line-height:1.65}
+[data-review] .guide-warning strong {display:block;color:#ffadac}
+[data-review] .guide-warning .btn:focus-visible {outline:2px solid var(--metal);outline-offset:2px}
+[data-review] #onboarding-battle-bar {align-items:center;justify-content:space-between;padding:0 8px;color:#ffdd9d;font-size:var(--hint);min-height:33px;background:#261c2cca;border:1px solid #bb885850}
+[data-review] #onboarding-battle-bar button {background:transparent;border:0;padding:6px;color:#e6d8e6;font-size:var(--hint)}
+[data-review] #battle-banner:not(:empty) {font-size:var(--copy);background:#27152be0;border:1px solid #ed9b6466}
+[data-review] #hud-timer,[data-review] #dash-cd {font-variant-numeric:tabular-nums;white-space:nowrap}
+[data-review] #hud-bag-val{color:#ffd787}
+[data-review] #academy-view .v3-icon {background-image:url(../sprites/battle_ui_v3.png)}
+@media(max-width:340px){
+  [data-review] #academy-top {gap:1.2cqw}
+
+}
+
+
+/* 圣物熔炉。顶部资源和底栏复用启程页，短屏先收紧陈列区。 */
+[data-review] #academy-body:is(.foundry,.vault-room,.laboratory) {
+  --pad:4cqw;--gap:clamp(4px,1.65cqw,8px);
+  --text:clamp(12px,3.5cqw,15px);
+  --tile:clamp(49px,8.2cqh,80px);
+  color:var(--cream);font-size:var(--text);gap:0;padding:0 var(--pad) .9cqh;
+  background:radial-gradient(ellipse at 50% 42%,#382842,#1a172d 65%,#18152a);
+  scrollbar-width:thin;overscroll-behavior:contain;
+}
+[data-review] :is(.foundry,.vault-room,.laboratory)>* {flex:none}
+[data-review] :is(.foundry,.vault-room,.laboratory,.crucible) button {-webkit-tap-highlight-color:transparent}
+[data-review] .crucible button:active:not(:disabled) {filter:brightness(1.2);scale:.97}
+[data-review] .smith-scene {
+  position:relative;isolation:isolate;flex:1 0 22cqh;margin-inline:calc(-1 * var(--pad));min-height:124px;
+}
+[data-review] .foundry .smith-scene {
+  background:linear-gradient(#19152e 0%,transparent 26%,transparent 69%,#1d192e 100%),url(forge.png) center / 100% 100% no-repeat;
+}
+[data-review] .smith-scene header {position:absolute;inset:0 var(--pad) auto;display:flex;align-items:center;justify-content:space-between;z-index:1}
+[data-review] .smith-scene h2 {font:700 clamp(17px,5.4cqw,24px) var(--book);letter-spacing:.06em;text-shadow:0 2px 4px #130b1a;color:#ffdea3}
+[data-review] #academy-body .smith-scene button {
+  display:flex;align-items:center;gap:3px;background:linear-gradient(#453046dd,#23192ff0);
+  color:#ffe6ba;border:1px solid #ad8058;border-radius:30px;font-weight:600;padding:4px 10px 4px 6px;min-height:34px;white-space:nowrap;
+}
+[data-review] .smith-scene header b {color:#f1cc92;margin-left:3px;font-size:.95em}
+[data-review] :is(.foundry,.choice-weapon) .armory-art {height:100%;min-height:0;position:relative}
+[data-review] :is(.foundry,.choice-weapon) .armory-art .sword_dragon {
+  position:absolute;height:var(--sword-size,124%);max-height:none;max-width:none;transform:rotate(41deg);
+  filter:drop-shadow(1px 4px 3px #12091dba) drop-shadow(0 0 7px color-mix(in srgb,var(--aura) 45%,transparent));
+}
+[data-review] .foundry .steel {position:absolute;inset:11% 22% 37%;pointer-events:none}
+[data-review] .foundry .steel::before {
+  content:"";position:absolute;inset:-10% 5%;background:radial-gradient(ellipse closest-side,var(--aura),transparent);opacity:.35
+}
+[data-review] .foundry .steel i {
+  filter:brightness(var(--light,1.13)) drop-shadow(2px 6px 4px #13092185) drop-shadow(0 0 8px color-mix(in srgb,var(--aura) 60%,transparent))
+}
+[data-review] .smith-scene h1 {
+  position:absolute;bottom:0;inset-inline:0;display:flex;align-items:center;justify-content:center;gap:2cqw;
+  font:800 clamp(19px,min(6.5cqw,3.4cqh),29px)/1.35 var(--book);color:#ffdf9d;
+  text-shadow:0 2px 2px #160c1d,0 0 7px #110c1b;
+}
+[data-review] .smith-scene h1 small {font:600 .67em var(--body-face);color:#fff1d6}
+[data-review] .smith-scene h1::before,[data-review] .smith-scene h1::after {content:"";width:12%;height:1px;background:linear-gradient(90deg,transparent,#e9b670)}
+[data-review] .smith-scene h1::after {transform:rotate(180deg)}
+[data-review] .mounts {text-wrap:nowrap!important;display:flex;min-height:clamp(34px,5.2cqh,48px);justify-content:center;align-items:center;gap:3cqw;margin-bottom:.65cqh;white-space:nowrap}
+[data-review] .mounts span {color:#ddd1d8}
+[data-review] .mounts b {color:#ffdda0}
+[data-review] .mounts .equipped {color:#abdec9}
+[data-review] #academy-body .mounts button {
+  border-radius:20px;padding:4px 10px;min-height:31px;
+  border:1px solid #a383667d;color:#f8d6a1;background:#46324785;font-weight:600
+}
+[data-review] .mounts .crest {width:1.1em;height:1.1em;vertical-align:-.18em;margin-right:2px}
+[data-review] .rack {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--gap)}
+[data-review] #academy-body .rack-slot {
+  height:var(--tile);position:relative;display:grid;grid-template-rows:minmax(0,1fr) auto;align-items:center;
+  border-radius:12px;border:1px solid #67516a;background:linear-gradient(#322741,#241c35);
+  padding:.5cqh 0 .45cqh;box-shadow:inset 0 1px #fff1cb12,0 2px 3px #140d1a91;
+  font:600 var(--text)/1.3 var(--body-face);color:#dfd4e4;transition:border-color .18s;
+}
+[data-review] #academy-body .rack-slot[aria-pressed=true] {
+  border-color:#ffda89;color:#ffe2a2;background:radial-gradient(ellipse at 50% 35%,#865132,#51283a 87%);
+  box-shadow:inset 0 0 0 1px #cc8d4d,inset 0 0 10px #f4a14466,0 0 8px #ffaf3829;
+}
+[data-review] .rack-slot :is(.etched,em,.crest) {position:absolute;top:4px;right:6px;color:#e1d5ca;font:600 11px/1.3 var(--body-face)}
+[data-review] .foundry .rack-slot em {
+  inset:0 auto auto 6px;padding:1px 2px 5px;line-height:1.2;
+  clip-path:polygon(0 0,100% 0,100% 100%,50% 81%,0 100%);
+  color:#431e18;text-shadow:none;font-weight:800;background:linear-gradient(#ffdd92,#df9750)
+}
+[data-review] .rack-art {
+  display:block;aspect-ratio:1;height:100%;margin:auto;max-width:78%;
+  background:url(relic-weapons.png) 0 0 / 300% 200% no-repeat;
+  filter:brightness(var(--light,1.12)) drop-shadow(0 2px 2px #09041898)
+}
+[data-review] .rack-art.bow_elf {background-position:0 100%;--light:1.38}
+[data-review] .rack-art.whip_crimson {background-position:50% 0}
+[data-review] .rack-art.tome_necro {background-position:100% 0}
+[data-review] .rack-art.shield_holy {background-position:0 100%}
+[data-review] .rack-art.dagger_shadow {background-position:50% 100%;rotate:180deg}
+[data-review] .rack-art.flask_thunder {background-position:100% 100%}
+[data-review] .rack-slot .armory-art {margin:auto;width:75%;filter:brightness(1.24)}
+
+/* 首章战斗弹窗共用金边、标题和主操作。 */
+[data-review] #modal-content:has(.armory,.report,.dungeon-map) {padding:4px;filter:none;max-height:100%;container-type:inline-size}
+[data-review] #modal-content :is(.armory,.report) {
+  border:none;border-image:none;border-radius:12px;padding:0 2.2cqw 3cqw;
+  background:linear-gradient(180deg,#19132942,#1e1830 98%),url(forge.png) center 60% / cover no-repeat;
+  color:var(--cream)
+}
+[data-review] :is(.armory,.report) header {margin:0;padding:16px 0 14px;text-shadow:0 2px 4px #10091e}
+[data-review] #modal-content :is(.armory header h3,.report h2) {font:750 clamp(19px,6cqw,25px)/1.35 var(--book);letter-spacing:.05em;color:#ffe2a0}
+[data-review] :is(.armory,.report) header p {margin-top:4px;color:#e7dbee}
+[data-review] .armory-grid {gap:1.8cqw;margin:0}
+[data-review] .armory-grid .armory-card {
+  --art-size:clamp(76px,26cqw,112px);
+  min-width:0;gap:6px;padding:10px 3px 12px;border:1px solid #896880;
+  background:radial-gradient(ellipse at 50% 24%,var(--aura),transparent 54%),linear-gradient(#342741f2,#21192ffb 72%);
+  box-shadow:inset 0 1px #ffefd531,0 3px 7px #0e0917aa;transition:border-color .16s,filter .16s,transform .16s
+}
+[data-review] .armory-grid .armory-card:is(:hover,:focus-visible) {border-color:var(--metal)}
+[data-review] .armory-card .choice-weapon {--sword-size:109%;display:grid;place-items:center;width:var(--art-size);height:var(--art-size)}
+[data-review] .choice-weapon .armory-art i {clip-path:inset(0 0 3%)}
+[data-review] .choice-weapon .rack-art {width:100%;height:100%;max-width:none}
+[data-review] .armory-grid strong {font:750 clamp(14px,4.45cqw,18px)/1.4 var(--book);color:#ffe4ad}
+[data-review] .armory-grid .armory-card p {color:#e4d9e7;line-height:1.5}
+[data-review] :is(.armory-grid,.pause-menu,.report,.dungeon-map) .armory-pick {
+  margin-top:5px;border:1.5px solid var(--metal);color:#fff2cb;line-height:34px;
+  text-shadow:0 2px 2px #63200c;box-shadow:inset 0 0 0 2px #993f19,inset 0 0 0 3px #ffd78a,0 3px 0 #682c19,0 4px 7px #10091f;
+  background:radial-gradient(ellipse at 50% 115%,#ffac38,transparent 65%),linear-gradient(#e38930,#bc5119 56%,#8f340e)
+}
+/* 暂停和结算用学院夜景。战斗中的主操作保持在同一层级。 */
+[data-review] #modal-content :is(.pause-menu,.report,.dungeon-map) {
+  max-width:none;text-align:center;padding:0 4cqw 4cqw;
+  background:linear-gradient(#1a12314d,#201930e8 46%,#191429 85%),url(terrace.png) center 34% / cover
+}
+[data-review] :is(.pause-menu,.report) header p {font:500 var(--copy)/1.5 var(--body-face);text-wrap:balance}
+[data-review] #modal-content :is(.report,.pause-menu,.dungeon-map) button.armory-pick {
+  font:750 clamp(17px,5cqw,20px)/1.3 var(--book);min-height:48px;border-radius:26px;margin:12px 0 2px
+}
+[data-review] .pause-links {margin:0 0 5px;gap:2.5cqw}
+[data-review] .pause-links button {
+  background:linear-gradient(#392c4ae8,#22192ff7);border:1px solid #947485;
+  box-shadow:inset 0 1px #fff0c622,0 3px 7px #0e091788;padding:14px 2px;
+  font:700 clamp(15px,4.7cqw,18px)/1.4 var(--book);color:#ffe4ad
+}
+[data-review] .pause-links .crest {display:block;width:clamp(44px,15cqw,60px);height:auto;aspect-ratio:1;margin:0 auto 6px}
+[data-review] .pause-links small {font-size:var(--hint);color:#e4d9e7}
+[data-review] .pause-menu .retreat {margin:9px auto 0;color:#ffb5b0;font-size:15px}
+[data-review] .pause-note {margin:0;color:#cdbfd5;font-size:var(--hint);text-wrap:balance}
+[data-review] .report {font:500 var(--copy)/1.45 var(--body-face)}
+[data-review] #modal-content .report.lost h2,[data-review] .report .missing {color:#ffafa9}
+[data-review] .report h2 {display:flex;align-items:center;justify-content:center;gap:12px;text-shadow:0 2px 2px #170d21}
+[data-review] .report h2::before,[data-review] .report h2::after {content:"";width:12%;height:1px;background:linear-gradient(90deg,transparent,#db9957)}
+[data-review] .report h2::after {transform:rotate(180deg)}
+[data-review] .report .ledger {
+  background:linear-gradient(125deg,#30223ef7,#191329f5);padding:12px 4px;border-radius:12px;
+  border:1px solid #927081;box-shadow:inset 0 1px #ffedd419,0 3px 9px #0e091766
+}
+[data-review] .report .totals {display:grid;grid-template-columns:1fr 1fr;color:#ede1ef;font-size:var(--hint)}
+[data-review] .totals div+div {border-left:1px solid #b88c7859}
+[data-review] .totals b {display:block;color:var(--cream);font-size:clamp(16px,5.6cqw,23px);white-space:nowrap}
+[data-review] .totals div+div b {color:#ffcf80}
+[data-review] .totals .coin {width:1em;height:1em;vertical-align:-.12em;margin-right:2px}
+[data-review] .ledger p {display:flex;flex-wrap:wrap;justify-content:center;gap:2px 3cqw;color:#ded3e5;font-size:var(--hint);margin-top:6px}
+[data-review] .report h3 {display:flex;align-items:center;gap:6px;margin:15px 0 6px;color:#ffdfa5;font:700 var(--name)/1.45 var(--book)}
+[data-review] .report h3::after {content:"";flex:1;height:1px;background:linear-gradient(90deg,#b7896188,transparent)}
+[data-review] .report h3 b {font-family:var(--body-face)}
+[data-review] .report .goals {display:grid;gap:5px;grid-template-columns:1fr;text-align:left}
+[data-review] .report .goals>div {border:0;display:flex;align-items:center;gap:4px;color:#e5daea}
+[data-review] .report .goals b {margin-left:auto}
+[data-review] .report small {display:block;color:#c6b8d3;margin-top:7px;font-size:var(--hint)}
+[data-review] .report>p {font-size:var(--hint);color:#ffdfa5;margin-top:6px}
+[data-review] .report>.goals+p {border-top:1px solid #b9956b55;margin-top:11px;padding-top:9px}
+[data-review] .report button:not(.armory-pick) {width:100%;margin-top:12px;font-size:var(--copy)}
+
+/* 地牢地图与石碑入口共用地图，长清单在标题与返回按钮之间滚动。 */
+[data-review] #modal-layer:has(.dungeon-map) {padding:calc(10px + env(safe-area-inset-top)) 10px calc(10px + env(safe-area-inset-bottom))}
+[data-review] #modal-content:has(.dungeon-map) {display:flex;flex-direction:column;overflow:hidden}
+[data-review] #modal-content .dungeon-map {
+  display:flex;flex-direction:column;min-height:0;border-radius:12px;padding:0 3.4cqw 3.4cqw;
+  text-align:left;color:#e9dfec;font:500 var(--hint)/1.45 var(--body-face)
+}
+[data-review] .dungeon-map header {display:flex;align-items:center;gap:2cqw;padding:13px 0;margin-right:-5px;text-shadow:0 2px 3px #0c0617}
+[data-review] .dungeon-map header .compass {width:clamp(30px,12cqw,46px);height:auto;aspect-ratio:1}
+[data-review] #modal-content .dungeon-map h2 {text-align:left;color:#ffe2a0;letter-spacing:.06em;font:750 clamp(19px,6cqw,25px)/1.35 var(--book)}
+[data-review] .dungeon-map header p {margin-top:3px;color:#f2e6f6}
+@container (max-width:315px){
+  [data-review] .dungeon-map header p span {display:none}
+  [data-review] .dungeon-map header p {font-size:12px;letter-spacing:-.02em}
+}
+[data-review] .map-close {flex:none;margin-left:auto}
+[data-review] .map-body {overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#926e6d #1e162d}
+[data-review] .map-chart {
+  overflow:hidden;border:1px solid #b78860;border-radius:12px;
+  background:radial-gradient(ellipse at 50% 50%,#29203f70,#0d0b1e 95%),
+    linear-gradient(#eec68410 1px,transparent 1px) center/8cqw 8cqw,
+    linear-gradient(90deg,#eec68410 1px,transparent 1px) center/8cqw 8cqw,#151228;
+  box-shadow:inset 0 0 0 3px #130d21,inset 0 0 0 4px #95724d40
+}
+[data-review] #fullmap-canvas {display:block;width:100%;height:auto}
+[data-review] .map-key {display:grid;grid-template-columns:1fr 1.1fr auto;gap:5px 6px;padding:10px 1.6cqw;border-bottom:1px solid #ce9a6454}
+[data-review] .map-key span {display:flex;align-items:center;gap:6px;white-space:nowrap}
+[data-review] .map-key span::before {content:"";width:8px;height:8px;background:var(--pin);border-radius:1px}
+[data-review] .map-key .player::before {--pin:#4ade80;border-radius:50%;box-shadow:0 0 0 1px #fff5d3}
+[data-review] .map-key .gate::before {--pin:#6ee7b7;border-radius:50%;border:1px solid #34d399;box-shadow:inset 0 0 0 2px #161128}
+[data-review] .map-key .trial {--pin:#f43f5e}
+[data-review] .map-key .seal {--pin:#fb923c}
+[data-review] .map-key .stone {--pin:#38bdf8}
+[data-review] .map-key .loot {--pin:linear-gradient(120deg,#ffdb79,#ed7960)}
+[data-review] .map-key :is(.seal,.stone,.loot)::before {transform:rotate(45deg)}
+[data-review] .dungeon-map h3 {display:flex;align-items:center;justify-content:space-between;margin:13px 0 8px;color:#ffdfa5;font:700 var(--name)/1.4 var(--book)}
+[data-review] .dungeon-map small {color:#d4c8df;font:500 var(--hint)/1.4 var(--body-face)}
+[data-review] .map-runes {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+[data-review] .map-runes button {
+  position:relative;cursor:pointer;text-align:left;padding:7px 2px 7px 8.2cqw;min-height:46px;
+  border-radius:11px;border:1px solid #b38b83;box-shadow:inset 0 1px #ffebbf26,0 2px 3px #100b1d;
+  background:radial-gradient(ellipse at 12% 50%,#384773,#38263f00 66%),linear-gradient(#443150,#291d38);
+  color:var(--cream);font:600 clamp(13px,4cqw,16px)/1.4 var(--body-face)
+}
+[data-review] .map-runes button::before {
+  content:"";position:absolute;left:3cqw;top:50%;width:3cqw;height:4.8cqw;transform:translateY(-50%);
+  background:conic-gradient(from 25deg,#cdfcff,#63cdfa,#386abd,#5ab9fa,#cdfcff);clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)
+}
+[data-review] .map-runes small {display:block;color:#9bdcff}
+[data-review] .map-runes button:only-child {grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;padding-right:3cqw}
+[data-review] .map-runes button:disabled {background:#201a30;box-shadow:none;border-color:#65536c;color:#e0d3e0;cursor:default}
+[data-review] .map-runes button:disabled small {color:#acdfce}
+[data-review] .map-runes button:disabled::before {background:#8bdbbb}
+[data-review] .map-runes button:enabled:is(:hover,:focus-visible) {border-color:var(--metal);filter:brightness(1.15)}
+[data-review] .map-runes button:enabled:active {transform:scale(.98)}
+[data-review] .map-tip {margin-top:7px;text-align:center;color:#cdbed9}
+[data-review] .map-loot {list-style:none;border-radius:10px;background:#100d1dc9;padding:0 2.4cqw}
+[data-review] .map-loot li {display:flex;align-items:center;gap:2.4cqw;padding:7px 0}
+[data-review] .map-loot li+li {border-top:1px solid #a8846944}
+[data-review] .map-loot b {display:block;font-size:var(--copy);color:color-mix(in srgb,var(--tone),white 30%)}
+[data-review] .map-loot .safe {width:30px;height:30px}
+[data-review] .map-loot li>span:last-child {margin-left:auto;color:#ffda94;font-weight:650;white-space:nowrap}
+[data-review] .map-loot .coin {margin-right:3px}
+@media(max-height:690px){
+  [data-review] .dungeon-map header {padding-block:6px}
+  [data-review] .map-key {padding-block:6px;row-gap:3px}
+  [data-review] .dungeon-map h3 {margin:7px 0 5px}
+  [data-review] .map-runes {gap:5px}
+  [data-review] .map-runes button {padding-block:3px;min-height:44px}
+  [data-review] #modal-content .dungeon-map button.armory-pick {min-height:44px;margin-top:8px}
+}
+/* 格子和拖放区域由背包计算，外框只调整留白与配色。 */
+[data-review] #modal-content .pack-menu {
+  padding:4px 3cqw 3cqw;background:linear-gradient(#21162da1,#231c35f7 32%,#181326 78%),url(appraisal.png) center top/100% auto no-repeat
+}
+[data-review] .pack-head {margin:0 -6px 0 0;gap:4px}
+[data-review] .pack-head h3 {font-size:clamp(17px,5.6cqw,22px);text-shadow:0 2px 2px #160b1b}
+[data-review] .pack-worth {color:#e5d6e5;font-size:var(--hint)}
+[data-review] .pack-worth b {font:700 clamp(14px,4.7cqw,19px) var(--body-face)}
+[data-review] .pack-close::before {border:1px solid #b58970;border-radius:50%;background:#221a32;box-shadow:inset 0 1px #ffe0b933}
+[data-review] .pack-progress {margin:0 0 12px;color:#e6daea;font-size:var(--hint)}
+[data-review] .pack-progress b {color:#ffe1a5}
+[data-review] .pack-menu>.pack-tray-line {margin-bottom:8px;background:#20152daa;border-radius:9px;padding-left:6px}
+[data-review] .pack-menu>.pack-tray-line button {min-height:36px;flex:none;padding:4px 12px;text-decoration:none}
+[data-review] .pack-caption small {color:#d7cce1}
+[data-review] .pack-caption b {color:#ffe2a6}
+[data-review] .vault .pack-caption b {color:#a9eacd}
+[data-review] .pack-grids .grid-cell {background:linear-gradient(145deg,#332a48,#221b34);border-color:#50415f}
+[data-review] .pack-grids .grid-wrap:not(.safe) {outline-color:#977582}
+[data-review] .pack-grids .valuation {line-height:1.5}
+[data-review] .pack-grids .vault .valuation {color:#a9eacd}
+[data-review] .pack-menu .bag-item {padding-bottom:0}
+[data-review] .pack-menu .pack-grids .valuation b {font-family:var(--body-face)}
+[data-review] .pack-menu .v3-action:not(.danger,.muted),[data-review] .report button:not(.armory-pick) {
+  background:linear-gradient(#754057,#3b213c);border:1px solid #d49f69;
+  box-shadow:inset 0 0 0 2px #472433, inset 0 0 9px #d8915f80,0 3px 5px #080616
+}
+[data-review] .pack-menu .v3-action.muted {background:#2b233a;border-color:#66506a;color:#c0b2c7}
+[data-review] .pack-menu .ground-tray:not(.drop-hot) {border-color:#856179;background:#141023b8}
+[data-review] .pack-menu .pack-hint {color:#cdbfd6;text-wrap:balance}
+[data-review] .pack-menu .pack-detail {border-top-color:#bd906e66}
+[data-review] .pack-menu .pack-detail p {color:#e3d9e7}
+[data-review] .pack-menu .pack-detail .pack-hint {margin:0}
+[data-review] .pack-menu .pack-actions button:first-child {border-color:#ffcf80;color:#ffe4b0}
+[data-review] .pack-menu .pack-item-title b:first-child {color:color-mix(in srgb,var(--tone),white 28%)}
+@media(max-height:690px){
+  [data-review] #modal-content .report {padding-bottom:10px}
+  [data-review] .report .ledger {padding-block:7px}
+  [data-review] .report h3 {margin:8px 0 4px}
+  [data-review] .report .goals {gap:3px}
+  [data-review] .report>p,[data-review] .ledger p {margin-top:4px}
+  [data-review] .report>.goals+p {margin-top:6px;padding-top:5px}
+  [data-review] #modal-content .report button.armory-pick {min-height:44px;margin-top:8px}
+  [data-review] #modal-content .pack-menu {padding-block:0 8px}
+  [data-review] .pack-menu .pack-progress {margin-bottom:3px}
+  [data-review] .pack-menu>.pack-tray-line {margin-bottom:4px}
+  [data-review] .pack-menu .pack-tools,[data-review] .pack-menu .pack-actions {gap:4px}
+  [data-review] .pack-menu .pack-detail {padding:3px 0 0;margin-top:4px}
+  [data-review] .pack-menu .ground-tray {margin-top:5px;padding:3px 5px}
+  [data-review] .pack-menu .ground-tray .ground-chip {display:flex;flex-direction:row;gap:4px;padding:2px 6px;min-width:0}
+  [data-review] .pack-menu .ground-tray .ground-chip small {margin-left:3px}
+  [data-review] .pack-menu .pack-tray-line button:not(.v3-action) {padding-block:1px}
+  [data-review] .pack-menu .pack-detail p {margin:1px 0 4px}
+}
+/* 强化说明较长，按行排版，给数值和羁绊名称留出整行。 */
+[data-review] .rank-menu .armory-grid {grid-template-columns:1fr}
+[data-review] .rank-menu .armory-card {
+  --art-size:clamp(48px,18cqw,78px);display:grid;text-align:left;align-items:center;
+  grid-template-columns:var(--art-size) 1fr 18cqw;grid-template-rows:auto auto auto;
+  padding:9px 2cqw;gap:2px 2cqw;border-color:color-mix(in srgb,var(--rank) 45%,#493549);
+  background:radial-gradient(ellipse 28% 90% at 12% 50%,var(--aura),transparent),linear-gradient(120deg,#342741fa,#21192ffb)
+}
+[data-review] .rank-menu .armory-card>:is(.choice-weapon,.armory-art) {grid-area:1/1/4/2;height:var(--art-size)}
+[data-review] .rank-menu .armory-card>.armory-art :is(span,i) {width:85%;height:auto;aspect-ratio:1;max-height:none;max-width:none}
+[data-review] .rank-menu .armory-card .rank-tag {grid-area:1/2}
+[data-review] .rank-menu .armory-card strong {grid-area:2/2;font-family:var(--book)}
+[data-review] .rank-menu .armory-card p {grid-area:3/2;text-wrap:pretty}
+[data-review] .rank-menu .armory-card .armory-pick {grid-area:1/3/4/4;text-align:center;margin:0;width:100%}
+[data-review] .rank-tools {margin:14px 0 2px;grid-template-columns:1fr 1fr;gap:6px}
+[data-review] .rank-tools button {border-radius:24px;background:linear-gradient(#754057,#3b213c);border:1px solid #d49f69}
+[data-review] .rank-tools button:disabled {background:#2b233a;border-color:#58445d;color:#ad9fb6;opacity:1}
+@media(max-height:665px){
+  [data-review] :is(.armory,.report) header {padding:10px 0}
+  [data-review] .rank-menu .armory-card {padding-block:6px;row-gap:0}
+}
+@media(max-width:309px){
+  [data-review] .armory:not(.rank-menu) .armory-card {
+    --art-size:58px;grid-template-columns:var(--art-size) 1fr 52px;gap:2px 4px;padding:9px 5px;
+    background:radial-gradient(ellipse 40% 100% at 15% 50%,var(--aura),transparent),linear-gradient(#342741,#21192f)
+  }
+  [data-review] .armory-card .choice-weapon {grid-area:1/1/3/2}
+  [data-review] .armory-card .choice-weapon .armory-art {grid-area:auto;height:100%}
+  [data-review] .armory-grid .armory-pick {margin:0;line-height:30px}
+  [data-review] .rank-tools button {font-size:13px}
+}
+[data-review] .foundry .rack-slot:has(.etched) .rack-art {opacity:.82;filter:saturate(.68) brightness(1.08) drop-shadow(0 2px 2px #09041898)}
+[data-review] .rack-slot .crest.ruby {width:1.25em;height:1.25em}
+[data-review] .foundry .lore {flex:.42 0 auto;display:flex;flex-direction:column;justify-content:space-evenly;padding:1.4cqh .8cqw;gap:1.2cqh}
+[data-review] .lore>div {display:flex;align-items:center;gap:2.5cqw}
+[data-review] .lore .crest {width:clamp(24px,8.6cqw,38px);height:clamp(24px,8.6cqw,38px)}
+[data-review] .lore h3 {color:#eab875;font:600 .93em/1.5 var(--body-face)}
+[data-review] .lore>div:last-child h3 {color:#ff9c9d}
+[data-review] .lore h3 b {color:#fff0d4;font:700 1.24em/1.5 var(--book);margin-left:1cqw}
+[data-review] .lore p {color:#c7bcd1;font-weight:450;line-height:1.45}
+[data-review] .ingredients {
+  display:flex;gap:2cqw;align-items:center;min-height:clamp(46px,7.2cqh,66px);
+  border-block:1px solid #bc93604f;background:linear-gradient(90deg,transparent,#53334570 25%,#452f4966 75%,transparent);
+}
+[data-review] .ingredients img {object-fit:contain;max-width:10cqw}
+[data-review] .ingredients small {display:block;font-size:.94em;color:#d7c6d4}
+[data-review] .ingredients>div:last-child {text-align:right;margin-left:auto}
+[data-review] .ingredients b {color:#ffe5af;font-size:1.08em}
+[data-review] .ingredients strong {margin-left:.4cqw}
+[data-review] .ingredients .shortfall {color:#ffa69b}
+[data-review] .ingredients.max {justify-content:center;color:var(--metal)}
+[data-review] .smith-actions {display:flex;gap:max(10px,var(--gap));padding-top:1.35cqh}
+[data-review] :is(#academy-body,#modal-content) .smith-actions button {
+  flex:1;cursor:pointer;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  color:var(--cream);font:700 clamp(15px,4.8cqw,21px)/1.25 var(--book);height:clamp(48px,7.5cqh,66px);
+  background:linear-gradient(#754057,#3b213c);border:1.5px solid #d49f69;border-radius:26px;
+  box-shadow:inset 0 0 0 2px #472433,inset 0 0 10px 2px #d8915f87,0 3px 0 #43252c,0 5px 8px #060518;
+  text-shadow:0 2px 2px #200d1e;
+}
+[data-review] :is(#academy-body,#modal-content) .smith-actions button.temper:not(:disabled) {
+  border:2px solid #ffcf80;color:#fff2cb;text-shadow:0 2px 1px #5b1e0d,0 0 4px #461507;
+  box-shadow:inset 0 0 0 2px #9a4618,inset 0 0 0 3px #ffd988,inset 0 0 16px 6px #612413,0 3px 0 #672917,0 6px 10px #080616;
+  background:radial-gradient(ellipse at 50% 120%,#ffae36,transparent 68%),linear-gradient(#ed9537,#bf5319 52%,#a3380a)
+}
+[data-review] .smith-actions small {font:650 var(--hint)/1.35 var(--body-face);color:#fff3db;text-shadow:0 1px 2px #160b1b}
+[data-review] .smith-actions .coin {margin-right:4px}
+[data-review] .smith-actions small.shortfall {color:#ffd1c7}
+[data-review] :is(#academy-body,#modal-content) .smith-actions button:disabled {background:#2b233a;border-color:#58445d;box-shadow:none;color:#ad9fb6;cursor:default}
+[data-review] .crucible {--gap:9px;text-align:center;color:#fff0cb;font-size:var(--copy);padding:6px 1px}
+[data-review] .crucible p {color:#dacdde;margin:5px 0 9px;font-size:var(--hint)}
+[data-review] .crucible button {cursor:pointer;color:inherit;font:inherit;background:#39273e;border-radius:12px;border:1px solid #9a7356}
+[data-review] .crucible-slots {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+[data-review] .crucible-slots>* {display:flex;align-items:center;justify-content:center;flex-direction:column;min-height:76px;font-size:var(--hint)!important;padding:4px}
+[data-review] .crucible-slots span {border:1px dashed #83627c;border-radius:12px;color:#c7afbe}
+[data-review] .yield {display:flex;justify-content:center;align-items:center;gap:10px;margin:12px 0;padding:10px 2px;background:radial-gradient(ellipse,#67416585,transparent);border-block:1px solid #bb965144}
+[data-review] .yield p {margin:0}
+[data-review] .stock {overflow:auto;max-height:min(28vh,210px)}
+[data-review] .stock>div {display:flex;align-items:center;gap:6px;padding-block:3px;font-size:var(--hint)}
+[data-review] .stock span {margin-right:auto}
+[data-review] .stock button {width:36px;height:36px;flex:none;font-size:20px}
+[data-review] .stock button:disabled {opacity:.4}
+[data-review] #modal-content .crucible .smith-actions button {height:46px;font-size:16px}
+@media(prefers-reduced-motion:no-preference){
+  [data-review] .steel {animation:weapon-rest 4.8s ease-in-out infinite}
+  [data-review] .cinders i {position:absolute;bottom:32%;height:2px;width:2px;background:#ffe3a0;box-shadow:0 0 5px 1px #ff8937;border-radius:50%;animation:coal 3.2s linear infinite}
+}
+@keyframes weapon-rest {50%{translate:0 -3px}}
+@keyframes coal {0%{opacity:0;transform:translateY(0)}18%{opacity:.91}100%{opacity:0;transform:translate(var(--drift),-10cqh)}}
+@container (max-height:740px) {
+  [data-review] #academy-body:is(.foundry,.vault-room,.laboratory) {--gap:5px;--text:clamp(12px,3.35cqw,14px)}
+  [data-review] .foundry .lore {padding-block:.85cqh;gap:.5cqh}
+  [data-review] .mounts {margin-bottom:.3cqh}
+}
+@container (max-width:350px){
+  [data-review] .mounts {gap:2cqw}
+  [data-review] #academy-body .mounts button {padding-inline:6px}
+  [data-review] .smith-scene header button {font-size:12px}
+  [data-review] .foundry .lore {gap:5px;padding-block:7px}
+  [data-review] .lore .crest {width:22px;height:22px}
+  [data-review] .lore p {line-height:1.28}
+  [data-review] .ingredients {gap:4px}
+}
+
+
+/* 反馈浮在砧台上方，保持下方操作位置固定。 */
+[data-review] #device-shell:has(#toast.show):not(:has(#modal-layer.open)) #academy-body:is(.foundry,.vault-room,.laboratory){margin-bottom:0}
+[data-review] #device-shell:has(#academy-view[style*="flex"] #academy-body:is(.foundry,.vault-room,.laboratory)):not(:has(#modal-layer.open)) #toast{
+  top:24%;bottom:auto;box-shadow:0 4px 12px #110e25aa;border:1px solid #b48b56;border-radius:18px;padding:6px 14px
+}
+@container (max-height:600px){
+  [data-review] #academy-body:is(.foundry,.vault-room,.laboratory) {--tile:48px}
+  [data-review] .smith-scene h1 {font-size:18px}
+  [data-review] .smith-scene h2 {font-size:16px}
+  [data-review] #academy-body .smith-scene button {min-height:30px;padding-inline:6px}
+}
+
+/* 首章仓库 · 鉴定台、来源章节与收藏 */
+[data-review] #academy-body.vault-room {
+  --space:clamp(8px,1.8cqh,19px);
+  background:linear-gradient(#19152e,#201932 38%,#18152a 94%);
+}
+[data-review] .vault-room .smith-scene {
+  flex:1 0 min(27cqh,64cqw);max-height:min(38cqh,78cqw);
+  background:linear-gradient(#19152e,transparent 25%,transparent 65%,#201932),url(appraisal.png) center 58% / 100% clamp(100%,66.67cqw,125%) no-repeat
+}
+[data-review] :is(.vault-room,.laboratory) .smith-scene h2 small {font:650 .68em var(--body-face);letter-spacing:0;color:#f4dcc3}
+[data-review] .vault-room .cinders i {box-shadow:0 0 5px 1px #c48aff;background:#fff3ce;animation-duration:4.5s}
+[data-review] .vault-room p {color:#d6cbde;line-height:1.5}
+[data-review] .chest-tip {text-align:center;margin-top:.7cqh}
+[data-review] .vault-room h3 {
+  display:flex;align-items:center;gap:1.25cqw;font:700 clamp(15px,4.55cqw,20px)/1.4 var(--book);color:#ffdf9d;
+  margin-bottom:1.15cqh;text-shadow:0 2px 4px #120d20
+}
+[data-review] .vault-room h3::after {content:"";flex:1;height:1px;background:linear-gradient(90deg,#b18b616e,#b18b6112);margin-inline:1cqw}
+[data-review] .vault-room h3 small {order:1;font:600 var(--text)/1.3 var(--body-face);color:#dfd2df}
+[data-review] .vault-room h3 strong {color:#ffad96}
+[data-review] .vault-room>:is(.prospects,.collection,.other-chests,h3) {margin-top:var(--space)}
+[data-review] .vault-room :is(.prospects,.collection) {display:flex;flex-direction:column}
+[data-review] .vault-room .prospects {flex:.32 0 auto}
+[data-review] .vault-room .prizes {display:grid;grid-template-columns:repeat(3,1fr);gap:2.25cqw;flex:1}
+[data-review] .prizes>div {
+  --glow:#ba87ff;--tint:#e2caff;
+  display:flex;align-items:center;justify-content:center;flex-direction:column;gap:.45cqh;
+  background:radial-gradient(ellipse at 50% 31%,color-mix(in srgb,var(--glow) 25%,transparent),transparent 65%),linear-gradient(#30263b,#1c162b);
+  border:1px solid color-mix(in srgb,var(--glow) 38%,#27202f);border-radius:3cqw;
+  box-shadow:inset 0 1px 1px #fff2,0 3px 8px #1009218c;
+  padding:1cqh 0;line-height:1.35;text-shadow:0 2px 2px #110b1c
+}
+[data-review] .prizes .gold {--glow:#ffb34d;--tint:#ffdc93}
+[data-review] .prizes .scarlet {--glow:#f65167;--tint:#ffafb1}
+[data-review] .prizes .relic-art {width:min(18cqw,8.9cqh);aspect-ratio:1;filter:drop-shadow(0 4px 3px #170b21a1)}
+[data-review] .prizes b {color:var(--tint);font:700 clamp(12px,3.8cqw,16px)/1.5 var(--book)}
+[data-review] .vault-room :is(.prizes,.keepsake) span:not(.relic-art) {display:flex;align-items:center;color:var(--cream);font-weight:600;gap:.6cqw}
+[data-review] .prizes .scarlet span:last-child {color:#f3ced7}
+[data-review] .vault-room .collection {flex:.55 0 auto}
+[data-review] .bare-shelf {
+  flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.75cqh;padding:.7cqh 0;
+  background:radial-gradient(ellipse at center,#7652662b,transparent 72%)
+}
+[data-review] .bare-shelf .crest {width:min(16cqw,7cqh);height:min(16cqw,7cqh)}
+[data-review] .keepsake {
+  display:flex;align-items:center;gap:1.5cqw;border-block:1px solid #b783555c;
+  padding:1.3cqh 1cqw;background:linear-gradient(90deg,transparent,#79445342 24%,#9349621c 85%,transparent)
+}
+[data-review] .keepsake+.keepsake {border-top:0}
+[data-review] .keepsake>div {flex:1;line-height:1.55}
+[data-review] .keepsake b {color:#ffb7b0}
+[data-review] .keepsake em {font-style:normal;color:#ffdeae;display:inline-block}
+[data-review] .keepsake .relic-art {filter:drop-shadow(0 0 6px #c5495355)}
+[data-review] #academy-body .keepsake button {
+  min-height:42px;padding:0 2.2cqw;font-weight:650;border:1px solid #d59a6d;border-radius:24px;
+  background:linear-gradient(#784257,#3d263f);color:#ffe0af;white-space:nowrap
+}
+[data-review] #academy-body .keepsake button:last-child {border-color:#786179;color:#ebd9d4;background:#271d32}
+[data-review] #device-shell:has(#academy-view[style*="flex"] #academy-body.vault-room):not(:has(#modal-layer.open)) #toast {white-space:pre-line;line-height:1.65}
+@container (max-height:680px) {
+  [data-review] #academy-body.vault-room {--space:1.5cqh}
+  [data-review] .vault-room .smith-scene {flex-basis:25cqh}
+  [data-review] .vault-room h3 {margin-bottom:.65cqh}
+  [data-review] .prizes>div {padding:.7cqh 0;gap:1px}
+  [data-review] .prizes .relic-art {width:8cqh}
+  [data-review] #academy-body.vault-room .smith-actions button {height:44px}
+}
+
+/* 炼金工坊 */
+[data-review] #academy-body.laboratory {
+  --caption:clamp(12px,min(3.4cqw,1.77cqh),15px);
+  --label:clamp(14px,min(4.2cqw,2.1cqh),19px);
+  background:linear-gradient(#19152e,#211a32 30%,#18152a 94%);
+}
+[data-review] .laboratory .smith-scene {
+  flex:1 0 20cqh;min-height:112px;max-height:65cqw;
+  background:linear-gradient(#19152e,transparent 25%,transparent 82%,#211a32),url(alchemy.png) center 51% / 100% clamp(100%,66.67cqw,162%) no-repeat
+}
+[data-review] .laboratory header span {color:#eadfea;font-weight:600;text-shadow:0 1px 4px #10091c}
+[data-review] .laboratory header b {color:#ffdb8f;padding-left:.25em}
+[data-review] .laboratory .cinders i {
+  bottom:57%;height:4px;width:4px;background:#95ffde80;border:1px solid #bdffee;
+  box-shadow:0 0 5px #42ffd1;animation-duration:3.9s
+}
+[data-review] .laboratory .recipes {flex:.4 0 auto;display:grid;grid-template-rows:repeat(4,auto)}
+[data-review] .laboratory .recipe {
+  display:grid;grid-template-columns:min(15cqw,7.6cqh) 1fr 24cqw;align-items:center;gap:1.8cqw;
+  min-height:max(53px,7.9cqh);padding:.48cqh 0;
+}
+[data-review] .laboratory .recipe+.recipe {border-top:1px solid #96828e40}
+[data-review] .supply {
+  width:100%;aspect-ratio:1;background-image:url(supplies.png);background-size:200% 200%;
+  filter:drop-shadow(0 2px 3px #0d0518) drop-shadow(0 0 6px var(--halo));
+}
+[data-review] .supply.item_heal {background-position:0 0;--halo:#ef61653d}
+[data-review] .supply.item_smoke {background-position:100% 0;--halo:#dc77ff40}
+[data-review] .supply.item_ward {background-position:0 100%;--halo:#549eff44}
+[data-review] .supply.item_escape {background-position:100% 100%;--halo:#ffc1743d}
+[data-review] .formula>div {display:flex;gap:1.4cqw;align-items:center;line-height:1.5}
+[data-review] .formula b,.facility h4 {font:700 var(--label)/1.4 var(--book);color:#fff0cf;text-shadow:0 2px 3px #120d20}
+[data-review] .formula span {color:#f5d399;font-weight:600}
+[data-review] .laboratory p {color:#cfc3d8;font-size:var(--caption);line-height:1.45}
+[data-review] .formula small {font-size:var(--caption);color:#ffd392}
+[data-review] #academy-body .carry {
+  position:relative;display:flex;align-items:center;justify-content:center;gap:2px;min-width:14cqw;
+  padding:2px 1.4cqw;font-size:var(--caption);font-weight:600;line-height:1.4;
+  color:#ffdc99;border-radius:22px;background:linear-gradient(#644456,#392438);border:1px solid #c49466;
+}
+[data-review] #academy-body .carry::before {content:"";position:absolute;inset:-9px 0}
+[data-review] #academy-body .carry[aria-pressed=true] {color:#a4e3d1;min-width:0;background:#41696044;border-color:transparent;padding:0 1.25cqw}
+[data-review] #academy-body .brew {
+  display:flex;align-items:center;justify-content:center;flex-direction:column;
+  height:clamp(43px,6.3cqh,56px);border:1px solid #c0926b;border-radius:6cqw;
+  background:linear-gradient(#53334c,#33203d);color:#ead9c9;
+  box-shadow:inset 0 0 0 2px #432330,inset 0 0 9px 2px #dc935d66,0 2px 3px #0b0717
+}
+[data-review] #academy-body .brew.ready {
+  color:#fff6d2;background:linear-gradient(#df9237,#c8591c 52%,#9a380b);
+  border-color:#ffda8e;box-shadow:inset 0 0 0 2px #883b16,inset 0 0 0 3px #ffcf78,inset 0 0 12px 3px #732810,0 2px 4px #12071a
+}
+[data-review] .brew b {font:700 var(--label)/1.25 var(--book)}
+[data-review] .brew em {display:none}
+[data-review] .brew span {display:flex;align-items:center;gap:3px;font:650 var(--caption)/1.3 var(--body-face)}
+[data-review] #academy-body .brew.sealed {background:#2b233c;color:#c4b7cc;box-shadow:none;border-color:#594869}
+[data-review] .brew.sealed b {font:600 var(--caption)/1.5 var(--body-face)}
+[data-review] .brew.sealed .crest {filter:saturate(.55)}
+[data-review] .works-title {
+  display:flex;align-items:center;justify-content:center;gap:3cqw;color:#ffdf9d;
+  font:700 clamp(16px,4.7cqw,21px)/1.3 var(--book);letter-spacing:.06em;margin:1.15cqh 0
+}
+[data-review] .works-title::before,[data-review] .works-title::after {content:"";flex:1;height:1px;background:linear-gradient(90deg,transparent,#c3955f)}
+[data-review] .works-title::after {transform:rotate(180deg)}
+[data-review] .laboratory .facilities {
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--gap);flex:.25 0 auto
+}
+[data-review] .facility {
+  display:flex;flex-direction:column;align-items:center;justify-content:space-between;
+  background:linear-gradient(150deg,#372941,#251e34 84%);border:1px solid #68516a;
+  border-radius:3.25cqw;padding:.65cqh .8cqw 0;overflow:hidden;box-shadow:0 3px 6px #0d081c70
+}
+[data-review] .facility h4 {display:flex;align-items:center;gap:1.25cqw}
+[data-review] .facility h4 .crest {width:1.6em;height:1.6em}
+[data-review] .facility h4 small {font:600 var(--caption) var(--body-face);color:#ffda97}
+[data-review] .facility p {margin:.25cqh 0 .5cqh;text-align:center}
+[data-review] #academy-body .facility button {
+  width:calc(100% + 1.6cqw);display:flex;align-items:center;justify-content:center;gap:1cqw;
+  color:#ffdb9e;font-weight:650;min-height:max(35px,4.4cqh);border-top:1px solid #ae826a73;
+  background:linear-gradient(90deg,#442c45,#60364c,#442c45)
+}
+[data-review] #academy-body .facility button.unfunded {
+  background:#36253e;color:#e0d2dc;border-color:#83637570
+}
+[data-review] #academy-body .facility button:disabled {background:#201c31;color:#aa9db3;border-color:#59465a;cursor:default}
+[data-review] .expansion .capacities {background:#130f2180;border-radius:12px;padding:5px 10px;margin:12px 0}
+[data-review] .capacities>div {display:flex;align-items:center;justify-content:space-between;padding:8px 0;font-size:var(--hint);color:#dacee2}
+[data-review] .capacities>div+div {border-top:1px solid #966b523d}
+[data-review] .capacities .current {color:#ffda8e}
+[data-review] .capacities span:last-child {min-width:6em;text-align:right}
+[data-review] .expansion .dismiss {border:0;background:none;min-height:40px;padding:0 26px;margin-top:10px;color:#e6d5e7}
+@container (max-height:745px){
+  [data-review] .laboratory .recipe {min-height:7.25cqh;padding-block:.3cqh}
+  [data-review] .works-title {margin:.65cqh 0}
+  [data-review] .facility {padding-top:.5cqh}
+  [data-review] .facility p {margin:0 0 .5cqh}
+  [data-review] .facility h4 .crest {width:1.4em;height:1.4em}
+}
+
+@container (max-height:745px) {
+  [data-review] .laboratory .smith-scene {flex-basis:18cqh;min-height:96px}
+  [data-review] .formula small {display:none}
+  [data-review] .brew:has(em) b {font:650 var(--caption)/1.4 var(--body-face)}
+  [data-review] .brew em {display:inline;font-style:normal}
+}
+@container (max-height:660px) {
+  [data-review] .laboratory .smith-scene {flex-basis:17cqh}
+  [data-review] #academy-body .facility button {min-height:32px}
+  [data-review] .facility p {margin-bottom:1px}
+  [data-review] .facility {padding-top:2px}
+  [data-review] .works-title {margin:.45cqh 0}
+  [data-review] .laboratory .recipe {padding:1px 0}
+}
+@container (max-width:350px) {
+  [data-review] .facility p {letter-spacing:-.035em}
+  [data-review] .facility h4 {gap:.8cqw}
+  [data-review] .brew:has(em) b {letter-spacing:-.06em}
+}
+
+/* 荣誉展馆。收藏按图鉴点亮数计算，与仓库库存分开。 */
+[data-review] #device-shell #modal-layer:has(.honor-hall) {
+  padding:calc(12px + env(safe-area-inset-top)) 10px calc(12px + env(safe-area-inset-bottom));
+  background:#090614cf;backdrop-filter:blur(5px)
+}
+[data-review] #modal-layer #modal-content:has(.honor-hall) {
+  max-height:100%;padding:0;background:#1a162c;border-radius:20px;
+  box-shadow:0 8px 24px #04020fd9;scrollbar-width:none;overscroll-behavior:contain;
+  container-type:inline-size
+}
+[data-review] #modal-content:has(.honor-hall)::-webkit-scrollbar {display:none}
+[data-review] .honor-hall {
+  --gutter:4cqw;--muted:#d3c8dc;--detail:clamp(12px,3.5cqw,15px);
+  --heading:clamp(15px,4.35cqw,19px);--band:clamp(42px,12cqw,52px);
+  color:var(--cream);font:550 var(--detail)/1.45 var(--body-face);
+  background:radial-gradient(ellipse 100% 28% at 50% 25%,#302039,transparent),#19152b
+}
+[data-review] .honor-hall button {
+  appearance:none;cursor:pointer;font:650 var(--detail) var(--body-face);
+  border:1px solid #cd9966;background:linear-gradient(#79435c,#40233f);color:#ffe6b1;
+  border-radius:26px;text-shadow:0 2px 2px #120b1d;box-shadow:inset 0 0 0 2px #47263e,0 2px 3px #120c24;
+  -webkit-tap-highlight-color:transparent
+}
+[data-review] .honor-hall button:active {filter:brightness(1.2);scale:.97}
+[data-review] .honor-hall header {
+  position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;
+  height:var(--band);padding:0 2.8cqw 0 var(--gutter);
+  background:linear-gradient(115deg,#302039,#19162e 65%,#241a33);
+  border-bottom:1px solid #85604e;box-shadow:0 2px 8px #100a1c55
+}
+[data-review] #modal-content .honor-hall h2 {font:800 clamp(19px,5.75cqw,26px) var(--book);letter-spacing:.06em;color:#ffe0a2;text-shadow:0 2px 4px #14091f}
+[data-review] .honor-hall header button {
+  width:34px;height:34px;display:grid;place-items:center;font-size:16px;position:relative;
+  border-color:#bf9068;background:linear-gradient(#593249,#311f39)
+}
+[data-review] .honor-hall header button::before {content:"";position:absolute;inset:-5px}
+[data-review] .podium {
+  position:relative;height:clamp(146px,55cqw,236px);margin-top:calc(-1 * var(--band));
+  background:linear-gradient(#171228,transparent 35%,transparent 70%,#21192f),url(hall.png) center 30% / 100% auto no-repeat
+}
+[data-review] .honor-hall .cinders i {bottom:41%;animation-duration:4.1s}
+[data-review] .hall-body {padding:0 var(--gutter) 14px}
+[data-review] .hall-count,.hall-section {display:flex;align-items:center;gap:2.6cqw}
+[data-review] .hall-count {position:relative;margin-top:-2.4cqw}
+[data-review] .honor-hall h3 {font:700 clamp(16px,4.95cqw,21px)/1.45 var(--book);color:#ffdb96;text-shadow:0 2px 4px #100c1e}
+[data-review] .hall-count strong {font-size:var(--heading);color:#ffe1a9}
+[data-review] .hall-progress {flex:1;display:flex;gap:2px;padding:3px;background:#120d1f;border-radius:6px}
+[data-review] .hall-progress i {flex:1;height:6px;background:#564361;border-radius:1px}
+[data-review] .hall-progress i.lit {background:linear-gradient(#ffe39c,#ee883a);box-shadow:0 0 5px #ff8a3866}
+[data-review] .hall-rule,.hall-stats {margin:1.2cqw 0 3cqw;color:#decfe4}
+[data-review] .hall-stats {display:grid;grid-template-columns:repeat(3,max-content);column-gap:3cqw;row-gap:2px}
+[data-review] .hall-stats b {color:#ffdda0;white-space:nowrap}
+[data-review] .honor-hall h4 {font:700 var(--heading)/1.45 var(--book);text-shadow:0 1px 3px #140d21}
+[data-review] .featured-artifact,.distinction {display:flex;align-items:center;gap:2cqw}
+[data-review] .featured-artifact {
+  padding:2.4cqw 2cqw;border-block:1px solid #cb916658;
+  background:linear-gradient(90deg,#60193522,#7c394559 26%,#71314444 70%,transparent)
+}
+[data-review] .featured-artifact .relic-art {width:15cqw;aspect-ratio:1;filter:drop-shadow(0 0 8px #fa4b645e)}
+[data-review] .featured-artifact h4 {color:#ffb8ac}
+[data-review] .featured-artifact p,.distinction p {color:var(--muted)}
+[data-review] .featured-artifact>span,.catalogued {color:#e7d5dc;margin-left:auto;flex:none;text-align:right}
+[data-review] .catalogued {color:#a5e6c9}
+[data-review] .exhibit-price {display:flex;align-items:center;justify-content:center;gap:2px;color:#ffdc9d}
+[data-review] .hall-section {margin:4cqw 0 1.2cqw}
+[data-review] .hall-section::after {
+  content:"";height:1px;flex:1;background:linear-gradient(90deg,#b18157a8,#805d670d)
+}
+[data-review] .hall-section small {order:1;letter-spacing:0;font:550 var(--detail) var(--body-face);color:var(--muted)}
+[data-review] .distinction {min-height:clamp(54px,15.9cqw,69px);padding:1.2cqw 0}
+[data-review] .distinction+.distinction {border-top:1px solid #a6889f38}
+[data-review] .distinction p {display:flex;flex-wrap:wrap;column-gap:2.5cqw}
+[data-review] .distinction p span {white-space:nowrap}
+[data-review] .insignia {
+  width:12.6cqw;aspect-ratio:1;flex:none;background:url(honors.png) no-repeat;background-size:300% 200%;
+  filter:drop-shadow(0 2px 3px #0c0719)
+}
+[data-review] .pending .insignia {filter:saturate(.72) brightness(.84)}
+[data-review] .distinction button {
+  display:flex;align-items:center;justify-content:center;gap:3px;width:20cqw;flex:none;min-height:36px;margin-left:auto;
+  padding:0;position:relative;white-space:nowrap;min-width:64px
+}
+[data-review] .distinction button::after {content:"";position:absolute;inset:-4px 0}
+[data-review] .pending button,[data-review] .wearing button {border:0;background:none;box-shadow:none;color:#c5b9d1}
+[data-review] .upcoming button {color:#ffd28b}
+[data-review] .upcoming .insignia {filter:drop-shadow(0 0 6px #ffb05040)}
+[data-review] .wearing button {color:#a5e8c7}
+[data-review] .wearing {background:linear-gradient(90deg,transparent,#ad713136 30%,#9b5f331c 80%,transparent)}
+[data-review] .wearing h4 {color:#ffda8b}
+[data-review] .exhibits {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2cqw;margin-top:2cqw}
+[data-review] .exhibit {
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.6cqw;text-align:center;
+  padding:2.1cqw .5cqw;border-radius:12px;border:1px solid #584563;color:#d1c5d9;
+  background:radial-gradient(ellipse at 50% 40%,#42324d,#221c32 81%)
+}
+[data-review] .exhibit:last-child:nth-child(odd) {grid-column:1/-1}
+[data-review] .exhibit h4 {font-size:clamp(13px,3.95cqw,17px);color:#f3e5d4}
+[data-review] .exhibit img {width:14cqw;height:14cqw;object-fit:contain;filter:grayscale(.65) opacity(.72)}
+[data-review] .exhibit.lit {background:radial-gradient(ellipse at 50% 45%,#74364a,#2a1a32 77%);border-color:#aa675e}
+[data-review] .exhibit.lit img {filter:drop-shadow(0 0 6px #f3626185)}
+[data-review] .exhibit.lit h4 {color:#ffb6a9}
+[data-review] .honor-hall .leave-hall {display:block;margin:4cqw auto 0;width:55%;height:42px;font:700 var(--heading) var(--book)}
+@container (max-width:330px) {
+  [data-review] .honor-hall {--gutter:3cqw}
+  [data-review] .distinction p {column-gap:1.5cqw}
+  [data-review] .distinction {gap:1.3cqw}
+  [data-review] .exhibit p {letter-spacing:-.04em}
+}
+[data-review] #device-shell:has(#toast.modal-top.show) #modal-layer.open:has(.honor-hall) {padding-top:calc(12px + env(safe-area-inset-top))}
+[data-review] #device-shell:has(#modal-layer.open .honor-hall) #toast.modal-top {
+  top:calc(70px + env(safe-area-inset-top));padding:7px 14px;border:1px solid #b48b56;border-radius:18px;box-shadow:0 4px 12px #0e0919ae
+}
+
+/* 首章战斗。章节名留在暂停和全图，战场只常驻当前房间、消耗与路线。 */
+[data-review] #battle-view {
+  container-type:inline-size;
+  --edge:clamp(4px,calc(5cqw - 10px),11px);
+  --rim:#d9a86b;
+  --enamel:linear-gradient(160deg,#584055ed,#281f38f2 58%,#21182fea);
+  --relief:inset 0 1px 1px #ffe6b549,inset 0 -3px 1px #0f081c65,0 2px 4px #0a0616a8;
+}
+[data-review] #battle-view .battle-top {
+  padding:calc(env(safe-area-inset-top) + 3px) var(--edge) 2px;
+  background:linear-gradient(#0e0b1bf7,#141025ce 50%,#0d0a1a85 87%,transparent)
+}
+[data-review] .battle-top .vitals {height:44px;gap:clamp(2px,1cqw,5px)}
+[data-review] .battle-top .hero-medal {width:40px;height:44px}
+[data-review] .battle-top .hero-medal .v3-icon {width:40px;height:40px}
+[data-review] #battle-view #hud-level {left:0;min-width:40px;font-size:12px;line-height:14px;background:#22172b;border-color:var(--rim)}
+[data-review] .battle-top .hp-bar-wrap {height:20px;background:linear-gradient(#ffdc9d,#a36742);padding:2px}
+[data-review] #battle-view #hud-hp {line-height:20px;font-variant-numeric:tabular-nums}
+[data-review] .battle-top .hp-bar-fill {background:linear-gradient(#fa7363,#c93c42 48%,#952238);box-shadow:inset 0 1px #ffddaa66;transition:none}
+[data-review] .battle-top .hp-bar-wrap::before {
+  background:linear-gradient(90deg,#cc7846 var(--trail,0%),#1d1120 var(--trail,0%))
+}
+[data-review] .battle-top .hp-bar-wrap.peril {
+  background:linear-gradient(#ffcab3,#ff544f 48%,#b72643);
+  box-shadow:0 0 calc(5px + 9px * var(--pulse)) #ff3538cc,0 2px 3px #1b0910
+}
+[data-review] .battle-top .peril::before {
+  background:linear-gradient(90deg,#dc834c var(--trail,0%),#481124 var(--trail,0%))
+}
+[data-review] .battle-top .peril .hp-bar-fill {background:linear-gradient(#ffac80,#ff4f41 38%,#cb1839)}
+[data-review] #battle-view .peril #hud-hp {color:#fff3dc;text-shadow:0 1px 2px #250612,0 0 3px #200915}
+[data-review] .battle-top:has(.peril) .hero-medal::after {
+  content:"";position:absolute;right:-2px;top:0;width:18px;height:18px;pointer-events:none;
+  background:url(icons.png) 33.3333% 0 / 400% 400% no-repeat;
+  filter:drop-shadow(0 1px 2px #17081d) drop-shadow(0 0 3px #ed2b35)
+}
+/* 结算前保留零血读数，其他提示随战场一起淡出。 */
+[data-review] #device-shell:has(.report.fallen) :is(.bottom-hud,.explore-row,#ground-loot-pill) {
+  opacity:.22;transition:opacity .32s ease-out
+}
+[data-review] #device-shell:has(.report) #toast:not(.show) {visibility:hidden}
+[data-review] .battle-top .xp-bar-wrap {width:100%;height:6px;margin:3px 0 0;padding:1px;background:#998071}
+[data-review] .battle-top .utility button {width:clamp(33px,10.5cqw,44px);padding:0}
+[data-review] #battle-view #sound-btn svg {width:21px;height:21px}
+[data-review] #battle-view #pause-btn::before {
+  width:clamp(30px,8.8cqw,36px);border-radius:50%;border:1px solid var(--rim);box-shadow:var(--relief);
+  background:linear-gradient(var(--cream) 0 0) 37% 50%/10% 42% no-repeat,
+             linear-gradient(var(--cream) 0 0) 63% 50%/10% 42% no-repeat,var(--enamel)
+}
+[data-review] .battle-top .explore-row {
+  grid-template-columns:minmax(0,1fr) clamp(88px,27cqw,110px);gap:5px;margin:1px 1px 0;align-items:center
+}
+[data-review] .battle-top .explore-row>div:first-child {
+  display:grid;grid-template-columns:max-content auto 1fr;align-items:center;
+  font-size:var(--hint);line-height:1.38;column-gap:6px;row-gap:1px
+}
+[data-review] .battle-top :is(.area-line,.field-stats){display:contents}
+[data-review] #battle-view #hud-chapter {display:none}
+[data-review] #battle-view #hud-area {grid-area:1/1/2/3;color:#ffe1a4;font:700 clamp(13px,4cqw,16px)/1.3 var(--book)}
+[data-review] #battle-view #hud-phase {grid-area:1/3;color:#e1d3e6;font-size:var(--hint);padding-left:6px;border-left:1px solid #ba946e88;line-height:1}
+[data-review] #battle-view #hud-seals {grid-area:2/1;font-size:var(--hint);gap:2px;color:#ffcabd}
+[data-review] #hud-seals .v3-icon {width:17px;height:17px}
+[data-review] #battle-view #hud-resources {grid-area:2/2/3/4;color:#e6deea;font-size:var(--hint)}
+[data-review] #battle-view #extract-compass {grid-area:3/1/4/4;padding:0;margin:-26px 0 0;min-height:44px;align-items:end;line-height:18px}
+[data-review] #battle-view #minimap-box {
+  grid-area:1/2;padding:2px;border-radius:9px;border:1px solid #cd9f69;box-shadow:inset 0 0 0 2px #1b1027,inset 0 0 0 3px #ae855137,0 2px 5px #03010c94;
+  background:radial-gradient(ellipse at 50% 40%,#2e243fef,#100d20ee)
+}
+[data-review] #minimap-canvas {border-radius:6px}
+[data-review] #battle-view .combat-alerts {left:var(--edge);right:var(--edge);gap:2px}
+/* 撤离可能在刷新 HUD 前结算，别让倒计时或击败提示停在战报背后。 */
+[data-review] #device-shell:has(#modal-layer.open .report) #battle-view .combat-alerts {display:none}
+[data-review] #battle-view #onboarding-battle-bar {
+  min-height:28px;padding:0 3px 0 7px;border:0;border-left:2px solid #dfaf6a;border-radius:2px 8px 8px 2px;
+  background:linear-gradient(90deg,#231a30ef,#161124b8);text-align:left
+}
+[data-review] #onboarding-battle-bar button {min-width:44px;min-height:28px;padding:2px}
+[data-review] #battle-view #boss-hud-bar {
+  padding:2px 7px 4px;background:linear-gradient(105deg,#201424f2,#30172bee,#191125ed);
+  border-radius:7px;white-space:nowrap;box-shadow:0 2px 4px #0a06195c
+}
+[data-review] #boss-hud-name {
+  display:flex;align-items:baseline;gap:1.8cqw;font:700 clamp(13px,4cqw,16px)/18px var(--book);color:var(--metal)
+}
+[data-review] #boss-hud-name small {font:600 clamp(12px,3.6cqw,14px)/1 var(--body-face);color:var(--cream)}
+[data-review] #boss-hud-state {font:600 clamp(12px,3.6cqw,14px)/18px var(--body-face)}
+[data-review] .shielded #boss-hud-state {color:#badaff!important}
+[data-review] .stunned #boss-hud-state {color:#ffdd88!important}
+[data-review] #battle-view .boss-bar-track {
+  display:flex;flex-direction:column-reverse;gap:2px;height:auto;margin-top:2px;border-radius:3px;background:#100919
+}
+[data-review] .boss-hp-fill {height:5px;border-radius:3px;box-shadow:inset 0 1px #ffc7a96e}
+[data-review] .boss-sh-fill {position:static;display:none;height:3px;background:linear-gradient(90deg,#658def,#b7f5ff)}
+[data-review] .shielded .boss-sh-fill {display:block}
+[data-review] #battle-view #boss-hud-bar:has(#boss-cast-alert:not(:empty)) {
+  display:flex!important;flex-direction:column;border-color:#fc9672;padding-bottom:0
+}
+/* 离开血条显示距离时，施法提示仍可见。 */
+[data-review] #boss-hud-bar[style*="none"] > :not(#boss-cast-alert) {display:none!important}
+[data-review] #boss-cast-alert:not(:empty) {
+  order:1;position:relative;display:flex;align-items:center;justify-content:center;gap:8px;
+  background:linear-gradient(90deg,transparent,#9a2339 30%,#8b2136 70%,transparent);
+  margin:3px -6px 0;padding:1px 0 3px;color:#fff5e6;font:650 clamp(13px,3.9cqw,15px)/19px var(--body-face)
+}
+[data-review] #boss-cast-alert[data-skill="summon"] {
+  background:linear-gradient(90deg,transparent,#692d72 30%,#502760 70%,transparent)
+}
+[data-review] #boss-cast-alert strong {font:700 1.08em/19px var(--book);color:#ffe295}
+[data-review] #boss-cast-alert::before {
+  content:"";width:15px;height:15px;margin-right:-4px;
+  background:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='%23ffda86' fill-rule='evenodd' d='M8 0L16 15H0ZM7 5h2v5H7zm0 6h2v2H7z'/%3E%3C/svg%3E")
+}
+[data-review] #boss-cast-alert::after {
+  content:"";position:absolute;inset:auto 3px 0;height:2px;transform-origin:left;transform:scaleX(var(--charge,0));
+  background:linear-gradient(90deg,#ef7143,#ffdd81 96%,#fff7dd)
+}
+[data-review] #toast.gallery-notice.synergy-notice {
+  border:1px solid #d29e5e;border-radius:10px;background:#211629ed;color:#ffe1a1;box-shadow:0 2px 6px #0f0919a8
+}
+
+
+/* 左右手各一组，中线放武器、被动状态与三件消耗品。 */
+[data-review] #battle-view .bottom-hud {
+  --base:calc(var(--lift) + 6px);--wing:clamp(92px,29cqw,126px);
+  --jump:clamp(53px,16cqw,70px);--gap:clamp(4px,1.4cqw,7px);
+  --row:calc(var(--base) + 44px + var(--gap));--belt:calc(var(--row) + var(--jump) + var(--gap));
+  --pack:clamp(65px,24cqw,105px);--interact:clamp(85px,28cqw,118px);
+  height:calc(var(--belt) + 63px);background:linear-gradient(transparent,#100b2191 28%,#100c20ba 69%,#0f0b1de6)
+}
+[data-review] #battle-view .dpad-zone,[data-review] #battle-view .actions {
+  width:var(--wing);bottom:var(--row);height:var(--jump);display:flex;align-items:center;gap:var(--gap)
+}
+[data-review] #battle-view .dpad-zone {left:var(--edge)}
+[data-review] #battle-view .actions {right:var(--edge);width:calc(var(--wing) + 10px)}
+[data-review] .bottom-hud button {padding:0}
+[data-review] #battle-view .bottom-hud :is(.key-art,#bag-float-btn) {
+  border-radius:50px;border:1px solid var(--rim);background:var(--enamel);box-shadow:var(--relief);
+  transition:filter .1s,scale .1s
+}
+[data-review] #battle-view .bottom-hud .key-art:is(:active,.active){filter:brightness(1.35);scale:.95}
+[data-review] #battle-view .bottom-hud .key-art:focus-visible {outline:2px solid #ffe2a2;outline-offset:1px}
+[data-review] #battle-view .pad-btn {width:calc((100% - var(--gap)) / 2);height:clamp(44px,12.4cqw,54px);border-radius:42%}
+[data-review] #battle-view #btn-down-drop {
+  position:absolute;top:calc(100% + var(--gap));left:50%;translate:-50% 0;height:44px;width:clamp(44px,12cqw,52px)
+}
+[data-review] #battle-view #btn-dash {flex:1;height:auto;width:auto;aspect-ratio:1}
+[data-review] #battle-view #btn-jump {
+  width:var(--jump);height:var(--jump);border-color:#ffcf7c;
+  background:radial-gradient(ellipse at 50% 15%,#b56539e6,#713038ed 69%,#431e30);
+  box-shadow:var(--relief),inset 0 0 0 3px #57212e,inset 0 0 0 4px #ffc67180
+}
+[data-review] #battle-view .bottom-hud .key-art::before {
+  background:linear-gradient(#fff3cd 15%,#ffcb7d 86%);width:57%;transform:none;
+  -webkit-mask:var(--glyph) center/contain no-repeat;mask:var(--glyph) center/contain no-repeat
+}
+[data-review] .pad-btn {--glyph:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M4 16 23 3l-5 13 5 13z'/%3E%3C/svg%3E")}
+[data-review] #btn-right::before {rotate:180deg}
+[data-review] #btn-down-drop::before {rotate:-90deg}
+[data-review] #btn-jump {--glyph:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M2 17 16 2l14 15-14-7zM4 28l12-14 12 14-12-6z'/%3E%3C/svg%3E")}
+[data-review] #btn-dash {--glyph:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M4 9h12l-3 2zm-4 5h11l-2 2zm3 5h8l-3 2zM25 5a3.6 3.6 0 1 1-.1 0M8 27l7-8-3-2 7-8 4 4-1 3 8-2-10 6-2-2-3 4zM18 21l6 1-3 7-1-5-6-1z'/%3E%3C/svg%3E")}
+[data-review] #battle-view .bottom-hud #btn-dash::before {width:69%}
+[data-review] #battle-view #btn-dash:has(#dash-cd:not(:empty))::before {opacity:.16}
+[data-review] #battle-view #dash-cd:not(:empty) {font-size:12px;line-height:1.4;padding:3px;min-width:100%;font-weight:700}
+[data-review] #battle-view .bottom-hud #btn-jump[data-air="ready"] {
+  border-color:#94e5ef;box-shadow:var(--relief),inset 0 0 0 3px #251e3a,inset 0 0 10px #9beafa66
+}
+[data-review] #battle-view .bottom-hud #btn-jump[data-air="ready"]::before {background:linear-gradient(#faffea,#82e3ff)}
+[data-review] #battle-view .bottom-hud #btn-jump[data-air="spent"]::before {opacity:.45}
+[data-review] #battle-view #btn-dash.perfect {border-color:#ffe395;box-shadow:var(--relief),0 0 9px #fcbc5380}
+[data-review] #battle-view #btn-context {
+  right:0;bottom:calc(100% + var(--gap));width:var(--interact);height:44px;
+  display:flex;align-items:center;justify-content:center;gap:4px;border-radius:14px;
+  background:linear-gradient(#65384aeb,#341e36f5);color:var(--cream)
+}
+[data-review] #battle-view #btn-context.blood {border-color:#ff9284;background:linear-gradient(#8b3444ed,#431429)}
+[data-review] #battle-view .bottom-hud #btn-context::before {
+  position:static;mask:none;-webkit-mask:none;width:clamp(20px,7cqw,30px);
+  background:url(../sprites/battle_ui_v3.png) 66.6667% 0/400% 400% no-repeat;clip-path:circle(37%)
+}
+[data-review] #battle-view #btn-context span {position:static;width:auto;white-space:nowrap;font:700 clamp(13px,3.85cqw,16px)/1.3 var(--book);color:inherit}
+[data-review] #battle-view #btn-context small {font:600 12px/1.3 var(--body-face)}
+[data-review] #battle-view .pack-zone {bottom:var(--belt);left:var(--edge);width:var(--pack)}
+[data-review] #battle-view #bag-float-btn {height:44px;width:100%;border-radius:14px;justify-content:center;flex-direction:row;line-height:1.08;gap:1px}
+[data-review] #battle-view #bag-float-btn .v3-icon {width:clamp(24px,7.5cqw,32px);height:auto;aspect-ratio:1;background:url(icons.png) 66.6667% 0/400% 400% no-repeat}
+[data-review] #battle-view #hud-bag-val {color:var(--metal);font-weight:700}
+[data-review] #battle-view #bag-float-btn:has(#hud-fuse-tip[style*="block"]):has(#hud-ground-tip:not(:empty)[style*="block"]) i {display:none}
+[data-review] #battle-view .inventory-line {bottom:var(--base);left:50%}
+[data-review] #battle-view .cons-row {gap:clamp(0px,calc(10cqw - 29px),6px)}
+[data-review] #battle-view .cons-btn::before {background:var(--enamel);box-shadow:var(--relief);border-color:#b08961}
+[data-review] #battle-view .cons-btn .supply {width:32px;height:32px;filter:drop-shadow(0 2px 2px #12091b)}
+[data-review] #battle-view .cons-btn span {line-height:16px;background:#1b1428f2;color:#ffdfaa}
+[data-review] #battle-view .loadout {
+  position:static;display:flex;flex-direction:column;justify-content:center;align-items:center;
+  margin-inline:calc(var(--edge) + var(--wing) + 1px) calc(var(--edge) + var(--wing) + 11px);
+  margin-top:calc(63px + var(--gap));height:var(--jump);line-height:1.12
+}
+[data-review] #battle-view .bottom-hud .loadout #hud-weapons {
+  position:absolute;bottom:var(--belt);left:calc(var(--edge) + var(--pack) + 2px);right:calc(var(--edge) + var(--interact) + 2px);
+  padding:0;gap:clamp(1px,calc(6cqw - 17px),9px);align-items:center;height:44px;flex-wrap:nowrap;background:none
+}
+[data-review] #battle-view .w-hud-slot {
+  display:grid;justify-items:center;position:relative;font-size:12px;font-weight:700;
+  line-height:15px;min-width:0;text-shadow:0 1px 2px black,0 0 4px black
+}
+[data-review] .w-hud-slot .choice-weapon {display:block;--sword-size:101%;width:clamp(24px,7.7cqw,32px);aspect-ratio:1;filter:brightness(1.25) drop-shadow(0 1px 2px #0c0819)}
+[data-review] #battle-view .w-hud-slot:has(b) {line-height:12px;min-width:clamp(24px,7.7cqw,32px)}
+[data-review] .w-hud-slot:has(b) .choice-weapon {width:22px}
+[data-review] .w-hud-slot b {order:-1;background:#301325d6;border-radius:4px}
+[data-review] #battle-view #bloodline-hud-badge {text-wrap:balance;word-break:keep-all}
+[data-review] #battle-view #ground-loot-pill {
+  color:var(--cream);border-width:1px;font-weight:600;background:#281d33f5;box-shadow:var(--relief)
+}
+@media(min-height:691px) and (min-width:361px){
+  [data-review] #device-shell #battle-view #ground-loot-pill {bottom:calc(184px + env(safe-area-inset-bottom));min-height:36px}
+}
+[data-review] #battle-view #hud-synergies {gap:1px 3px;margin-top:1px}
+[data-review] #battle-view .loadout .syn-chip {
+  font-size:12px;line-height:14px;border-radius:5px;background:#241830e8;color:#ffedc9;
+  padding-inline:3px;box-shadow:0 1px 3px #0e0919b3
+}
+@media(max-width:355px){
+  [data-review] #battle-view #bag-float-btn {flex-direction:column;gap:0}
+  [data-review] #battle-view #bag-float-btn:has(#hud-fuse-tip[style*="block"],#hud-ground-tip:not(:empty)[style*="block"]) i {display:none}
+  [data-review] #battle-view .loadout .syn-chip {line-height:13px;padding-inline:1px}
+  [data-review] #battle-view #hud-resources {word-spacing:-1px}
+  [data-review] #battle-view #btn-context:has(small)::before {display:none}
+}
+
+
+/* 首章实战成长。动效只改变亮度与装饰，不移动选项的命中区。 */
+[data-review] .rank-menu header .rank-rise {
+  display:flex;justify-content:center;align-items:center;gap:7px;color:#dfd0df;font-size:13px;line-height:21px
+}
+[data-review] .rank-rise i {
+  height:2px;width:21px;background:linear-gradient(90deg,#bb7550,#ffe6a7);position:relative
+}
+[data-review] .rank-rise i::after {
+  content:"";position:absolute;right:0;top:-3px;width:6px;height:6px;
+  border:solid #ffe6a7;border-width:2px 2px 0 0;transform:rotate(45deg)
+}
+[data-review] .rank-rise b {color:#ffe497;font:800 18px/21px var(--book);text-shadow:0 0 9px #fa8c42a8}
+[data-review] .rank-rise span {padding-left:5px;color:#fff2da}
+[data-review] .rank-menu .armory-card[data-choice="super_evolve"],
+[data-review] .rank-menu .armory-card[data-choice="mythic_red"] {
+  border-color:color-mix(in srgb,var(--rank) 74%,#f6d096);
+  background:radial-gradient(ellipse 33% 84% at 13% 50%,var(--aura),transparent),
+    linear-gradient(112deg,color-mix(in srgb,var(--rank) 16%,#2c2032),#25192e 72%);
+  box-shadow:inset 0 0 0 2px #211326,inset 0 0 0 3px var(--aura),0 3px 8px #10071fb0
+}
+[data-review] .rank-menu .armory-card:active {border-color:#fff0b8;filter:brightness(1.2);transition-duration:50ms}
+[data-review] #toast[data-growth].gallery-notice {
+  top:var(--alerts-end,150px);bottom:auto;max-width:calc(100% - 16px);font-size:clamp(12px,3.55vw,15px);
+  line-height:1.35;color:#ffebbf;border:1px solid #d6a06d;border-radius:10px;
+  background:linear-gradient(105deg,#4c2d38f5,#201930f7);box-shadow:inset 0 1px #ffe9c826,0 3px 7px #0e0917b0
+}
+[data-review] #toast[data-growth="神话"] {background:linear-gradient(110deg,#69203bf7,#29152df7);border-color:#ff9e88}
+[data-review] #toast[data-growth="超武"] {background:linear-gradient(110deg,#653615f7,#301b26f7);border-color:#ffda82}
+@media(prefers-reduced-motion:no-preference){
+  [data-review] .rank-rise b {animation:level-bright .55s ease-out}
+  [data-review] .rank-menu .armory-card {animation:rank-in .26s ease-out backwards}
+  [data-review] .rank-menu .armory-card:nth-child(2){animation-delay:45ms}
+  [data-review] .rank-menu .armory-card:nth-child(3){animation-delay:90ms}
+  [data-review] .rank-menu .armory-card>:is(.choice-weapon,.armory-art){animation:art-rise .36s ease-out backwards}
+}
+@keyframes level-bright {0%{opacity:.55;transform:scale(.88)}45%{transform:scale(1.1);color:#fff9cd;text-shadow:0 0 11px #ffa74c}}
+@keyframes rank-in {0%{opacity:.64;filter:brightness(.78)}65%{filter:brightness(1.13)}}
+@keyframes art-rise {0%{translate:0 5px;opacity:.5}70%{translate:0 -1px}}
+
+/* 战斗融合复用熔炉的手绘拱廊、武器图集和行囊圣物。 */
+[data-review] #epic-cinematic:has(.battle-rite) {
+  z-index:1001;container-type:size;
+  background:linear-gradient(#120d24 14.2%,#1b0c2382 38%,#140c21d9 66%,#100c1c 78%),url(forge.png) center 39% / auto 64% no-repeat,#160d20
+}
+[data-review] .battle-rite {position:absolute;inset:0;text-align:center;pointer-events:none;text-shadow:0 2px 4px #090619}
+[data-review] .rite-art {
+  position:absolute;left:50%;top:40.8%;translate:-50% -50%;width:min(56cqw,31cqh);aspect-ratio:1;
+  filter:drop-shadow(0 5px 6px #10051e) drop-shadow(0 0 12px color-mix(in srgb,var(--flare) 47%,transparent))
+}
+[data-review] .rite-art>:is(.choice-weapon,.rite-core) {
+  position:absolute;inset:0;display:grid;place-items:center;--sword-size:106%
+}
+[data-review] .rite-art .relic-art {width:68%;height:68%}
+[data-review] .rite-caption {
+  position:absolute;top:64%;left:4%;right:4%;display:grid;justify-items:center;gap:clamp(6px,1.5cqh,14px)
+}
+[data-review] .rite-caption b {
+  display:flex;align-items:center;gap:12px;letter-spacing:.24em;padding-left:.24em;
+  color:#ffc8ad;font:650 clamp(14px,4.3cqw,19px)/1.4 var(--book)
+}
+[data-review] .rite-caption b::before,[data-review] .rite-caption b::after {
+  content:"";height:1px;width:14cqw;background:linear-gradient(90deg,transparent,#e29558)
+}
+[data-review] .rite-caption b::after {transform:scaleX(-1)}
+[data-review] .rite-caption h2 {
+  color:#ffe5a8;font:800 clamp(21px,7.4cqw,34px)/1.3 var(--book);letter-spacing:.04em;
+  text-shadow:0 2px 5px #0e0717,0 0 15px #d2683977
+}
+[data-review] .rite-caption p {
+  max-width:84cqw;text-wrap:balance;color:#f8e8eb;font:600 clamp(13px,4cqw,17px)/1.6 var(--body-face)
+}
+[data-review] .battle-rite small {position:absolute;bottom:5%;inset-inline:0;color:#c5b5ca;font-size:13px;letter-spacing:.12em}
+
+
+/* 首章领主。沿用原血条位置，让场景和战利品始终可见。 */
+[data-review] #toast.boss-wake {
+  border:1px solid #dd9271;color:#ffe1af;border-radius:9px;
+  background:linear-gradient(100deg,#441726f5,#21162df7);box-shadow:0 3px 9px #0d081dad
+}
+[data-review] #battle-view #boss-hud-bar.forming {
+  background:linear-gradient(105deg,#321636f5,#541738f2,#28214bf5);
+  border-color:#d28dd3;box-shadow:inset 0 -4px 10px #6f68df30,0 2px 5px #1308217d
+}
+[data-review] .forming .boss-sh-fill {box-shadow:0 0 5px #6cbafa}
+[data-review] #battle-view #boss-hud-bar.triumph {
+  position:relative;overflow:hidden;opacity:var(--fade);
+  padding:5px 7px;border-color:#e8b362;
+  background:linear-gradient(108deg,#603227fa,#341d2bf7 54%,#1d1628fa);
+  box-shadow:inset 0 1px #ffe8ad54,0 2px 6px #160814a1
+}
+[data-review] #boss-hud-bar.triumph .boss-bar-track {display:none}
+[data-review] .triumph #boss-hud-name {align-items:center;gap:4px;color:#ffdf98}
+[data-review] .triumph #boss-hud-name .crest {width:1.52em;height:1.52em}
+[data-review] .triumph #boss-hud-state {color:#ffdf9e!important}
+[data-review] .triumph.red-drop #boss-hud-state {color:#ffa698!important}
+@media(prefers-reduced-motion:no-preference){
+  [data-review] .triumph::after {
+    content:"";pointer-events:none;position:absolute;inset:0 auto 0 0;width:32%;
+    background:linear-gradient(108deg,transparent 10%,#ffc37824 42%,#ffedbe4a,transparent 75%);
+    transform:translateX(calc(var(--glint) * 450% - 110%))
+  }
+}
+
+
+/* 归途星门。进度沿提示下缘走，不在角色头顶再画第二条。 */
+[data-review] #battle-view #battle-banner.returning {
+  --rim:#7be3cc;--shade:#184047;--ink:#caffee;
+  display:flex;align-items:center;gap:7px;position:relative;overflow:hidden;
+  padding:2px 9px 5px;border-radius:7px;border:1px solid #748780;color:var(--ink);
+  background:linear-gradient(105deg,var(--shade),#171426f7 68%);
+  box-shadow:inset 0 1px #fff3c215,0 2px 4px #09091477;white-space:nowrap;
+  font:700 clamp(12px,3.6cqw,15px)/18px var(--body-face)
+}
+[data-review] #battle-banner.returning::before {
+  content:"";width:6px;height:6px;transform:rotate(45deg);background:var(--rim);
+  border:1px solid #fff2c4;box-shadow:0 0 5px var(--rim),inset 0 0 0 1px #432437
+}
+[data-review] #battle-banner.returning b {
+  margin-left:auto;font:750 clamp(14px,4.1cqw,17px)/19px var(--body-face);
+  color:#ffecbc;font-variant-numeric:tabular-nums
+}
+[data-review] #battle-banner.returning i {
+  position:absolute;bottom:0;left:0;height:3px;
+  background:linear-gradient(90deg,var(--rim) 65%,#fff3bd);box-shadow:0 0 6px var(--rim)
+}
+[data-review] #battle-view #battle-banner.final-beat {
+  --rim:#ffc15e;--shade:#57311d;--ink:#ffe3a4;border-color:#dfa659
+}
+[data-review] #battle-view #battle-banner:is(.danger,.receding) {
+  --rim:#ff6668;--shade:#5c1c32;--ink:#ffd3c4;border-color:#d36c65
+}
+[data-review] #battle-banner.final-beat b {color:#fff6ce;text-shadow:0 0 calc(3px + var(--heat)*7px) #ffb344ba}
+[data-review] #battle-banner.final-beat::before {transform:rotate(45deg) scale(calc(1 + var(--heat)*.28))}
+[data-review] #battle-banner.receding i {background:var(--rim)}
+/* 撤离完成后借用启程罗盘，光晕只在战报内出现一次。 */
+[data-review] .report.won header {
+  padding:12px 0;position:relative;
+  background:radial-gradient(ellipse 48% 68% at 50% 36%,#ea995349,transparent)
+}
+[data-review] .report.won header .compass {
+  width:clamp(38px,14cqw,54px);height:auto;aspect-ratio:1;display:block;margin:0 auto 3px;
+  filter:drop-shadow(0 2px 3px #140919) drop-shadow(0 0 6px #ffb950aa)
+}
+[data-review] #modal-content .report.won h2 {
+  color:#ffebac;font-size:clamp(22px,7.2cqw,28px);letter-spacing:.09em;
+  text-shadow:0 2px 3px #2b0e13,0 0 10px #ed8a324f
+}
+[data-review] .report.won .ledger {border-color:#bf925e;background:linear-gradient(120deg,#392437f7,#241c31f7 60%,#211b30)}
+@media(prefers-reduced-motion:no-preference){
+  [data-review] .report.won header .compass {animation:return-seal .62s cubic-bezier(.2,.75,.25,1) both}
+  [data-review] .report.won h2::before,[data-review] .report.won h2::after {animation:return-line .46s .12s ease-out both}
+  [data-review] .report.won .ledger {animation:return-gold .86s .2s ease-out}
+}
+@keyframes return-seal {
+  from {transform:translateY(6px) scale(.55) rotate(-22deg);opacity:0}
+  58% {transform:scale(1.08) rotate(2deg);opacity:1}
+  to {transform:none}
+}
+@keyframes return-line {from {width:0;opacity:0} to {width:12%;opacity:1}}
+@keyframes return-gold {
+  32% {border-color:#ffda88;box-shadow:inset 0 0 16px #ffb7482e,0 0 10px #ffa8333b}
+}
+@media(max-height:590px){
+  [data-review] .report.won header {padding:7px 0 9px}
+  [data-review] .report.won header .compass {width:33px;margin-bottom:0}
+}

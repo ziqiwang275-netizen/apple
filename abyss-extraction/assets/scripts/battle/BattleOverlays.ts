@@ -44,7 +44,7 @@ export class BattleOverlays {
         drawBox(panel, '#130e1c', 252, '#d4af37', 3, 20);
 
         createLabel('✨ 秘法觉醒 · 三选一 ✨', panel, 32, '#fde047', 620, 46, 0, 305, 'center', true);
-        createLabel('点击任意一张暗黑秘法卡牌立即生效', panel, 18, '#a69b8d', 620, 28, 0, 265, 'center');
+        createLabel('点击任意一张暗黑秘法卡牌立即生效', panel, 18, '#e2d9f3', 620, 28, 0, 265, 'center', true);
 
         const cardW = 198;
         const cardH = 428;
@@ -57,7 +57,7 @@ export class BattleOverlays {
             // 顶部稀有度缎带
             const ribbon = createUINode('Ribbon', card, cardW - 22, 34, 0, 182);
             drawBox(ribbon, opt.borderHex, 245, undefined, 0, 8);
-            createLabel(opt.tagText, ribbon, 16, '#09060f', cardW - 26, 28, 0, 0, 'center', true);
+            createLabel(opt.tagText, ribbon, 16, '#ffffff', cardW - 26, 28, 0, 0, 'center', true);
 
             // 圆形星环底座 + 手绘武器原画/词条徽记
             const artRing = createUINode('ArtRing', card, 114, 114, 0, 84);
@@ -87,7 +87,7 @@ export class BattleOverlays {
 
         // 底部功能按钮：刷新卡牌 & 我全都要
         createButton(
-            canRefresh ? '🔄 刷新卡牌' : '已用完刷新',
+            canRefresh ? '🔄 刷新卡牌 (1/1)' : '🔄 已用完 (0/1)',
             panel,
             272,
             64,
@@ -105,7 +105,7 @@ export class BattleOverlays {
         );
 
         createButton(
-            canTakeAll ? '🌟 我全都要！(激励)' : '本局已全拿',
+            canTakeAll ? '🌟 我全都要！(1/1)' : '🌟 本局已全拿 (0/1)',
             panel,
             296,
             64,
@@ -231,6 +231,7 @@ export class BattleOverlays {
         onConsumeGroundLoot?: (groundId: number) => void,
         onPickupBigRed?: (inst: BagItemInstance) => void,
         chapterGoalValue = 0,
+        bonusGold = 0,
     ): Node {
         const modal = createModalBackdrop(parent, 'BagModal');
         let selectedUid: string | null = bag.items.length > 0 ? bag.items[0].uid : null;
@@ -245,29 +246,54 @@ export class BattleOverlays {
         const render = () => {
             contentRoot.removeAllChildren();
 
-            // 标题栏与智能工具栏（大红一键入匣 + 智能换高价 + 一键排序 + 估值预估）
+            // 标题栏与智能工具栏（大红一键入匣含脚下大红 + 智能换高价 + 一键排序 + 估值预估）
             const vb = bag.getValueBreakdown();
+            const nearGroundReds = nearbyGroundLoots.filter(gl => getLootById(gl.lootId).isBigRed);
+            const redActionCount = vb.unprotectedRedCount + nearGroundReds.length;
             createLabel(`🎒 总估值 💰${formatGold(vb.totalVal)}`, contentRoot, 22, '#fde047', 235, 34, -198, 496, 'left', true);
             createButton(
-                vb.unprotectedRedCount > 0 ? `🔴大红入匣(${vb.unprotectedRedCount})` : '🔴大红入匣',
+                redActionCount > 0 ? `🔴大红入匣(${redActionCount})` : '🔴大红入匣',
                 contentRoot,
                 134,
                 36,
                 -4,
                 496,
                 () => {
+                    let groundRedCount = 0;
+                    let bigRedPicked: BagItemInstance | null = null;
+                    for (const gl of nearbyGroundLoots.filter(x => getLootById(x.lootId).isBigRed)) {
+                        const plan = bag.findBestReplacement(gl.lootId);
+                        if (!plan) continue;
+                        const res = bag.placeGroundLootAt(gl.lootId, plan.inSafe, plan.x, plan.y, plan.w, plan.h, false);
+                        if (!res.ok || !res.added) continue;
+                        const idx = nearbyGroundLoots.findIndex(x => x.id === gl.id);
+                        if (idx >= 0) nearbyGroundLoots.splice(idx, 1);
+                        if (onConsumeGroundLoot) onConsumeGroundLoot(gl.id);
+                        for (const did of res.droppedLootIds) {
+                            const dropped = onDropToGround ? onDropToGround(did) : null;
+                            if (dropped) nearbyGroundLoots.push(dropped);
+                        }
+                        groundRedCount++;
+                        bigRedPicked = res.added;
+                    }
                     const r = bag.packBigRedsToSafeBox();
-                    onToast(r.msg);
+                    onToast(
+                        groundRedCount > 0
+                            ? `🔴 已将脚下 ${groundRedCount} 件大红吸入并护入安全魔匣！${r.moved > 0 ? `（另保护包内 ${r.moved} 件）` : ''}`
+                            : r.msg,
+                    );
                     render();
+                    if (bigRedPicked && onPickupBigRed) onPickupBigRed(bigRedPicked);
                 },
-                vb.unprotectedRedCount > 0 ? '#9f1239' : '#1f2937',
-                vb.unprotectedRedCount > 0 ? '#fde047' : '#52525b',
+                redActionCount > 0 ? '#9f1239' : '#1f2937',
+                redActionCount > 0 ? '#fde047' : '#52525b',
                 '#ffffff',
                 15,
             );
             createButton('⚡智能换高价', contentRoot, 122, 36, 128, 496, () => {
                 let swapped = 0;
                 let totalGain = 0;
+                let bigRedPicked: BagItemInstance | null = null;
                 const sorted = nearbyGroundLoots
                     .slice()
                     .sort((a, b) => (getLootById(b.lootId).isBigRed ? 1 : 0) - (getLootById(a.lootId).isBigRed ? 1 : 0) || getLootById(b.lootId).value - getLootById(a.lootId).value);
@@ -286,28 +312,32 @@ export class BattleOverlays {
                     }
                     swapped++;
                     totalGain += plan.netGain;
+                    if (cfg.isBigRed) bigRedPicked = res.added;
                 }
                 if (swapped > 0) {
                     bag.packBigRedsToSafeBox();
                     onToast(`⚡ 智能换装完成：换入 ${swapped} 件，净增估值 +💰${formatGold(totalGain)}！`);
+                    render();
+                    if (bigRedPicked && onPickupBigRed) onPickupBigRed(bigRedPicked);
                 } else {
                     onToast('当前背包估值已优于脚下所有战利品！');
+                    render();
                 }
-                render();
             }, '#0f766e', '#5eead4', '#ecfdf5', 15);
-            createButton('✨排序', contentRoot, 74, 36, 230, 496, () => {
-                bag.autoSortAll();
-                onToast('✨ 安全魔匣与背包已按价值紧凑排序');
+            createButton('✨价值排序', contentRoot, 92, 36, 224, 496, () => {
+                const sr = bag.autoSortAll();
+                onToast(sr.msg);
                 render();
-            }, '#1e293b', '#60a5fa', '#e0f2fe', 15);
+            }, '#1e293b', '#60a5fa', '#e0f2fe', 14);
             createButton('✖', contentRoot, 44, 36, 294, 496, () => {
                 modal.destroy();
                 onClose();
             }, '#450a0a', '#f87171', '#fecaca', 18);
 
             // 详细价值预估条（魔匣保底 / 阵亡风险 / 章节解锁目标进度）
-            const goalPct = chapterGoalValue > 0 ? Math.min(100, Math.round((vb.totalVal / chapterGoalValue) * 100)) : 0;
-            const goalStr = chapterGoalValue > 0 ? (vb.totalVal >= chapterGoalValue ? ` ｜ ✅已达通关估值` : ` ｜ 目标${goalPct}%`) : '';
+            const projected = vb.totalVal + bonusGold;
+            const goalPct = chapterGoalValue > 0 ? Math.min(100, Math.floor((projected / chapterGoalValue) * 100)) : 0;
+            const goalStr = chapterGoalValue > 0 ? (projected >= chapterGoalValue ? ` ｜ 撤离后达标` : ` ｜ 单局带出${goalPct}%`) : '';
             createLabel(
                 `🔒魔匣保底 💰${formatGold(vb.safeVal)} (${vb.usedSafe}/${vb.capSafe}格)  ｜  ⚠️风险 💰${formatGold(vb.riskVal)} (${vb.usedMain}/${vb.capMain}格)${goalStr}`,
                 contentRoot,
@@ -321,9 +351,42 @@ export class BattleOverlays {
                 true,
             );
 
-            // 1. 安全魔匣区域
+            // 1. 安全魔匣区域（若背包/魔匣存在可融合大红，右侧直显【🔥立即融合】快捷入口！）
             const safeHeaderY = 436;
-            createLabel(`🔒 安全魔匣 (${bag.safeCols}×${bag.safeRows} · 拖入不掉)`, contentRoot, 18, '#34d399', 580, 26, -15, safeHeaderY, 'left', true);
+            const fuseReadyItem = bag.items.find(it => {
+                const c = getLootById(it.lootId);
+                return c.isBigRed && c.fuseWeaponId && (c.fuseWeaponId === 'ALL' ? equippedWeaponIds.length > 0 : equippedWeaponIds.indexOf(c.fuseWeaponId) !== -1);
+            });
+            createLabel(`🔒 安全魔匣 (${bag.safeCols}×${bag.safeRows} · 拖入不掉)`, contentRoot, 18, '#34d399', fuseReadyItem ? 390 : 580, 26, fuseReadyItem ? -105 : -15, safeHeaderY, 'left', true);
+            if (fuseReadyItem) {
+                const fc = getLootById(fuseReadyItem.lootId);
+                const fWid = fc.fuseWeaponId === 'ALL' ? equippedWeaponIds[0] : (fc.fuseWeaponId || equippedWeaponIds[0]);
+                const isFConf = confirmFuseUid === fuseReadyItem.uid;
+                createButton(
+                    isFConf ? '⚠️ 确认融合觉醒' : '🔥 大红立即融合',
+                    contentRoot,
+                    188,
+                    28,
+                    205,
+                    safeHeaderY,
+                    () => {
+                        selectedUid = fuseReadyItem.uid;
+                        selectedGroundId = null;
+                        if (!isFConf) {
+                            confirmFuseUid = fuseReadyItem.uid;
+                            onToast(`防误触：再次点击确认吞噬【${fc.name}】觉醒神话武器！`);
+                            render();
+                            return;
+                        }
+                        modal.destroy();
+                        onFuseBigRed(fuseReadyItem, fWid);
+                    },
+                    isFConf ? '#dc2626' : '#9f1239',
+                    '#fde047',
+                    '#ffffff',
+                    14,
+                );
+            }
 
             const safeCell = Math.min(58, Math.floor(540 / Math.max(bag.safeCols, 3)), Math.floor(175 / Math.max(bag.safeRows, 2)));
             const safeOriginX = -((bag.safeCols * safeCell) / 2);
@@ -446,7 +509,7 @@ export class BattleOverlays {
             const groundBox = createUINode('GroundTray', contentRoot, 610, 114, 0, groundTrayCenterY);
             drawBox(groundBox, '#120d1d', 240, '#a17a3b', 2, 12);
             createLabel(
-                `📍 附近地面战利品 (${nearbyGroundLoots.length}件) · 拖入背包替换 / 拖出丢地不消失`,
+                `📍 附近地面战利品 (${nearbyGroundLoots.length}件) · 点击选中拾取/替换，或拖拽入包`,
                 groundBox,
                 16,
                 '#fde047',
@@ -552,31 +615,33 @@ export class BattleOverlays {
                     17,
                 );
 
-                if (sel.w !== sel.h) {
-                    createButton(
-                        '🔄 旋转',
-                        detailBox,
-                        96,
-                        48,
-                        -86,
-                        -46,
-                        () => {
-                            onToast(bag.rotateItem(sel.uid).msg);
-                            render();
-                        },
-                        '#1e293b',
-                        '#60a5fa',
-                        '#e0f2fe',
-                        17,
-                    );
-                }
+                createButton(
+                    '🔄 旋转',
+                    detailBox,
+                    96,
+                    48,
+                    -86,
+                    -46,
+                    () => {
+                        if (sel.w === sel.h) {
+                            onToast('正方形占格物品无需旋转');
+                            return;
+                        }
+                        onToast(bag.rotateItem(sel.uid).msg);
+                        render();
+                    },
+                    sel.w !== sel.h ? '#1e293b' : '#27272a',
+                    sel.w !== sel.h ? '#60a5fa' : '#52525b',
+                    sel.w !== sel.h ? '#e0f2fe' : '#94a3b8',
+                    17,
+                );
 
                 createButton(
                     '📤 丢到地面',
                     detailBox,
                     124,
                     48,
-                    sel.w !== sel.h ? 32 : -62,
+                    32,
                     -46,
                     () => {
                         const rem = bag.removeItem(sel.uid);
@@ -646,12 +711,16 @@ export class BattleOverlays {
                 const rCol = RARITY_COLORS[cfg.rarity];
                 createLabel(`📍地面 [${RARITY_NAMES[cfg.rarity]}] ${cfg.name} (${cfg.w}×${cfg.h})`, detailBox, 22, rCol, 410, 32, -85, 58, 'left', true);
                 createLabel(`💰 ${formatGold(cfg.value)}`, detailBox, 22, '#fde047', 160, 32, 205, 58, 'right', true);
-                createLabel(`${cfg.desc} · 按住上方地面卡片可直接拖入背包格子替换！`, detailBox, 16, '#d4d4d8', 575, 38, 0, 18, 'left');
+                const plan = bag.findBestReplacement(selGround.lootId);
+                const gainTag = plan
+                    ? (plan.direct ? ` (+💰${formatGold(cfg.value)})` : plan.netGain >= 0 ? ` (+💰${formatGold(plan.netGain)})` : ` (-💰${formatGold(-plan.netGain)})`)
+                    : '';
+                createLabel(`${cfg.desc} · 点击下方按钮一键拾取/替换，或按住拖拽入包！`, detailBox, 16, '#d4d4d8', 575, 38, 0, 18, 'left');
 
                 createButton('📥 拾取入包', detailBox, 250, 48, -145, -46, () => {
                     const added = bag.tryAddLoot(selGround.lootId);
                     if (!added) {
-                        onToast('背包已满！请拖入背包格子或点右侧「替换低价品」');
+                        onToast('背包已满！请拖入背包格子或点右侧「一键替换」');
                         return;
                     }
                     const gIdx = nearbyGroundLoots.findIndex(x => x.id === selGround.id);
@@ -668,7 +737,7 @@ export class BattleOverlays {
                     render();
                 }, '#064e3b', '#34d399', '#ecfdf5', 18);
 
-                createButton('🔄 替换低价品', detailBox, 250, 48, 145, -46, () => {
+                createButton(`🔄 一键替换${gainTag}`, detailBox, 250, 48, 145, -46, () => {
                     let best: { inSafe: boolean; x: number; y: number; w: number; h: number; val: number } | null = null;
                     const scan = (inSafe: boolean, w: number, h: number) => {
                         const cols = inSafe ? bag.safeCols : bag.mainCols;

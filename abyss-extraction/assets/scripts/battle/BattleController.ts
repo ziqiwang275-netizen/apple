@@ -21,6 +21,7 @@ import {
     WeaponConfig,
     WeaponSynergyConfig,
     getChapterById,
+    getChapterExclusiveBigReds,
     getChapterLootByRarity,
     getChapterVariant,
     getConsumableById,
@@ -54,7 +55,7 @@ const WEAPON_TAGLINES: Record<string, string> = {
     staff_arcane: '远程高频\n奥术飞弹',
     bow_elf: '超远狙杀\n全殿穿透',
     whip_crimson: '双向横扫\n击退吸血',
-    tome_necro: '双生游魂\n自动追踪',
+    tome_necro: '常驻亡灵\n自主追杀',
     shield_holy: '圣盾环绕\n贴身护体',
     dagger_shadow: '极速飞刃\n25%暴击',
     flask_thunder: '投掷雷池\n持续群伤',
@@ -121,6 +122,8 @@ interface PropEntity {
     dur: number;
     guaranteedFirstRun?: boolean;
     highRed?: boolean;
+    healMax?: number;
+    healLeft?: number;
     sprNode?: Node;
 }
 
@@ -164,7 +167,9 @@ interface EnemyEntity {
     animPhase: number;
     skillCd: number;
     castTimer: number;
-    castKind?: 'shockwave' | 'barrage' | 'summon' | 'blink' | 'explode' | 'breath' | 'frost_nova' | 'holy_wave';
+    castKind?: 'shockwave' | 'barrage' | 'summon' | 'lunge' | 'blink' | 'explode' | 'breath' | 'frost_nova' | 'holy_wave';
+    lungeTimer: number;
+    lungeDir: number;
     slowTimer: number;
     phase: number;
     shield: number;
@@ -399,6 +404,7 @@ export class BattleController extends Component {
     private _enemies: EnemyEntity[] = [];
     private _projectiles: ProjectileEntity[] = [];
     private _enemyProjs: EnemyProjectileEntity[] = [];
+    private _minions: { id: number; slot: number; x: number; y: number; atkCd: number; anim: number; strikeFlash: number; faceDir: number }[] = [];
     private _groundLoots: GroundLootEntity[] = [];
     private _slashes: SlashVfx[] = [];
     private _floats: FloatingText[] = [];
@@ -460,7 +466,7 @@ export class BattleController extends Component {
         const totalGf = Object.values(save.weaponGodForge || {}).reduce((s, v) => s + (v || 0), 0);
         const mainLv = save.weaponLevels[save.mainWeaponId] || 1;
         const blHpMult = bl && bl.bonusKey === 'extract_shield' ? 1.15 : 1.0;
-        this._maxHp = Math.round((1000 + (this._chapter.id - 1) * 160 + (mainLv - 1) * 18 + save.codexUnlocked.length * 45 + totalGf * 40) * (1 + msBonuses.hpPct) * blHpMult);
+        this._maxHp = Math.round((820 + (this._chapter.id - 1) * 125 + (mainLv - 1) * 12 + save.codexUnlocked.length * 32 + totalGf * 28) * (1 + msBonuses.hpPct) * blHpMult);
         this._hp = this._maxHp;
         this._wardMult = 1 + (this._chapter.id - 1) * 0.28;
         this._wardThorns = Math.round(14 * (1 + (this._chapter.id - 1) * 0.35));
@@ -946,7 +952,10 @@ export class BattleController extends Component {
                 return;
             }
             const footTy = Math.floor(this._py / DC_TILE);
-            if (this.isPlat(Math.floor(this._px / DC_TILE), footTy)) {
+            const probes = [0, -10, 10, -18, 18];
+            const hitOff = probes.find(dx => this.isPlat(Math.floor((this._px + dx) / DC_TILE), footTy));
+            if (hitOff !== undefined) {
+                if (hitOff !== 0) this._px += hitOff * 0.45;
                 this._py += 4;
                 this._onGround = false;
                 this._vy = Math.max(this._vy, 110);
@@ -983,8 +992,8 @@ export class BattleController extends Component {
             this.spawnFloatingText(this._px, this._py - 84, '⚡完美闪避·子弹时间!', '#fde047');
         }
         this._dashTimer = isAstral ? 0.30 : 0.26;
-        this._invulnTimer = Math.max(this._invulnTimer, isAstral ? 0.52 : 0.38);
-        this._dashCd = this._dashCdBase;
+        this._invulnTimer = Math.max(this._invulnTimer, isAstral ? 0.50 : 0.38);
+        this._dashCd = Math.max(0.45, this._dashCdBase - (threat ? 0.45 : 0));
         this._vy = Math.min(this._vy, 0);
         if (isShadow) {
             const extShadow = !!this._blCards['blc_shadow_1'];
@@ -1562,7 +1571,8 @@ export class BattleController extends Component {
                 this.refreshHud();
             },
             inst => this.onPickupBigRed(inst),
-            this._chapter.unlockGoalValue,
+            this._chapter.conquestGoldGoal,
+            this._bonusGold,
         );
     }
 
@@ -1699,13 +1709,13 @@ export class BattleController extends Component {
         const icons = ['🌑', '⚠️', '🔥', '🔴'];
         return {
             p, stage, name: names[stage - 1], icon: icons[stage - 1],
-            hpScale: 0.90 + p * 1.35 + p * p * 0.85,
-            dmgScale: 0.95 + p * 0.70,
-            spdScale: 0.98 + p * 0.34,
-            spawnCd: Math.max(2.8, 5.8 - p * 3.0),
-            nearCap: Math.round(5 + p * 6),
-            maxMob: Math.round(24 + this._chapter.id + p * 12),
-            eliteRate: 0.12 + p * 0.28,
+            hpScale: 0.95 + p * 1.55 + p * p * 1.05,
+            dmgScale: 1.00 + p * 0.85,
+            spdScale: 1.04 + p * 0.40,
+            spawnCd: Math.max(2.2, 5.2 - p * 3.0),
+            nearCap: Math.round(5 + p * 7),
+            maxMob: Math.round(25 + this._chapter.id + p * 13),
+            eliteRate: 0.16 + p * 0.34,
         };
     }
 
@@ -1994,8 +2004,42 @@ export class BattleController extends Component {
             this._shakeTimer = 0.22;
         };
 
+        const gateIdx = this._extractGates.findIndex(g => Math.abs(this._px - g.x) < 58 && Math.abs(this._py - g.y) <= 36);
+        const nearGate = gateIdx >= 0 ? this._extractGates[gateIdx] : null;
+        const startGateAmbush = (idx: number, gate: BiomeExtractGate) => {
+            const baseDur = Math.min(14, Math.max(9, 9 + Math.floor(this._chapter.id * 0.6) + (carry.count > 1 ? 1 : 0)));
+            const effDur = Math.max(6.5, baseDur / this._extractSpeedMult);
+            this._ambush = {
+                active: true,
+                gateIdx: idx,
+                gateX: gate.x,
+                gateY: gate.y,
+                gateName: gate.name,
+                duration: effDur,
+                wavesSpawned: 0,
+                clearedGateIdxs: this._ambush.clearedGateIdxs,
+            };
+            this._extractProgress = 0.05;
+            this._shakeTimer = 0.42;
+            this._slashes.push({ x: gate.x, y: gate.y - 36, radius: 140, dir: 1, full: true, colorHex: '#ff3352', life: 0.5, maxLife: 0.5 });
+            this._onToast(`🚨 携红引爆星门共鸣！死守【${gate.name}】${effDur.toFixed(1)} 秒抵御深渊伏击！`);
+        };
+
+        // 若已触发一处星门后改去其他任意撤离点，立刻解除原星门锁定并无缝切换至当前星门！
+        if (this._ambush.active && nearGate && gateIdx !== this._ambush.gateIdx && this._gateCharged && this._bag.items.length > 0) {
+            if (carry.count > 0 && this._ambush.clearedGateIdxs.indexOf(gateIdx) === -1) {
+                startGateAmbush(gateIdx, nearGate);
+            } else {
+                this._ambush.active = false;
+                this._ambush.gateIdx = -1;
+                this._extractProgress = 0;
+                this._onToast(`🌌 已切换至【${nearGate.name}】开启撤离读条！`);
+            }
+        }
+
         if (this._ambush.active) {
-            const inZone = Math.hypot(this._px - this._ambush.gateX, this._py - this._ambush.gateY) <= 122;
+            const distToAmbush = Math.hypot(this._px - this._ambush.gateX, this._py - this._ambush.gateY);
+            const inZone = distToAmbush <= 122;
             if (inZone) {
                 this._extractProgress += dt;
                 const ratio = this._extractProgress / this._ambush.duration;
@@ -2011,11 +2055,15 @@ export class BattleController extends Component {
                     return;
                 }
             } else {
-                this._extractProgress = Math.max(0, this._extractProgress - dt * 0.35);
+                this._extractProgress = Math.max(0, this._extractProgress - dt * 0.45);
+                if (this._extractProgress <= 0 && distToAmbush > 220) {
+                    const prevName = this._ambush.gateName;
+                    this._ambush.active = false;
+                    this._ambush.gateIdx = -1;
+                    this._onToast(`🌌 已脱离【${prevName}】撤离防区，全图任意星门均可重新撤离！`);
+                }
             }
         } else {
-            const gateIdx = this._extractGates.findIndex(g => Math.hypot(this._px - g.x, this._py - g.y) < 68);
-            const nearGate = gateIdx >= 0 ? this._extractGates[gateIdx] : null;
             if (nearGate && !this._gateCharged) {
                 this._extractProgress = 0;
                 if (this._gateHintCd <= 0) {
@@ -2024,22 +2072,7 @@ export class BattleController extends Component {
                 }
             } else if (nearGate && this._bag.items.length > 0) {
                 if (carry.count > 0 && this._ambush.clearedGateIdxs.indexOf(gateIdx) === -1) {
-                    const baseDur = Math.min(14, Math.max(9, 9 + Math.floor(this._chapter.id * 0.6) + (carry.count > 1 ? 1 : 0)));
-                    const effDur = Math.max(6.5, baseDur / this._extractSpeedMult);
-                    this._ambush = {
-                        active: true,
-                        gateIdx,
-                        gateX: nearGate.x,
-                        gateY: nearGate.y,
-                        gateName: nearGate.name,
-                        duration: effDur,
-                        wavesSpawned: 0,
-                        clearedGateIdxs: this._ambush.clearedGateIdxs,
-                    };
-                    this._extractProgress = 0.05;
-                    this._shakeTimer = 0.42;
-                    this._slashes.push({ x: nearGate.x, y: nearGate.y - 36, radius: 140, dir: 1, full: true, colorHex: '#ff3352', life: 0.5, maxLife: 0.5 });
-                    this._onToast(`🚨 携红引爆星门共鸣！死守【${nearGate.name}】${effDur.toFixed(1)} 秒抵御深渊伏击！`);
+                    startGateAmbush(gateIdx, nearGate);
                 } else {
                     const need = this._chapter.extractSec / this._extractSpeedMult;
                     this._extractProgress += dt;
@@ -2057,7 +2090,7 @@ export class BattleController extends Component {
     }
 
     private updateTraps(dt: number): void {
-        const trapScale = 1 + (this._chapter.id - 1) * 0.16;
+        const trapScale = 1 + (this._chapter.id - 1) * 0.22;
         for (const tr of this._traps) {
             if (tr.kind === 'dragon_vent') {
                 tr.phase = (tr.phase + dt) % tr.cycle;
@@ -2187,7 +2220,22 @@ export class BattleController extends Component {
                 }
                 continue;
             }
-            const allowPierce = rw.cfg.attackType === 'pierce_arrow' || rw.cfg.attackType === 'summon_skull' || rw.isSuper;
+            if (rw.cfg.attackType === 'summon_skull') {
+                const cap = 2 + rw.extraCount + (rw.isSuper ? 1 : 0) + (rw.isMythicAwakened ? 1 : 0);
+                if (this._minions.length < cap) {
+                    rw.timer = rw.cfg.cooldown * 0.75;
+                    const slot = this._minions.length;
+                    this._minions.push({
+                        id: this._nextId++, slot,
+                        x: this._px - this._faceDir * 24 + (Math.random() - 0.5) * 28,
+                        y: this._py - 42 + (Math.random() - 0.5) * 18,
+                        atkCd: 0.2, anim: Math.random() * 6, strikeFlash: 0, faceDir: this._faceDir,
+                    });
+                    this._slashes.push({ x: this._px, y: this._py - 36, radius: 46, dir: 1, full: true, colorHex: rw.isMythicAwakened ? '#ff3b4e' : '#a78bfa', life: 0.25, maxLife: 0.25 });
+                }
+                continue;
+            }
+            const allowPierce = rw.cfg.attackType === 'pierce_arrow' || rw.isSuper;
             const isMelee = rw.cfg.attackType === 'flame_cleave' || rw.cfg.attackType === 'whip_arc';
             let best: EnemyEntity | null = null;
             let bd = isMelee ? rng + 12 : rng;
@@ -2266,14 +2314,6 @@ export class BattleController extends Component {
                 for (let i = 0; i < shots; i++) {
                     this._projectiles.push({ x: best.x + (Math.random() - 0.5) * 34, y: best.y - 8, vx: 0, vy: 0, damage: dmg * 0.42, radius: 66 * rw.rangeMult, life: 1.65, tickAcc: 0, colorHex: rw.isMythicAwakened ? '#fde047' : '#38bdf8', pierce: 99, isPool: true, srcTag: rw.isMythicAwakened ? 'mythic_flask' : '', hitIds: [] });
                 }
-            } else if (rw.cfg.attackType === 'summon_skull') {
-                const skullCnt = 2 + rw.extraCount + (rw.isMythicAwakened ? 1 : 0);
-                const synBlood = this.hasSynergy('syn_blood_legion');
-                for (let i = 0; i < skullCnt; i++) {
-                    const ang = Math.atan2(uy, ux) + (i - (skullCnt - 1) / 2) * 0.16;
-                    const spdP = (340 + i * 18) * (synBlood ? 1.25 : 1);
-                    this._projectiles.push({ x: this._px + ux * 14, y: this._py - 28 + uy * 14, vx: Math.cos(ang) * spdP, vy: Math.sin(ang) * spdP, damage: Math.round(dmg * (synBlood ? 1.35 : 1)), radius: rw.isMythicAwakened ? 12 : 9, life: 0.85, colorHex: synBlood ? '#f43f5e' : rw.isMythicAwakened ? '#ff3b4e' : rw.cfg.colorHex, pierce: rw.isSuper ? 4 : 2, homing: true, ghostWall: true, hitIds: [] });
-                }
             } else {
                 const spdP = rw.cfg.attackType === 'pierce_arrow' ? 560 : 460;
                 for (let i = 0; i < shots; i++) {
@@ -2291,6 +2331,64 @@ export class BattleController extends Component {
                         venomSplit: rw.id === 'bow_elf' && this.hasSynergy('syn_venom_rain'),
                         hitIds: [],
                     });
+                }
+            }
+        }
+        // 常驻亡灵大军（死灵魔典）AI：持续在场自主索敌追杀，无敌怪时环绕守护主角！
+        const necroW = this._weapons.find(w => w.cfg.attackType === 'summon_skull');
+        if (necroW && this._minions.length > 0) {
+            const synBlood = this.hasSynergy('syn_blood_legion');
+            const eclipseBoost = this._biomeEventKind === 'blood_eclipse' ? 1.25 : 1;
+            const mDmg = Math.round(necroW.cfg.baseDamage * necroW.damageMult * 0.65 * (this._curseBuffTimer > 0 ? 1.22 : 1) * eclipseBoost * globalDmgMult * (synBlood ? 1.35 : 1));
+            const mCol = synBlood ? '#f43f5e' : necroW.isMythicAwakened ? '#ff3b4e' : necroW.cfg.colorHex;
+            const mSpd = (necroW.isMythicAwakened ? 290 : 255) * (synBlood ? 1.22 : 1);
+            const mAtkInt = Math.max(0.32, (0.72 / Math.max(0.5, necroW.speedMult)) * (synBlood ? 0.80 : 1));
+            for (let mi = 0; mi < this._minions.length; mi++) {
+                const m = this._minions[mi];
+                m.anim += dt * 5;
+                if (m.atkCd > 0) m.atkCd -= dt;
+                if (m.strikeFlash > 0) m.strikeFlash -= dt;
+                if (Math.hypot(m.x - this._px, m.y - (this._py - 28)) > 520) {
+                    m.x = this._px - this._faceDir * 28 + (Math.random() - 0.5) * 32;
+                    m.y = this._py - 42 + (Math.random() - 0.5) * 20;
+                }
+                let tgt: EnemyEntity | null = null;
+                let bestD = 380;
+                for (const e of this._enemies) {
+                    if (!this.isInBattleView(e.x, e.y - 24, 40)) continue;
+                    const dP = Math.hypot(e.x - this._px, (e.y - 24) - (this._py - 24));
+                    const dM = Math.hypot(e.x - m.x, (e.y - 24) - m.y);
+                    if (dP < 420 && dM < bestD) { bestD = dM; tgt = e; }
+                }
+                if (tgt) {
+                    const dx = tgt.x - m.x;
+                    const dy = (tgt.y - 26) - m.y;
+                    const dd = Math.max(1, Math.hypot(dx, dy));
+                    if (Math.abs(dx) > 4) m.faceDir = dx >= 0 ? 1 : -1;
+                    if (dd > tgt.size + 14) {
+                        m.x += (dx / dd) * mSpd * dt;
+                        m.y += (dy / dd) * mSpd * dt;
+                    }
+                    if (dd <= tgt.size + 30 && m.atkCd <= 0) {
+                        m.atkCd = mAtkInt;
+                        m.strikeFlash = 0.22;
+                        this.damageEnemy(tgt, mDmg, mCol, 'necro_minion', m.x);
+                        this._slashes.push({ x: tgt.x, y: tgt.y - 24, radius: necroW.isMythicAwakened ? 54 : 30, dir: m.faceDir, full: necroW.isMythicAwakened, colorHex: mCol, life: 0.18, maxLife: 0.18 });
+                        if (necroW.isMythicAwakened) {
+                            for (const o of [...this._enemies]) {
+                                if (o.id !== tgt.id && Math.hypot(o.x - tgt.x, o.y - tgt.y) < 56) {
+                                    this.damageEnemy(o, Math.round(mDmg * 0.65), mCol, 'necro_minion', m.x);
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    const ang = this._orbitAngle * 0.75 + mi * ((Math.PI * 2) / Math.max(1, this._minions.length));
+                    const hx = this._px - this._faceDir * 26 + Math.cos(ang) * 34;
+                    const hy = this._py - 44 + Math.sin(ang * 1.3) * 14;
+                    m.x += (hx - m.x) * Math.min(1, dt * 6);
+                    m.y += (hy - m.y) * Math.min(1, dt * 6);
+                    m.faceDir = this._faceDir;
                 }
             }
         }
@@ -2479,24 +2577,43 @@ export class BattleController extends Component {
                 continue;
             }
             const dist = Math.hypot(this._px - e.x, this._py - e.y);
-            if (dist > 640 && e.kind !== 'hunter') continue;
+            if (dist > (e.kind === 'boss' ? 980 : 640) && e.kind !== 'hunter') continue;
             if (this._stealthTimer <= 0 && Math.abs(this._px - e.x) > 8) e.faceDir = this._px >= e.x ? 1 : -1;
 
-            // Boss P1/P2 多技能状态机（震荡波 / 扇形弹幕 / P2 召仆 + 魔能护盾）
+            // Boss P1/P2 多技能状态机（震荡波 / 3→5→7连扇形弹幕 / 血月突袭 / P2 召仆 + 魔能护盾）
             if (e.kind === 'boss') {
+                if (e.lungeTimer > 0) {
+                    e.lungeTimer -= dt;
+                    const lSpd = e.phase >= 2 ? 780 : 660;
+                    this.moveEntityX(e, e.lungeDir * lSpd * dt, e.size * 0.7, 44, true);
+                    e.vy = Math.min(700, e.vy + GRAV * dt);
+                    this.moveEntityY(e, e.vy * dt, e.size * 0.7, 44, false);
+                    if (Math.hypot(this._px - e.x, (this._py - 24) - (e.y - 24)) < e.size + 22) {
+                        this.damagePlayer(Math.round(e.damage * (e.phase >= 2 ? 1.34 : 1.22)), `${e.name}·血月突袭`);
+                        if (this._ended) return;
+                    }
+                    continue;
+                }
                 if (e.castTimer > 0) {
                     e.castTimer -= dt;
                     if (e.castTimer <= 0) {
                         const isP2 = e.phase >= 2;
-                        e.skillCd = isP2 ? 3.9 : 5.2;
-                        if (e.castKind === 'barrage') {
-                            const cnt = isP2 ? 5 : 3;
+                        e.skillCd = isP2 ? Math.max(2.2, 3.0 - this._chapter.id * 0.05) : Math.max(3.0, 4.1 - this._chapter.id * 0.06);
+                        if (e.castKind === 'lunge') {
+                            e.lungeDir = this._px >= e.x ? 1 : -1;
+                            e.faceDir = e.lungeDir;
+                            e.lungeTimer = isP2 ? 0.34 : 0.30;
+                            this._slashes.push({ x: e.x, y: e.y - 36, radius: 125, dir: e.lungeDir, full: false, colorHex: '#ff2a4b', life: 0.35, maxLife: 0.35 });
+                            this._shakeTimer = 0.24;
+                        } else if (e.castKind === 'barrage') {
+                            const cnt = isP2 ? (this._chapter.id >= 7 ? 7 : 5) : 3;
                             const baseAng = Math.atan2((this._py - 26) - (e.y - 38), this._px - e.x);
+                            const projSpd = isP2 ? 330 : 285;
                             for (let b = 0; b < cnt; b++) {
-                                const ang = baseAng + (b - (cnt - 1) / 2) * (isP2 ? 0.22 : 0.26);
+                                const ang = baseAng + (b - (cnt - 1) / 2) * (isP2 ? 0.19 : 0.24);
                                 this._enemyProjs.push({
-                                    x: e.x, y: e.y - 38, vx: Math.cos(ang) * (isP2 ? 290 : 255), vy: Math.sin(ang) * (isP2 ? 290 : 255),
-                                    damage: Math.round(e.damage * (isP2 ? 0.84 : 0.76)), radius: 9, life: 2.3,
+                                    x: e.x, y: e.y - 38, vx: Math.cos(ang) * projSpd, vy: Math.sin(ang) * projSpd,
+                                    damage: Math.round(e.damage * (isP2 ? 0.88 : 0.80)), radius: 9, life: 2.4,
                                     colorHex: isP2 ? '#ff3b4e' : '#e879f9', srcName: `${e.name}·魔能弹幕`,
                                 });
                             }
@@ -2510,30 +2627,35 @@ export class BattleController extends Component {
                             this._slashes.push({ x: e.x, y: e.y - 30, radius: 150, dir: 1, full: true, colorHex: '#c084fc', life: 0.4, maxLife: 0.4 });
                             this._onToast(`🔥 【${e.name}】召唤了本章专属魔仆助战！`);
                         } else {
-                            const rad = isP2 ? 285 : 260;
+                            const rad = isP2 ? 305 : 275;
                             this._shakeTimer = 0.35;
                             this._slashes.push({ x: e.x, y: e.y - 26, radius: rad, dir: 1, full: true, colorHex: '#ff2a4b', life: 0.42, maxLife: 0.42 });
                             if (Math.abs(this._px - e.x) < rad && Math.abs(this._py - e.y) < 58) {
-                                this.damagePlayer(Math.round(e.damage * (isP2 ? 1.32 : 1.25)), `${e.name}·深渊震荡波`);
+                                this.damagePlayer(Math.round(e.damage * (isP2 ? 1.38 : 1.28)), `${e.name}·深渊震荡波`);
                             }
                         }
                     }
                     continue;
                 } else if (this._stealthTimer <= 0) {
                     e.skillCd -= dt;
-                    if (e.skillCd <= 0 && dist < 380) {
+                    if (e.skillCd <= 0 && dist < 540) {
                         const isP2 = e.phase >= 2;
-                        if (isP2 && e.summonCount < 2 && this._enemies.length < wv.maxMob - 1 && Math.random() < 0.35) {
+                        if (isP2 && e.summonCount < 2 && this._enemies.length < wv.maxMob - 1 && Math.random() < 0.32) {
                             e.castKind = 'summon';
-                            e.castTimer = 0.9;
-                            this.spawnFloatingText(e.x, e.y - 108, '👹深渊召仆!', '#e879f9');
-                        } else if (dist > 175 && Math.random() < 0.58) {
-                            e.castKind = 'barrage';
                             e.castTimer = 0.85;
-                            this.spawnFloatingText(e.x, e.y - 108, isP2 ? '🔥五连魔能弹幕!' : '🔮魔能弹幕!', '#ff8095');
+                            this.spawnFloatingText(e.x, e.y - 108, '👹深渊召仆!', '#e879f9');
+                        } else if (dist >= 180 && dist <= 480 && Math.random() < (isP2 ? 0.42 : 0.32)) {
+                            e.castKind = 'lunge';
+                            e.castTimer = isP2 ? 0.60 : 0.72;
+                            e.faceDir = this._px >= e.x ? 1 : -1;
+                            this.spawnFloatingText(e.x, e.y - 108, '⚡血月突袭!跳/翻滚躲避', '#ff3b4e');
+                        } else if (dist > 290 || (dist > 175 && Math.random() < 0.58)) {
+                            e.castKind = 'barrage';
+                            e.castTimer = isP2 ? 0.72 : 0.82;
+                            this.spawnFloatingText(e.x, e.y - 108, isP2 ? (this._chapter.id >= 7 ? '🔥七连魔能弹幕!' : '🔥五连魔能弹幕!') : '🔮魔能弹幕!', '#ff8095');
                         } else {
                             e.castKind = 'shockwave';
-                            e.castTimer = isP2 ? 1.15 : 1.35;
+                            e.castTimer = isP2 ? 0.90 : 1.12;
                             this.spawnFloatingText(e.x, e.y - 108, '⚠️震荡波!跳跃/翻滚躲避', '#fde047');
                         }
                         continue;
@@ -2687,7 +2809,17 @@ export class BattleController extends Component {
             if (pr.opened) continue;
             const pd = Math.hypot(pr.x - this._px, pr.y - this._py);
             if (pr.kind === 'moon_spring') {
-                if (pd < 52 && this._hp < this._maxHp) this._hp = Math.min(this._maxHp, this._hp + 34 * dt);
+                if (pr.healMax === undefined) { pr.healMax = Math.round(this._maxHp * 0.65); pr.healLeft = pr.healMax; }
+                if (pd < 52 && this._hp < this._maxHp && (pr.healLeft || 0) > 0) {
+                    const gain = Math.min(34 * dt, this._maxHp - this._hp, pr.healLeft || 0);
+                    this._hp += gain;
+                    pr.healLeft = Math.max(0, (pr.healLeft || 0) - gain);
+                    if (pr.healLeft <= 0) {
+                        pr.opened = true;
+                        if (pr.sprNode && pr.sprNode.isValid) pr.sprNode.active = false;
+                        this._onToast('💧 【精灵月光泉】灵泉已枯竭！');
+                    }
+                }
                 continue;
             }
             if (pr.kind === 'blood_altar' || pr.kind === 'abyss_obelisk' || pr.kind === 'blood_seal' || pr.kind === 'trial_monolith') continue;
@@ -2789,14 +2921,14 @@ export class BattleController extends Component {
 
     private spawnEnemyAt(kind: EnemyEntity['kind'], x: number, y: number): void {
         const wv = this.getTimeWaveInfo();
-        const m = this._chapter.monsterMult * (this._isNightmare ? 1.65 : 1) * (this._isCoopPreview ? 1.32 : 1);
-        const dm = (this._chapter.monsterDmgMult || Math.sqrt(this._chapter.monsterMult)) * (this._isNightmare ? 1.28 : 1) * (this._isCoopPreview ? 1.12 : 1);
-        const hpW = kind === 'boss' || kind === 'hunter' ? 0.92 + wv.p * 0.26 : wv.hpScale;
-        const dmgW = kind === 'boss' || kind === 'hunter' ? 0.92 + wv.p * 0.24 : wv.dmgScale;
-        let hp = 122 * m * hpW;
-        let speed = 70 * wv.spdScale;
-        let dmg = 68 * dm * dmgW;
-        let wardDmg = Math.round(28 * (0.85 + wv.p * 0.55));
+        const m = this._chapter.monsterMult * (this._isNightmare ? 1.80 : 1) * (this._isCoopPreview ? 1.32 : 1);
+        const dm = (this._chapter.monsterDmgMult || Math.sqrt(this._chapter.monsterMult)) * (this._isNightmare ? 1.40 : 1) * (this._isCoopPreview ? 1.12 : 1);
+        const hpW = kind === 'boss' || kind === 'hunter' ? 0.96 + wv.p * 0.30 : wv.hpScale;
+        const dmgW = kind === 'boss' || kind === 'hunter' ? 0.98 + wv.p * 0.28 : wv.dmgScale;
+        let hp = 128 * m * hpW;
+        let speed = 78 * wv.spdScale;
+        let dmg = 78 * dm * dmgW;
+        let wardDmg = Math.round(32 * (0.90 + wv.p * 0.60));
         let name = '深渊魔怪';
         let col = '#8d8aa6';
         let size = 18;
@@ -2805,31 +2937,31 @@ export class BattleController extends Component {
         let sprW = 64;
         let sprH = 74;
         let variantId: string | undefined;
-        let skillCd = kind === 'boss' ? 4.2 : 999;
+        let skillCd = kind === 'boss' ? 3.2 : 999;
 
         if (kind === 'variant') {
             const v = getChapterVariant(this._chapter.id);
             variantId = v.id;
-            hp = 122 * m * hpW * v.hpMult;
-            speed = 70 * wv.spdScale * v.spdMult;
-            dmg = 68 * dm * dmgW * v.dmgMult;
-            wardDmg = Math.round(34 * (0.85 + wv.p * 0.55));
+            hp = 128 * m * hpW * v.hpMult;
+            speed = 78 * wv.spdScale * v.spdMult;
+            dmg = 78 * dm * dmgW * v.dmgMult;
+            wardDmg = Math.round(38 * (0.90 + wv.p * 0.60));
             name = `${v.badge}${v.name}`;
             col = v.colorHex;
             size = 20;
             flying = v.flying;
-            skillCd = v.skillCd * (0.65 + Math.random() * 0.4);
+            skillCd = v.skillCd * (0.58 + Math.random() * 0.35);
             sprKey = v.flying ? 'enemy_elite' : 'enemy_normal';
             sprW = 72; sprH = 82;
         } else if (kind === 'elite') {
-            hp = 460 * m * hpW; speed = 76 * wv.spdScale; dmg = 98 * dm * dmgW; wardDmg = Math.round(52 * (0.85 + wv.p * 0.55));
+            hp = 500 * m * hpW; speed = 86 * wv.spdScale; dmg = 112 * dm * dmgW; wardDmg = Math.round(58 * (0.90 + wv.p * 0.60));
             name = '石像鬼守卫'; col = '#9c6cd9'; size = 24; flying = true; sprKey = 'enemy_elite'; sprW = 86; sprH = 98;
         } else if (kind === 'hunter') {
-            hp = 780 * m * hpW; speed = 96 * wv.spdScale; dmg = 118 * dm * dmgW; wardDmg = 72;
+            hp = 860 * m * hpW; speed = 108 * wv.spdScale; dmg = 136 * dm * dmgW; wardDmg = 82;
             name = '堕落猎人'; col = '#d92b4b'; size = 22; sprKey = 'enemy_hunter'; sprW = 80; sprH = 96;
         } else if (kind === 'boss') {
-            hp = this._chapter.bossHp * (this._isNightmare ? 1.65 : 1) * (this._isCoopPreview ? 1.25 : 1) * hpW;
-            speed = 72 * Math.min(1.22, wv.spdScale); dmg = 142 * dm * dmgW; wardDmg = 105;
+            hp = this._chapter.bossHp * (this._isNightmare ? 1.80 : 1) * (this._isCoopPreview ? 1.28 : 1) * hpW;
+            speed = 88 * Math.min(1.24, wv.spdScale); dmg = 165 * dm * dmgW; wardDmg = 120;
             name = this._chapter.bossName; col = '#e07a32'; size = 32; sprKey = 'enemy_boss'; sprW = 132; sprH = 142;
         }
 
@@ -2838,7 +2970,7 @@ export class BattleController extends Component {
             id: this._nextId++, kind, variantId, name, x, y, vx: 0, vy: 0, onGround: false, flying,
             hp, maxHp: hp, speed, size, damage: dmg, wardDamage: wardDmg, colorHex: col, faceDir: -1,
             hitFlash: 0, hitWardCd: 0, jumpCd: 0, animPhase: Math.random() * 6,
-            skillCd, castTimer: 0, slowTimer: 0, phase: 1, shield: 0, maxShield: 0, stunTimer: 0, phaseTransTimer: 0, summonCount: 0, sprNode,
+            skillCd, castTimer: 0, lungeTimer: 0, lungeDir: 1, slowTimer: 0, phase: 1, shield: 0, maxShield: 0, stunTimer: 0, phaseTransTimer: 0, summonCount: 0, sprNode,
         });
     }
 
@@ -2870,7 +3002,7 @@ export class BattleController extends Component {
         }
         const taken = isCursed ? this._maxHp * 9 : dmg * carry.dmgMult * (this._extractProgress > 0 && bl && bl.bonusKey === 'extract_shield' ? 0.70 : 1);
         this._hp -= taken;
-        this._invulnTimer = 0.60;
+        this._invulnTimer = 0.48;
         this._shakeTimer = isCursed ? 0.42 : 0.18;
         this.spawnFloatingText(this._px, this._py - 60, isCursed ? '☠️血咒致命!' : `-${Math.round(taken)}`, '#ff4d6d');
 
@@ -2943,19 +3075,20 @@ export class BattleController extends Component {
         e.hitFlash = 0.12;
         if (Math.random() < 0.55 || isCritHit) this.spawnFloatingText(e.x, e.y - 54, `${isCritHit ? '💥' : ''}${Math.round(finalDmg)}${e.stunTimer > 0 || isCritHit ? '!' : ''}`, isCritHit || e.stunTimer > 0 ? '#fde047' : colHex);
 
-        // Boss 血量跌破 50% 触发 P2 狂暴转阶段 + 展开魔能护盾！
-        if (e.kind === 'boss' && e.phase === 1 && e.hp > 0 && e.hp <= e.maxHp * 0.50) {
+        // Boss 血量跌破 55% 触发 P2 狂暴转阶段 + 展开厚重魔能护盾！
+        if (e.kind === 'boss' && e.phase === 1 && e.hp > 0 && e.hp <= e.maxHp * 0.55) {
             e.phase = 2;
-            e.phaseTransTimer = 1.2;
+            e.phaseTransTimer = 1.1;
             e.castTimer = 0;
-            e.skillCd = 2.4;
-            e.maxShield = Math.round(e.maxHp * 0.22);
+            e.lungeTimer = 0;
+            e.skillCd = 1.8;
+            e.maxShield = Math.round(e.maxHp * 0.28);
             e.shield = e.maxShield;
-            e.speed *= 1.18;
+            e.speed *= 1.22;
             this._shakeTimer = 0.48;
             this._slashes.push({ x: e.x, y: e.y - 36, radius: 240, dir: 1, full: true, colorHex: '#ff2a4b', life: 0.55, maxLife: 0.55 });
-            this.spawnFloatingText(e.x, e.y - 110, '🔥 P2狂暴 · 魔盾展开!', '#ff3b4e');
-            this._onToast(`🔥 【${e.name}】血量跌破 50%！进入 P2 狂暴形态并展开魔能护盾！`);
+            this.spawnFloatingText(e.x, e.y - 110, '🔥 P2狂暴 · 厚盾展开!', '#ff3b4e');
+            this._onToast(`🔥 【${e.name}】血量跌破 55%！进入 P2 狂暴形态并展开强力魔能护盾！`);
             return;
         }
 
@@ -3057,7 +3190,7 @@ export class BattleController extends Component {
             }
             if (e.kind === 'boss') {
                 this._bossKilled = true;
-                const bossRedRate = (0.12 + this._chapter.id * 0.018) * (this._isNightmare ? 1.35 : 1) * (this._isCoopPreview ? 1.15 : 1) * (1 + this._codexRedRatePct);
+                const bossRedRate = (0.14 + this._chapter.id * 0.018) * (this._isNightmare ? 1.38 : 1) * (this._isCoopPreview ? 1.15 : 1) * (1 + this._codexRedRatePct);
                 if (Math.random() < bossRedRate) {
                     this._onToast(`🏆 斩杀顶域 Boss【${e.name}】！惊爆本章独占大红！`);
                     this.dropLoot(e.x, e.y, this.pickChapterBigRed());
@@ -3091,8 +3224,8 @@ export class BattleController extends Component {
     }
 
     private pickChapterBigRed(): string {
-        const list = this._chapter.exclusiveBigRedIds;
-        return list[Math.floor(Math.random() * list.length)];
+        const pool = getChapterExclusiveBigReds(this._chapter.id);
+        return pool[Math.floor(Math.random() * pool.length)].id;
     }
 
     private rollRegularLoot(high: boolean, coffin = false, depth = 3): string {
@@ -3157,7 +3290,7 @@ export class BattleController extends Component {
             const rw = rm.tw * DC_TILE;
             const rh = rm.th * DC_TILE;
             if (x0 + rw < -400 || x0 > 400 || yBot + rh < -680 || yBot > 680) continue;
-            g.fillColor = hexColor(rm.role === 'vault' ? '#2c0a16' : rm.role === 'boss' ? '#24101d' : this._chapter.bgHex, 255);
+            g.fillColor = hexColor(rm.role === 'vault' ? '#2c0a16' : rm.role === 'boss' ? '#24101d' : rm.role === 'arena' ? '#261224' : this._chapter.bgHex, 255);
             g.rect(x0, yBot, rw, rh);
             g.fill();
         }
@@ -3381,6 +3514,16 @@ export class BattleController extends Component {
                 fx.fillColor = hexColor('#f59e0b', 180);
                 fx.rect(sx + e.faceDir * 22 - 4, sy + 12, 8, 44); fx.fill();
             }
+            if (e.kind === 'boss' && e.castTimer > 0 && e.castKind === 'shockwave') {
+                const rad = e.phase >= 2 ? 305 : 275;
+                fx.fillColor = hexColor('#ff2a4b', 85); fx.rect(sx - rad, sy, rad * 2, 54); fx.fill();
+                fx.strokeColor = hexColor('#fde047', 230); fx.lineWidth = 2.2; fx.rect(sx - rad, sy, rad * 2, 54); fx.stroke();
+            } else if (e.kind === 'boss' && e.castTimer > 0 && e.castKind === 'lunge') {
+                const laneW = 260;
+                const lx = e.faceDir >= 0 ? sx : sx - laneW;
+                fx.fillColor = hexColor('#ff2a4b', 95); fx.rect(lx, sy, laneW, 58); fx.fill();
+                fx.strokeColor = hexColor('#ff3b4e', 240); fx.lineWidth = 2.4; fx.rect(lx, sy, laneW, 58); fx.stroke();
+            }
             if (e.castKind === 'explode' && e.castTimer > 0) {
                 fx.strokeColor = hexColor('#ff3b4e', 235); fx.lineWidth = 2.5;
                 fx.circle(sx, sy + 26, 95); fx.stroke();
@@ -3398,6 +3541,22 @@ export class BattleController extends Component {
             fx.fillColor = hexColor('#e62e49', 255); fx.rect(sx - bw / 2, sy + halfH * 2 + 6, bw * Math.max(0, e.hp / e.maxHp), 6); fx.fill();
             if (e.shield > 0 && e.maxShield > 0) {
                 fx.fillColor = hexColor('#38bdf8', 255); fx.rect(sx - bw / 2, sy + halfH * 2 + 13, bw * Math.max(0, e.shield / e.maxShield), 4); fx.fill();
+            }
+        }
+
+        // 常驻亡灵大军（死灵魔典）渲染
+        if (this._minions.length > 0) {
+            const necroW = this._weapons.find(w => w.cfg.attackType === 'summon_skull');
+            const synBlood = this.hasSynergy('syn_blood_legion');
+            const isMyth = !!(necroW && necroW.isMythicAwakened);
+            const mCol = synBlood ? '#f43f5e' : isMyth ? '#ff3b4e' : '#a78bfa';
+            const rad = isMyth ? 13 : 10;
+            for (const m of this._minions) {
+                const mx = toSX(m.x);
+                const my = toSY(m.y) + Math.sin(m.anim) * 4;
+                fx.fillColor = hexColor(mCol, 110); fx.circle(mx, my, rad + 5); fx.fill();
+                fx.fillColor = hexColor('#140b24', 240); fx.circle(mx, my, rad); fx.fill();
+                fx.strokeColor = hexColor(mCol, 240); fx.lineWidth = 2; fx.circle(mx, my, rad); fx.stroke();
             }
         }
 
@@ -3460,8 +3619,8 @@ export class BattleController extends Component {
             const adj = rm.neighbors.some(nid => this._rooms[nid].visited);
             if (!rm.visited && !adj) continue;
             const col = !rm.visited
-                ? (rm.role === 'vault' ? '#5a0e20' : rm.role === 'secret' ? '#86198f' : '#1e182c')
-                : rm.role === 'start' ? '#13382c' : rm.role === 'vault' ? '#5e1024' : rm.role === 'secret' ? '#701a75' : rm.role === 'boss' ? '#57220d' : '#2a2040';
+                ? (rm.role === 'vault' ? '#5a0e20' : rm.role === 'arena' ? '#52152b' : rm.role === 'secret' ? '#86198f' : '#1e182c')
+                : rm.role === 'start' ? '#13382c' : rm.role === 'vault' ? '#5e1024' : rm.role === 'arena' ? '#52152b' : rm.role === 'secret' ? '#701a75' : rm.role === 'boss' ? '#57220d' : '#2a2040';
             g.fillColor = hexColor(col, rm.visited ? 245 : 150);
             g.rect(ox + rm.tx * scale, oy - (rm.ty + rm.th) * scale, rm.tw * scale, rm.th * scale);
             g.fill();
@@ -3537,7 +3696,8 @@ export class BattleController extends Component {
             this._statusBanner.string = `⚔️ 血封角斗厅！坚守 ${Math.max(0, this._arenaTrial.timer).toFixed(1)}s (第${this._arenaTrial.wave}/3波)`;
         } else if (this._ambush.active) {
             const leftS = Math.max(0, this._ambush.duration - this._extractProgress);
-            this._statusBanner.string = `🚨 死守星门伏击！还剩 ${leftS.toFixed(1)}s`;
+            const dAmb = Math.hypot(this._px - this._ambush.gateX, this._py - this._ambush.gateY);
+            this._statusBanner.string = dAmb <= 122 ? `🚨 死守星门伏击！还剩 ${leftS.toFixed(1)}s` : dAmb <= 220 ? `⚠️ 快回星门防御圈继续守点！(${leftS.toFixed(1)}s)` : '🌌 已离开原星门 · 可前往任意撤离点切换';
         } else if (this._extractProgress > 0) {
             const pct = Math.min(100, Math.round((this._extractProgress / (this._chapter.extractSec / this._extractSpeedMult)) * 100));
             this._statusBanner.string = `🌌 星门吟唱中... ${pct}%`;
@@ -3607,10 +3767,11 @@ export class BattleController extends Component {
             const arrow = dirs[(Math.round(Math.atan2(bestG.y - this._py, bestG.x - this._px) / (Math.PI / 4)) + 8) % 8];
             const meters = Math.max(1, Math.round(bestD / 24));
             if (!this._gateCharged) {
-                this._extractCompassLabel.string = `🔒 星门休眠 · 野外石碑 ${this._wildRunesLit}/2 或斩1精英唤醒`;
+                this._extractCompassLabel.string = `🔒 星门休眠 · 石碑${this._wildRunesLit}/2 或斩1精英`;
             } else if (this._ambush.active) {
+                const dAmb = Math.hypot(this._px - this._ambush.gateX, this._py - this._ambush.gateY);
                 const pct = Math.min(100, Math.round((this._extractProgress / this._ambush.duration) * 100));
-                this._extractCompassLabel.string = `🚨 星门伏击战 ${pct}% · 坚守红色法阵圈！`;
+                this._extractCompassLabel.string = dAmb <= 220 ? `🚨 星门伏击战 ${pct}% · 坚守红色法阵圈！` : `🌌 ${bestG.name} ${arrow} ${meters}m · 可切换任意星门撤离`;
             } else if (this._extractProgress > 0) {
                 const pct = Math.min(100, Math.round((this._extractProgress / (this._chapter.extractSec / this._extractSpeedMult)) * 100));
                 this._extractCompassLabel.string = `🌌 正在撤离 ${pct}% · 保持站在光圈内！`;
@@ -3641,7 +3802,7 @@ export class BattleController extends Component {
             this._bossBarBox.active = false;
         }
 
-        const nearGateBtn = this._extractGates.find(g => Math.hypot(this._px - g.x, this._py - g.y) < 70);
+        const nearGateBtn = this._extractGates.find(g => Math.abs(this._px - g.x) < 58 && Math.abs(this._py - g.y) <= 36);
         const nearCw = this.findNearCrackedWall(98);
         const rune = this.findNearRune(72);
         const obelisk = this.findNearProp('abyss_obelisk', 82);
@@ -3667,6 +3828,7 @@ export class BattleController extends Component {
 
         let soldGold = this._bonusGold;
         let redCount = 0;
+        let chapterRedCount = 0;
         let unidCount = 0;
         let totalVal = this._bonusGold;
 
@@ -3677,9 +3839,10 @@ export class BattleController extends Component {
             if (c.isBigRed) {
                 save.warehouse[it.lootId] = (save.warehouse[it.lootId] || 0) + 1;
                 redCount += 1;
+                if (c.chapterId === this._chapter.id) chapterRedCount += 1;
                 if (save.codexUnlocked.indexOf(it.lootId) === -1) save.codexUnlocked.push(it.lootId);
             } else if (c.isUnidentified) {
-                save.warehouse[it.lootId] = (save.warehouse[it.lootId] || 0) + 1;
+                SaveManager.inst.addUnidChest(this._chapter.id, 1);
                 unidCount += 1;
             } else {
                 soldGold += c.value;
@@ -3692,9 +3855,9 @@ export class BattleController extends Component {
 
         const lines: string[] = [
             reason,
-            `💰 古董变现：+${formatGold(soldGold)} 金币`,
-            `🔴 带出顶级大红：${redCount} 个（可去圣物熔炉永久神铸）`,
-            `🎁 带出未鉴定圣物匣：${unidCount} 个`,
+            `💰 获得金币 +${formatGold(soldGold)} · ${success ? "带出" : "保留"}总值 ${formatGold(totalVal)}`,
+            `🔴 ${success ? "带出" : "保留"}大红 ${redCount} 件${redCount ? " · 可用于永久神铸" : ""}`,
+            `🎁 带出第${this._chapter.id}章未鉴定圣物匣：${unidCount} 个`,
         ];
 
         const newMs = SaveManager.inst.getCodexBonuses().unlocked.find(m => prevCodexCnt < m.count && save.codexUnlocked.length >= m.count);
@@ -3707,13 +3870,19 @@ export class BattleController extends Component {
             if (ob.rewardMsg) lines.push(ob.rewardMsg);
         }
 
-        // 章节征服 3 项试炼累计（古董变现不含大红、领主击杀永久记录、安全撤离次数）
+        // 硬核征服 3 项试炼（吃运气 + 手法：全部必须活着撤离才计入！）
         const chProg = SaveManager.inst.getChapterProgress(this._chapter.id);
-        if (soldGold > 0) chProg.goldAccum += soldGold;
-        if (this._bossKilled) chProg.bossKilled = true;
-        if (success) chProg.extracts += 1;
-        const doneTrials = (chProg.goldAccum >= this._chapter.conquestGoldGoal ? 1 : 0) + (chProg.bossKilled ? 1 : 0) + (chProg.extracts >= this._chapter.conquestExtractGoal ? 1 : 0);
-        lines.push(`⚔️ 本章征服试炼 (${doneTrials}/3)：古董 ${formatGold(Math.min(chProg.goldAccum, this._chapter.conquestGoldGoal))}/${formatGold(this._chapter.conquestGoldGoal)} | 领主${chProg.bossKilled ? '✅' : '0/1'} | 撤离 ${Math.min(chProg.extracts, this._chapter.conquestExtractGoal)}/${this._chapter.conquestExtractGoal}`);
+        if (success) {
+            if (soldGold > 0) chProg.goldAccum = (chProg.goldAccum || 0) + soldGold;
+            chProg.bestRunVal = Math.max(chProg.bestRunVal || 0, totalVal);
+            if (this._bossKilled) chProg.bossKilled = true;
+            if (chapterRedCount > 0) chProg.redExtracted = true;
+            chProg.extracts = (chProg.extracts || 0) + 1;
+        }
+        const doneTrials = ((chProg.bestRunVal || 0) >= this._chapter.conquestGoldGoal ? 1 : 0) + (chProg.bossKilled ? 1 : 0) + (chProg.redExtracted ? 1 : 0);
+        lines.push(`⚔️ 硬核征服试炼 (${doneTrials}/3 · 均需存活撤离)：单局最高带出 ${formatGold(chProg.bestRunVal || 0)}/${formatGold(this._chapter.conquestGoldGoal)} | 斩领主活撤${chProg.bossKilled ? '✅' : '0/1'} | 携大红活撤${chProg.redExtracted ? '✅' : '0/1'}`);
+        if (!success && this._bossKilled) lines.push(`⚠️ 虽斩杀领主【${this._chapter.bossName}】但未能活着撤离，领主征服未计入！`);
+        if (!success && chapterRedCount > 0) lines.push('⚠️ 专属大红已由魔匣保住，但未成功活着撤离，【携大红活撤】未计入！');
 
         if (SaveManager.inst.isChapterConquered(this._chapter.id)) {
             if (save.clearedChapters.indexOf(this._chapter.id) === -1) {
@@ -3747,9 +3916,11 @@ export class BattleController extends Component {
                 lost.sort((a, b) => getLootById(b.lootId).value - getLootById(a.lootId).value);
                 if (lost.length > 0) {
                     const top = getLootById(lost[0].lootId);
-                    if (top.isBigRed || top.isUnidentified) {
+                    if (top.isBigRed) {
                         save.warehouse[top.id] = (save.warehouse[top.id] || 0) + 1;
-                        if (top.isBigRed && save.codexUnlocked.indexOf(top.id) === -1) save.codexUnlocked.push(top.id);
+                        if (save.codexUnlocked.indexOf(top.id) === -1) save.codexUnlocked.push(top.id);
+                    } else if (top.isUnidentified) {
+                        SaveManager.inst.addUnidChest(this._chapter.id, 1);
                     } else {
                         save.gold += top.value;
                     }
