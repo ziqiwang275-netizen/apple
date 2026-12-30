@@ -2,6 +2,7 @@ import { GameSfx } from '../core/GameSfx';
 import {action, chapelWindow, crest, distantSpires, enamel, ink, nightPanel, scrollRows, wash} from '../ui/AcademyArt';
 import {
     Color,
+    UITransform,
     Component,
     EventKeyboard,
     Graphics,
@@ -34,7 +35,7 @@ import { SaveManager } from '../core/SaveManager';
 import { SpriteLoader } from '../core/SpriteLoader';
 import { EpicFusionCinematic } from '../ui/EpicFusionCinematic';
 import { createButton, createLabel, createModalBackdrop, createUINode, drawBox, formatGold, hexColor } from '../ui/UIHelper';
-import { ChapterControls } from './ChapterControls';
+import { ChapterControls, battleMotif, enamel as keyEnamel, hudWash } from './ChapterControls';
 import { watchChapterFrames } from './ChapterFrameSync';
 import { BattleOverlays, ThreeChoiceOption } from './BattleOverlays';
 import {
@@ -189,6 +190,63 @@ interface EnemyEntity {
     sprNode: Node;
 }
 
+// 混战只调整绘制层级。保留实体数组顺序、实际脚点、朝向与判定中心。
+class MeleeView {
+    private nearby:EnemyEntity[]=[];
+    private subdued=new Set<EnemyEntity>();
+    private static depth(e:EnemyEntity) {
+        if(e.castTimer>0 || e.lungeTimer>0 || e.phaseTransTimer>0)return e.kind==='boss'?4:5;
+        return e.kind==='boss'?3:e.kind==='variant'?2:e.kind==='normal'?0:1;
+    }
+    private static compare(a:EnemyEntity,b:EnemyEntity) {
+        return MeleeView.depth(a)-MeleeView.depth(b) || a.id-b.id;
+    }
+
+    arrange(enemies:EnemyEntity[],px:number,py:number) {
+        const group=this.nearby;
+        const wasCrowded=this.crowded;
+        this.subdued.clear();
+        group.length=0;
+        let close=0,casting=false;
+        for(const e of enemies) {
+            const dx=Math.abs(e.x-px),dy=Math.abs(e.y-py);
+            if(dx<78 && dy<84)close++;
+            if(dx>150 || dy>118)continue;
+            if(MeleeView.depth(e)>=4)casting=true;
+            group.push(e);
+        }
+        if(close<3 && !(close>0 && casting && group.length>=2)) {
+            group.length=0;
+            // 拉开距离后恢复出生顺序，避免上一次起手的怪物一直压在其他精灵前面。
+            if(wasCrowded)this.order(enemies);
+            return close;
+        }
+        // 同一层按出生序，避免换向或位置交叉时来回闪。只移动顺序错误的节点。
+        group.sort(MeleeView.compare);
+        this.order(group);
+        for(const e of group) {
+            if(MeleeView.depth(e)>=3)continue;
+            // 外侧没有叠住的怪物保留本色，避免整群在密度阈值处一起闪暗。
+            if((Math.abs(e.x-px)<54 && Math.abs(e.y-py)<70) ||
+                group.some(other=>other!==e && Math.abs(other.x-e.x)<other.size+e.size+14 &&
+                    Math.abs(other.y-e.y)<56))this.subdued.add(e);
+        }
+        return close;
+    }
+
+    private order(group:readonly EnemyEntity[]) {
+        for(let i=1;i<group.length;i++) {
+            const node=group[i].sprNode,prev=group[i-1].sprNode.getSiblingIndex();
+            if(node.getSiblingIndex()<prev)node.setSiblingIndex(prev);
+        }
+    }
+
+    get crowded() { return this.nearby.length>0; }
+    quiet(e:EnemyEntity) {
+        return this.subdued.has(e);
+    }
+}
+
 interface EnemyProjectileEntity {
     x: number;
     y: number;
@@ -295,6 +353,7 @@ export class BattleController extends Component {
     private _terrain!: TerrainRenderer;
     private _surfaceGfx!: Graphics;
     private _spriteLayer!: Node;
+    private _cueGfx!: Graphics;
     private _fxGfx!: Graphics;
     private _minimapGfx!: Graphics;
     private _hudTop!: Node;
@@ -321,6 +380,7 @@ export class BattleController extends Component {
     private _timerLabel!: Label;
     private _hpLabel!: Label;
     private _lvLabel!: Label;
+    private _areaLabel?: Label;
     private _bagValLabel!: Label;
     private _bagTitle!: Label;
     private _bagFullHint=false;
@@ -439,6 +499,7 @@ export class BattleController extends Component {
     private _props: PropEntity[] = [];
     private _traps: TrapEntity[] = [];
     private _enemies: EnemyEntity[] = [];
+    private _melee=new MeleeView();
     private _projectiles: ProjectileEntity[] = [];
     private _enemyProjs: EnemyProjectileEntity[] = [];
     private _minions: { id: number; slot: number; x: number; y: number; atkCd: number; anim: number; strikeFlash: number; faceDir: number }[] = [];
@@ -593,6 +654,8 @@ export class BattleController extends Component {
         this._surfaceGfx = createUINode('Surface',stage,720,1280).addComponent(Graphics);
 
         this._spriteLayer = createUINode('SpriteEntityLayer', stage, 720, 1280, 0, 0);
+        // 沿用同一画布。混战时把已有的前摇和台沿放在怪物之上、主角之下。
+        this._cueGfx=createUINode('MeleeCues',this._spriteLayer,720,1280).addComponent(Graphics);
 
         const fxNode = createUINode('BattleFxLayer', stage, 720, 1280, 0, 0);
         this._fxGfx = fxNode.addComponent(Graphics);
@@ -622,54 +685,73 @@ export class BattleController extends Component {
             this.fitHud();
             view.on('design-resolution-changed',this.fitHud,this);
         }
+        if(forest){
+            hudWash(this._hudTop,true);
+            hudWash(this._hudBottom,false);
+        }
         const topPanel = createUINode('TopPanel', this._hudTop, 700, 134, 0, 568);
-        drawBox(topPanel, forest?'#171226':'#110d1a', 238, forest?'#ab8156':'#d4af37', 2, 16);
+        if(!forest)drawBox(topPanel, '#110d1a', 238, '#d4af37', 2, 16);
         if (forest) {
-            chapterIcon(topPanel,'compass',35,157,31);
-            this._health=createUINode('Life',topPanel,242,36,-203,36).addComponent(Graphics);
-            const xp=createUINode('Experience',topPanel,238,9,-203,9);
+            battleMotif(topPanel,'hunter',88,-302,20);
+            const medal=createUINode('Rank',topPanel,76,26,-302,-16);
+            drawBox(medal,'#180e20',248,'#bb905d',2,10);
+            battleMotif(topPanel,'clock',43,39,19);
+            this._areaLabel=ink(topPanel,'',-111,-61,29,465,'#ffe1a4','serif','left');
+            this._health=createUINode('Life',topPanel,242,36,-131,31).addComponent(Graphics);
+            const xp=createUINode('Experience',topPanel,238,11,-131,1);
             drawBox(xp,'#0d0b18',253,'#96744c',1.5,4);
             this._xpFill=createUINode('Fill',xp,236,6,-118,0);
             const bar=this._xpFill.addComponent(Graphics);
-            bar.fillColor=hexColor('#ffd47b');bar.rect(0,-3,236,6);bar.fill();
+            bar.fillColor=hexColor('#26bec6');bar.rect(0,-3,236,6);bar.fill();
+            bar.fillColor=hexColor('#a8fff1');bar.rect(0,1,236,2);bar.fill();
         }
 
-        this._timerLabel = createLabel('🌑W1·潜行 04:00', topPanel, forest?26:22, forest?'#ffde9d':'#f43f5e', forest?163:220, forest?40:32, forest?256:-225, forest?31:44, 'left', true);
-        this._lvLabel = createLabel('Lv.1 · 归途星门圣所', topPanel, forest?22:20, forest?'#ffebcc':'#fde047', forest?200:250, forest?68:32, forest?29:0, forest?31:44, 'center', true);
-        this._hpLabel = createLabel('❤️ 1000/1000', topPanel, forest?24:21, '#fb7185', 200, forest?36:32, forest?-203:232, forest?36:44, 'right', true);
-        this._weaponsBar = createUINode('WeaponsBar', topPanel, 660, 44, 0, forest?-30:-24);
+        this._timerLabel = createLabel('🌑W1·潜行 04:00', topPanel, forest?28:22, forest?'#ffde9d':'#f43f5e', forest?184:220, forest?44:32, forest?160:-225, forest?19:44, 'left', true);
+        this._lvLabel = createLabel('Lv.1 · 归途星门圣所', topPanel, forest?22:20, forest?'#ffebcc':'#fde047', forest?72:250, forest?30:32, forest?-302:0, forest?-16:44, 'center', true);
+        this._hpLabel = createLabel('❤️ 1000/1000', topPanel, forest?24:21, '#fb7185', 200, forest?36:32, forest?-131:232, forest?31:44, 'right', true);
+        this._weaponsBar = createUINode('WeaponsBar', forest?this._hudBottom:topPanel, forest?306:660, forest?86:44, forest?-20:0, forest?-354:-24);
 
-        const bannerBg = createUINode('BannerBg', this._hudTop, forest?552:420, forest?56:38, forest?69:0, forest?465:476);
-        drawBox(bannerBg, '#160d24', 220, forest?'#ab8156':'#8b5cf6', 1.5, 19);
-        if (forest) this._extractionBar=createUINode('GuardProgress',bannerBg,510,6,0,-25).addComponent(Graphics);
-        this._statusBanner = createLabel('💠 符石:0 | ✨ 魔尘:60', bannerBg, forest?24:18, forest?'#ffe7af':'#e9d5ff', forest?432:400, forest?42:32, 0, 0, 'center', true);
+        const bannerBg = createUINode('BannerBg', this._hudTop, forest?470:420, forest?52:38, forest?-110:0, forest?458:476);
+        if(!forest)drawBox(bannerBg, '#160d24', 220, '#8b5cf6', 1.5, 19);
+        if (forest) {
+            this._extractionBar=createUINode('GuardProgress',bannerBg,510,6,0,-23).addComponent(Graphics);
+            this._extractionBar.node.setScale(.88,1,1);
+        }
+        this._statusBanner=forest?ink(bannerBg,'',0,0,24,456,'#ffedcf','sans','left')
+            :createLabel('',bannerBg,18,'#e9d5ff',400,32,0,0,'center',true);
 
-        this._skipGuide = createButton('跳过', bannerBg, forest?92:76, forest?54:34, forest?226:162, 0, () => {
+        this._skipGuide = createButton('跳过', bannerBg, forest?92:76, forest?54:34, forest?190:162, 0, () => {
             const save = SaveManager.inst.data;
             save.onboardingDismissed = true;
             save.reviewGuide = false;
             SaveManager.inst.save();
             this.refreshHud();
         }, '#27272a', '#71717a', forest?'#e4d9eb':'#cbd5e1', forest?21:16);
+        if(forest)drawBox(this._skipGuide,'#322039',226,'#b38a64',1.5,14);
         this._skipGuide.active = false;
 
-        createButton(forest?'Ⅱ 暂停':'⏸ 暂停', this._hudTop, forest?122:106, forest?60:40, forest?-286:-290, forest?465:476, () => {
-            this.openPauseModal();
-        }, '#1e1b2e', forest?'#bb9366':'#64748b', '#e2e8f0', forest?22:18);
+        const pause=createButton(forest?'Ⅱ':'⏸ 暂停', this._hudTop, forest?86:106, forest?86:40, forest?303:-290, forest?589:476,
+            ()=>this.openPauseModal(),'#1e1b2e',forest?'#bb9366':'#64748b','#e2e8f0',forest?30:18);
+        if(forest) {
+            pause.getComponent(Graphics)!.enabled=false;
+            battleMotif(pause,'pause',70,0,0,pause.children[0]);
+        }
 
-        this._bagBtnNode = createUINode('BagFloatBtn', this._hudTop, 148, 86, 275, forest?384:420);
-        drawBox(this._bagBtnNode, '#231636', 242, forest?'#d3a76e':'#fbbf24', 2.5, 14);
-        if (forest) chapterIcon(this._bagBtnNode,'crate',36,-24,19);
-        this._bagTitle=createLabel(forest?'背包':'🎒 背包(B)', this._bagBtnNode, forest?22:18, '#fef08a', 136, 28, forest?18:0, 20, 'center', true);
-        this._bagValLabel = createLabel('💰 0', this._bagBtnNode, forest?24:20, forest?'#ffdc86':'#fde047', 136, forest?34:30, 0, -14, 'center', true);
+        this._bagBtnNode = createUINode('BagFloatBtn', forest?this._hudBottom:this._hudTop, forest?168:148, 86, forest?-262:275, forest?-354:420);
+        if (forest) {
+            keyEnamel(this._hudBottom,this._bagBtnNode,'BagFloatBtn',168,86);
+            battleMotif(this._bagBtnNode,'chest',56,-47,8);
+        } else drawBox(this._bagBtnNode,'#231636',242,'#fbbf24',2.5,14);
+        this._bagTitle=createLabel(forest?'背包':'🎒 背包(B)', this._bagBtnNode, forest?23:18, '#ffebbc', forest?94:136, 32, forest?25:0, forest?15:20, 'center', true);
+        this._bagValLabel=createLabel('',this._bagBtnNode,forest?22:20,forest?'#ffdc86':'#fde047',136,32,0,forest?-17:-14,'center',true);
         this._bagBtnNode.on(Node.EventType.TOUCH_END, (ev: any) => {
             if (ev) ev.propagationStopped = true;
             this.openBagModal();
         });
 
         // 死亡细胞式可点击地牢小地图
-        const mmBox = createUINode('MiniMapBox', this._hudTop, 186, 126, 256, forest?268:302);
-        drawBox(mmBox, '#0b0812', 235, '#8a6d3b', 2, 10);
+        const mmBox = createUINode('MiniMapBox', this._hudTop, 186, 126, forest?252:256, forest?466:302);
+        drawBox(mmBox, '#171329', 219, '#b08a63', 2, 15);
         const mmDraw = createUINode('MiniMapGfx', mmBox, 170, 96, 0, 10);
         this._minimapGfx = mmDraw.addComponent(Graphics);
         createLabel(forest?'秘境地图':'🗺️ 秘境地图 (M)', mmBox, forest?20:13, '#f7d277', 170, forest?28:20, 0, forest?-47:-50, 'center', true);
@@ -678,28 +760,30 @@ export class BattleController extends Component {
             this.openDungeonMapModal();
         });
 
-        const compBox = createUINode('ExtractCompass', this._hudTop, forest?502:356, forest?54:38, forest?-95:-168, forest?400:426);
-        drawBox(compBox, '#082a20', 238, '#34d399', 2, 10);
-        this._extractCompassLabel = createLabel('🌌 撤离点指引 · 点地图(M)直传', compBox, forest?23:15, '#a7f3d0', forest?464:340, forest?38:30, 0, 0, 'left', true);
+        const compBox = createUINode('ExtractCompass', this._hudTop, forest?470:356, forest?54:38, forest?-110:-168, forest?401:426);
+        if(!forest)drawBox(compBox, '#082a20', 238, '#34d399', 2, 10);
+        this._extractCompassLabel=forest?ink(compBox,'',0,0,23,464,'#a7f3d0','sans','left')
+            :createLabel('',compBox,15,'#a7f3d0',340,30,0,0,'left',true);
         compBox.on(Node.EventType.TOUCH_END, (ev: any) => {
             if (ev) ev.propagationStopped = true;
             this.openDungeonMapModal();
         });
 
-        const blBadgeBox = createUINode('BloodlineBadge', this._hudTop, forest?400:356, forest?36:32, forest?-146:-168, forest?348:386);
-        drawBox(blBadgeBox, '#140c24', 236, this._bloodlineColor, 1.5, 9);
-        if(forest)chapterIcon(blBadgeBox,'blood',32,-178,0);
-        this._bloodlineHudLabel = createLabel('血脉天赋', blBadgeBox, forest?21:14, this._bloodlineColor, forest?348:340, forest?32:26, forest?18:0, 0, 'left', true);
+        const blBadgeBox = createUINode('BloodlineBadge', forest?this._hudBottom:this._hudTop, forest?206:356, forest?110:32, forest?-6:-168, forest?-468:386);
+        if(!forest)drawBox(blBadgeBox, '#140c24', 236, this._bloodlineColor, 1.5, 9);
+        this._bloodlineHudLabel = createLabel('血脉天赋', blBadgeBox, forest?22:14, this._bloodlineColor, forest?200:340, forest?100:26, 0, 0, forest?'center':'left', true);
 
-        const curseBox = createUINode('CurseBadge', this._hudTop, forest?485:310, 36, forest?-103:-190, forest?305:348);
+        const curseBox = createUINode('CurseBadge', this._hudTop, forest?648:310, 36, forest?0:-190, 348);
         drawBox(curseBox, '#3b0917', 225, '#ff4d6d', 1.5, 10);
-        this._curseLabel = createLabel('', curseBox, forest?20:15, '#fecdd3', forest?464:294, 30, 0, 0, 'left', true);
+        this._curseLabel = createLabel('', curseBox, forest?20:15, '#fecdd3', forest?630:294, 30, 0, 0, forest?'center':'left', true);
         curseBox.active = false;
 
-        this._bossBarBox = createUINode('BossBarBox', this._hudTop, 440, 56, -70, 294);
-        drawBox(this._bossBarBox, '#1a0814', 242, '#fb923c', 2, 12);
-        this._bossBarLabel = createLabel('', this._bossBarBox, forest?20:16, '#fde047', 420, forest?28:24, 0, 14, 'center', true);
+        this._bossBarBox = createUINode('BossBarBox', this._hudTop, forest?656:440, 56, forest?0:-70, forest?342:294);
+        drawBox(this._bossBarBox, '#1a0814', 225, forest?undefined:'#fb923c', 2, 12);
+        this._bossBarLabel=forest?ink(this._bossBarBox,'',0,12,24,640,'#ffdfa4')
+            :createLabel('',this._bossBarBox,16,'#fde047',420,24,0,14,'center',true);
         const bossBarDraw = createUINode('BossBarGfx', this._bossBarBox, 412, 16, 0, -12);
+        if(forest)bossBarDraw.setScale(1.52,.8,1);
         this._bossBarGfx = bossBarDraw.addComponent(Graphics);
         this._bossBarBox.active = false;
         if(forest) this._warnings=new ForestWarnings(this._hudTop);
@@ -2872,6 +2956,7 @@ export class BattleController extends Component {
                 if (e.castTimer > 0) {
                     e.castTimer -= dt;
                     if (e.castTimer <= 0) {
+                        this._forestArt?.release(e);
                         const isP2 = e.phase >= 2;
                         e.skillCd = isP2 ? Math.max(2.2, 3.0 - this._chapter.id * 0.05) : Math.max(3.0, 4.1 - this._chapter.id * 0.06);
                         if (e.castKind === 'lunge') {
@@ -2943,6 +3028,7 @@ export class BattleController extends Component {
                 if (e.castTimer > 0) {
                     e.castTimer -= dt;
                     if (e.castTimer <= 0) {
+                        this._forestArt?.release(e);
                         if (e.castKind === 'explode') {
                             this._slashes.push({ x: e.x, y: e.y - 24, radius: 98, dir: 1, full: true, colorHex: '#34d399', life: 0.35, maxLife: 0.35 });
                             this._shakeTimer = 0.25;
@@ -3009,6 +3095,7 @@ export class BattleController extends Component {
                             this.spawnFloatingText(e.x, e.y - 64, '⚔️审判剑气!', '#facc15');
                             continue;
                         } else if (e.variantId === 'tide_priest') {
+                            this._forestArt?.release(e);
                             e.skillCd = 4.5;
                             this._slashes.push({ x: e.x, y: e.y - 24, radius: 190, dir: 1, full: true, colorHex: '#38bdf8', life: 0.35, maxLife: 0.35 });
                             let healed = 0;
@@ -3067,6 +3154,7 @@ export class BattleController extends Component {
                     const prevInv = this._invulnTimer;
                     this.damagePlayer(e.damage, e.name);
                     if (prevInv <= 0 && !this._ended) {
+                        this._forestArt?.release(e);
                         if (this._chapter.id>1 && (e.kind==='normal'||e.kind==='elite'||e.variantId==='blood_bat')) {
                             this._forestArt?.burst(this._px,this._py-22,e.kind==='elite'?'#ffba56':'#ff6090',e.kind==='elite'?32:22);
                         }
@@ -3381,7 +3469,7 @@ export class BattleController extends Component {
         }
 
         if (e.hp <= 0) {
-            if (e.sprNode && e.sprNode.isValid) e.sprNode.destroy();
+            if (e.sprNode && e.sprNode.isValid && !this._forestArt?.fall(e)) e.sprNode.destroy();
             this._enemies = this._enemies.filter(x => x.id !== e.id);
             if (this._curseKillsLeft > 0) {
                 this._curseKillsLeft -= 1;
@@ -3596,7 +3684,7 @@ export class BattleController extends Component {
     // ==================== 地形布局、视口裁剪与精灵同步 ====================
     private rebuildTerrain(): void {
         const grid = terrainMask(this._grid,this._rooms,this._crackedWalls);
-        this._terrain.setLayout(buildTerrain(grid,DC_TILE,this._chapter.id,this._chapter.accentHex,this._rooms));
+        this._terrain.setLayout(buildTerrain(grid,DC_TILE,this._chapter.id,this._chapter.accentHex,this._rooms),grid,DC_TILE);
     }
 
     // 普通章节沿用石材图集。砖缝、玻璃与灯架只在房间首次可见时绘制一次。
@@ -3813,7 +3901,12 @@ export class BattleController extends Component {
 
         g = this._surfaceGfx;
         g.clear();
-        this._terrain.draw(g,toSX(0),toSY(0),this._camX,this._camY,this._bloodMoonTriggered,this._chapter.accentHex);
+        const closeEnemies=this._melee.arrange(this._enemies,this._px,this._py);
+        const crowded=this._melee.crowded;
+        const cue=crowded?this._cueGfx:fx;
+        this._cueGfx.clear();
+        this._terrain.draw(g,toSX(0),toSY(0),this._camX,this._camY,this._bloodMoonTriggered,this._chapter.accentHex,
+            crowded?cue:undefined,this._px,this._py);
         for (const cw of this._crackedWalls) {
             if (cw.broken) continue;
             const x=toSX(cw.x), y=toSY(cw.y-cw.h/2);
@@ -4008,9 +4101,10 @@ export class BattleController extends Component {
         }
 
         // 挥砍与子弹
+        const secondary=crowded?g:fx;
         for (const s of this._slashes) {
             if (this._forestArt) {
-                this._forestArt.slash(fx,toSX(s.x),toSY(s.y),s.dir,s.radius,s.full,s.colorHex,s.life/s.maxLife);
+                this._forestArt.slash(secondary,toSX(s.x),toSY(s.y),s.dir,s.radius,s.full,s.colorHex,s.life/s.maxLife);
                 continue;
             }
             fx.fillColor = hexColor(s.colorHex, Math.round(145 * (s.life / s.maxLife)));
@@ -4018,7 +4112,7 @@ export class BattleController extends Component {
         }
         for (const p of this._projectiles) {
             if (this._forestArt && !p.isPool) {
-                this._forestArt.bolt(fx,toSX(p.x),toSY(p.y),p.vx,-p.vy,p.radius,p.colorHex,false);
+                this._forestArt.bolt(secondary,toSX(p.x),toSY(p.y),p.vx,-p.vy,p.radius,p.colorHex,false);
                 continue;
             }
             fx.fillColor = hexColor(p.colorHex, p.isPool ? 90 : 240);
@@ -4027,26 +4121,19 @@ export class BattleController extends Component {
             fx.fill();
         }
 
-        for (const ep of this._enemyProjs) {
-            const ex = toSX(ep.x), ey = toSY(ep.y);
-            if (this._forestArt) {
-                this._forestArt.bolt(fx,ex,ey,ep.vx,-ep.vy,ep.radius,ep.colorHex,true);
-                continue;
-            }
-            fx.fillColor = hexColor(ep.colorHex, 95); fx.circle(ex, ey, ep.radius + 5); fx.fill();
-            fx.fillColor = hexColor(ep.colorHex, 255); fx.circle(ex, ey, ep.radius); fx.fill();
-        }
-
-        this._forestArt?.particles(fx,toSX,toSY);
+        this._forestArt?.particles(secondary,toSX,toSY);
         // 魔怪精灵
+        this._forestArt?.drawFalls(toSX(0),toSY(0));
         const labels=this._labels;
         this._warnings?.begin();
-        const closeEnemies=labels?this._enemies.reduce((n,e)=>
-            Math.abs(e.x-this._px)<78 && Math.abs(e.y-this._py)<84 ? n+1 : n,0):0;
         const markHunter=closeEnemies>=3 || (closeEnemies>0 && this._stealthTimer>0 && this._hp>0);
         if(labels) {
             labels.begin(halfWidth-5,Math.max(195,halfHeight-238),toSX(this._px),toSY(this._py));
-            if (markHunter) labels.reserve(toSX(this._px),toSY(this._py)+105,24,16);
+            if(crowded)for(const ep of this._enemyProjs) {
+                if(Math.abs(ep.x-this._px)<155 && Math.abs(ep.y-this._py)<135)
+                    labels.reserve(toSX(ep.x),toSY(ep.y),ep.radius*2+7,ep.radius*2+7);
+            }
+            if (markHunter) labels.reserve(toSX(this._px),toSY(this._py)+105,42,26);
             const objective=this._objectiveTag?.node.parent;
             if(objective?.active) labels.reserve(objective.position.x,objective.position.y,110,27);
             if(this._ally) labels.reserve(toSX(this._ally.x),toSY(this._ally.y)+37,69,77);
@@ -4060,7 +4147,8 @@ export class BattleController extends Component {
                 if (!visible && (e.castTimer<=0 || !inView(sx,sy,e.kind==='boss'?560:320))) continue;
             }
             const halfH = e.kind === 'boss' ? 70 : e.kind === 'elite' ? 48 : 38;
-            if (e.kind === 'variant') {
+            const quiet=this._melee.quiet(e);
+            if (e.kind === 'variant' && !quiet) {
                 fx.strokeColor = hexColor(e.colorHex, 210); fx.lineWidth = 2.2;
                 fx.ellipse(sx, sy + 6, e.size + 8, 8); fx.stroke();
             }
@@ -4078,7 +4166,7 @@ export class BattleController extends Component {
             }
             if (this._warnings && e.kind==='boss' && e.castTimer>0) {
                 const slots=e.castKind==='summon'?this.getTimeWaveInfo().maxMob-this._enemies.length:0;
-                this._warnings.draw(g,fx,e,sx,sy,toSX(this._px),toSY(this._py),halfWidth,slots,this._chapter.id);
+                this._warnings.draw(g,cue,e,sx,sy,toSX(this._px),toSY(this._py),halfWidth,slots,this._chapter.id,crowded);
                 if (e.castKind==='shockwave') {
                     const w=e.phase>=2?610:550;
                     for (const dy of [-58,58]) labels?.reserve(sx,sy+dy,w,10);
@@ -4100,20 +4188,33 @@ export class BattleController extends Component {
             if (e.kind === 'boss' && e.shield > 0) {
                 fx.strokeColor = hexColor('#38bdf8', 225); fx.lineWidth = 3;
                 fx.circle(sx, sy + 64, 72); fx.stroke();
+            } else if(this._chapter.id>1 && e.kind==='boss' && e.maxShield>0 && e.stunTimer>2.32) {
+                // 破盾只留下原盾弧的碎片，避免画出额外的攻击范围。
+                const t=(2.6-e.stunTimer)/.28, r=72+21*t;
+                fx.fillColor=hexColor('#a6f1ff',Math.round(248*(1-t)));
+                for(let i=0;i<6;i++) {
+                    const a=(i+.24)*Math.PI/3+.25*t, dx=Math.cos(a),dy=Math.sin(a);
+                    const x=sx+dx*r, y=sy+64+dy*r-22*t*t;
+                    fx.moveTo(x-9*dy,y+9*dx);
+                    fx.lineTo(x+7*dy,y-7*dx);
+                    fx.lineTo(x+6*dx+4*dy,y+6*dy-4*dx);
+                    fx.close();
+                }
+                fx.fill();
             }
             const charge=e.castKind==='shockwave' && e.castTimer>0 ? Math.max(.001,1-e.castTimer/(e.phase>=2 ? .90 : 1.12)) : 0;
             const useGalleryFoe=this._chapter.id===1 || e.kind==='hunter';
             const distance=Math.hypot(this._px-e.x,this._py-e.y);
-            const posed=useGalleryFoe?this._forestArt?.enemy(e.sprNode,e.kind,e.animPhase,e.phase,charge)
-                :this._forestArt?.realmEnemy(e.sprNode,e,distance);
             const face=useGalleryFoe?(this._px>e.x?1:-1):e.lungeTimer>0?e.lungeDir:e.faceDir;
-            const flying=posed && !useGalleryFoe && e.flying;
-            const lift=flying ? 5+Math.sin(e.animPhase*2.7)*4 : posed?0:halfH;
-            const pull=!useGalleryFoe && posed && e.castTimer>0 && e.kind==='boss'?
-                Math.min(1,e.castTimer*4)*(this._chapter.id===3?3:6):0;
-            e.sprNode.setPosition(sx-face*pull,sy+lift,0);
+            const posed=useGalleryFoe?this._forestArt?.enemy(e.sprNode,e.kind,e.animPhase,e.phase,charge)
+                :this._forestArt?.realmEnemy(e.sprNode,e,distance,sx,sy,face);
+            if(useGalleryFoe || !posed) e.sprNode.setPosition(sx,sy+(posed?0:halfH),0);
             if (posed && !e.flying) {
-                g.fillColor=hexColor('#09081c',130);g.ellipse(sx,sy+1,e.size,4);g.fill();
+                if(!useGalleryFoe){
+                    // 接地处收紧，较宽的半影将脚底接回平台，不改变飞行单位和首章的投影。
+                    g.fillColor=hexColor('#120e22',65);g.ellipse(sx,sy,e.size*1.16,5.5);g.fill();
+                }
+                g.fillColor=hexColor('#09081c',130);g.ellipse(sx,sy+1,e.size,useGalleryFoe?4:3);g.fill();
             }
             e.sprNode.setScale(-face,1,1);
             if (posed && !useGalleryFoe && e.kind==='boss' && e.phase>=2 && !e.shield && e.stunTimer<=0 && e.castTimer<=0) {
@@ -4126,16 +4227,24 @@ export class BattleController extends Component {
                 }
             }
             if (posed && !useGalleryFoe && (e.kind==='boss'||e.kind==='variant')) {
-                this._forestArt?.realmLight(fx,e,sx-face*pull,sy+lift,face);
+                this._forestArt?.realmLight(cue,e,face);
             }
             const sp = e.sprNode.getComponent(Sprite);
             const overlap=Math.abs(e.x-this._px)<44 && Math.abs(e.y-this._py)<65;
-            if (sp) sp.color = e.hitFlash > 0 ? new Color(255, 180, 180, 255) : e.stunTimer > 0 ? new Color(255, 240, 150, 255) : e.kind === 'variant' && !posed ? hexColor(e.colorHex, 255)
-                : overlap && e.kind!=='boss' ? hexColor('#b7b3cf')
+            if (sp) sp.color = quiet && e.stunTimer<=0
+                ? (e.hitFlash>0 ? hexColor('#cf929f',209) : hexColor('#aaa5c2',196))
+                : e.hitFlash > 0 ? new Color(255, 180, 180, 255) : e.stunTimer > 0 ? new Color(255, 240, 150, 255) : e.kind === 'variant' && !posed ? hexColor(e.colorHex, 255)
+                : overlap && e.kind!=='boss' && e.castTimer<=0 ? hexColor('#b7b3cf')
                 : overlap && this._chapter.id>1 && this._stealthTimer>0 ? hexColor('#bdb4d4') : Color.WHITE;
             if (labels && (posed || this._chapter.id!==1)) {
                 const top=sy+(!posed?halfH*2+6:e.kind==='boss'?162:e.kind==='elite'?(useGalleryFoe?118:99):e.kind==='hunter'?94:e.kind==='variant'?82:70);
-                labels.queueHealth(e,sx,top);
+                // 血条和跳字不能穿过领主头部或施法肢体，位置不足时先让出满血杂兵的血条。
+                if(this._melee.crowded && (e.kind==='boss' || e.castTimer>0)) {
+                    const h=e.kind==='boss'?142:70;
+                    labels.reserve(sx,sy+h/2,e.kind==='boss'?136:84,h);
+                }
+                if(!quiet || e.hp<e.maxHp || e.shield>0 || e.kind==='elite' || e.kind==='hunter')
+                    labels.queueHealth(e,sx,top);
                 continue;
             }
             const bw = e.kind === 'boss' ? 92 : e.size * 2.4;
@@ -4148,7 +4257,7 @@ export class BattleController extends Component {
         }
 
         this._warnings?.end();
-        labels?.drawHealth(fx);
+        labels?.drawHealth(fx,crowded);
         // 常驻亡灵大军（死灵魔典）渲染
         if (this._minions.length > 0) {
             const necroW = this._weapons.find(w => w.cfg.attackType === 'summon_skull');
@@ -4181,8 +4290,10 @@ export class BattleController extends Component {
                 this._faceDir,this._walkPhase,this._onGround,this._vy,this._dashTimer,this._bloodlineKey==='astral_extract',
                 this._stealthTimer>0,this._hp<=0,closeEnemies>0);
             this._heroWeaponNode.active=!ready;
-            if(ready && this._heroNode.getSiblingIndex()!==this._spriteLayer.children.length-1)
+            if(this._heroNode.getSiblingIndex()!==this._spriteLayer.children.length-1)
                 this._heroNode.setSiblingIndex(this._spriteLayer.children.length-1);
+            if(crowded && cue.node.getSiblingIndex()!==this._spriteLayer.children.length-2)
+                cue.node.setSiblingIndex(this._spriteLayer.children.length-2);
         }
         // 6 大血脉周身专属可见光环
         const hsx = toSX(this._px);
@@ -4205,6 +4316,16 @@ export class BattleController extends Component {
                 fx.fillColor=hexColor(r===11?'#31172a':'#ffe598');
                 fx.moveTo(hsx-r,y+r*.45);fx.lineTo(hsx,y-r*.58);
                 fx.lineTo(hsx+r,y+r*.45);fx.lineTo(hsx,y+r*.17);fx.close();fx.fill();
+            }
+        }
+
+        // 已发射的敌弹必须在角色和预警之上，避免被脚环或护盾吃掉。
+        for (const ep of this._enemyProjs) {
+            const ex=toSX(ep.x),ey=toSY(ep.y);
+            if(this._forestArt) this._forestArt.bolt(fx,ex,ey,ep.vx,-ep.vy,ep.radius,ep.colorHex,true);
+            else {
+                fx.fillColor=hexColor(ep.colorHex,95);fx.circle(ex,ey,ep.radius+5);fx.fill();
+                fx.fillColor=hexColor(ep.colorHex);fx.circle(ex,ey,ep.radius);fx.fill();
             }
         }
 
@@ -4520,7 +4641,8 @@ export class BattleController extends Component {
         const s = Math.floor(Math.max(0, this._remainSec) % 60);
         if (!this._health) this._lvLabel.string = `Lv.${this._level} · ${this._currentRoomName.slice(0, 8)}`;
         if (this._health) {
-            this._lvLabel.string=`Lv.${this._level}\n${this._currentRoomName.slice(0,8)}`;
+            this._lvLabel.string='Lv.'+this._level;
+            this._areaLabel!.string=this._currentRoomName.slice(0,8);
             const life=this._health, ratio=Math.max(0,Math.min(1,this._hp/this._maxHp));
             if (this._lifePainted!==ratio) {
                 this._lifePainted=ratio;
@@ -4528,10 +4650,12 @@ export class BattleController extends Component {
                 life.fillColor=hexColor('#d7a365');life.roundRect(-121,-19,242,38,18);life.fill();
                 life.fillColor=hexColor('#331624');life.roundRect(-119,-17,238,34,16);life.fill();
                 if (ratio>0) {
-                    life.fillColor=hexColor(ratio<.25?'#ea3944':'#ad2839');
+                    life.fillColor=hexColor(ratio<.25?'#ea3944':'#9e152e');
                     life.roundRect(-117,-15,234*ratio,30,Math.min(14,117*ratio));life.fill();
-                    life.fillColor=hexColor('#ffac78',137);
-                    life.roundRect(-111,9,222*ratio,4,2);life.fill();
+                    life.fillColor=hexColor('#fe5140',166);
+                    life.roundRect(-116,-1,232*ratio,15,Math.min(7,116*ratio));life.fill();
+                    life.fillColor=hexColor('#ffbc8d',165);
+                    life.roundRect(-111,9,222*ratio,4,Math.min(2,111*ratio));life.fill();
                 }
             }
             this._timerLabel.string=`${wv.name}  ${m}:${String(s).padStart(2,'0')}`;
@@ -4544,7 +4668,6 @@ export class BattleController extends Component {
                 this._bagFullHint=this._fullBagToastCd>0;
                 this._bagTitle.string=this._bagFullHint?'可替换':'背包';
                 this._bagTitle.color=hexColor(this._bagFullHint?'#ffa392':'#fef08a');
-                this._bagTitle.node.setPosition(this._bagFullHint?26:18,20);
             }
         } else {
             this._timerLabel.string = `${wv.icon}W${wv.stage}·${wv.name} ${m < 10 ? '0' + m : m}:${s < 10 ? '0' + s : s}`;
@@ -4595,14 +4718,16 @@ export class BattleController extends Component {
         }
 
         if (this._bloodlineHudLabel) {
+            let line='血脉天赋';
             const starLimit = this._blCards['blc_arcane_1'] ? 3 : 5;
             const waveLimit = this._blCards['blc_crimson_2'] ? 2 : 3;
-            if (this._bloodlineKey === 'exp') this._bloodlineHudLabel.string = `奥术师 · 星弹充能 ${Math.min(this._blArcaneHits, starLimit)}/${starLimit}`;
-            else if (this._bloodlineKey === 'extract_shield') this._bloodlineHudLabel.string = this._blPaladinShield ? '圣殿守卫 · 圣光护盾就绪!' : `圣殿守卫 · 护盾充能 ${Math.max(0, this._blPaladinCd).toFixed(1)}s`;
-            else if (this._bloodlineKey === 'chest_speed') this._bloodlineHudLabel.string = this._blShadowHaste > 0 ? `潜行者 · 影步疾风 ${this._blShadowHaste.toFixed(1)}s` : (this._stealthTimer > 0 ? `潜行者 · 暗影隐身 ${this._stealthTimer.toFixed(1)}s` : '潜行者 · 翻滚影刃+隐身');
-            else if (this._bloodlineKey === 'greed_fortune') this._bloodlineHudLabel.string = `炼金师 · 点金酸池 | 雷达 ${Math.max(0, this._blRadarTimer).toFixed(0)}s`;
-            else if (this._bloodlineKey === 'elite_heal') this._bloodlineHudLabel.string = this._blFuryStacks > 0 ? `猩红猎手 · 血怒 ${this._blFuryStacks}/${this._blCards['blc_crimson_1'] ? 8 : 5} (+${this._blFuryStacks * 6}%攻)` : `猩红猎手 · 血斩充能 ${this._blCrimsonKills % waveLimit}/${waveLimit}`;
-            else if (this._bloodlineKey === 'astral_extract') this._bloodlineHudLabel.string = '星界行者 · 二段跳陨星 | 相位瞬步';
+            if (this._bloodlineKey === 'exp') line = `奥术师 · 星弹充能 ${Math.min(this._blArcaneHits, starLimit)}/${starLimit}`;
+            else if (this._bloodlineKey === 'extract_shield') line = this._blPaladinShield ? '圣殿守卫 · 圣光护盾就绪!' : `圣殿守卫 · 护盾充能 ${Math.max(0, this._blPaladinCd).toFixed(1)}s`;
+            else if (this._bloodlineKey === 'chest_speed') line = this._blShadowHaste > 0 ? `潜行者 · 影步疾风 ${this._blShadowHaste.toFixed(1)}s` : (this._stealthTimer > 0 ? `潜行者 · 暗影隐身 ${this._stealthTimer.toFixed(1)}s` : '潜行者 · 翻滚影刃+隐身');
+            else if (this._bloodlineKey === 'greed_fortune') line = `炼金师 · 点金酸池 | 雷达 ${Math.max(0, this._blRadarTimer).toFixed(0)}s`;
+            else if (this._bloodlineKey === 'elite_heal') line = this._blFuryStacks > 0 ? `猩红猎手 · 血怒 ${this._blFuryStacks}/${this._blCards['blc_crimson_1'] ? 8 : 5} (+${this._blFuryStacks * 6}%攻)` : `猩红猎手 · 血斩充能 ${this._blCrimsonKills % waveLimit}/${waveLimit}`;
+            else if (this._bloodlineKey === 'astral_extract') line = '星界行者 · 二段跳陨星 | 相位瞬步';
+            this._bloodlineHudLabel.string=this._forestArt?line.replace(' · ','\n').replace(' | ','\n'):line;
         }
 
         const carry = this.getBigRedCarryState();
@@ -4640,27 +4765,29 @@ export class BattleController extends Component {
         const weaponKey = this._forestArt ? this._weapons.map(w =>
             [w.id,w.level,w.isOverloaded,w.isMythicAwakened,w.isSuper,SaveManager.inst.data.weaponGodForge[w.id]].join('/')
         ).join('|') : '';
-        if (!this._forestArt || weaponKey !== this._weaponBarKey || !this._weaponsBar.children.length) {
-            const shortName: Record<string,string> = {
-                sword_dragon:'巨剑',staff_arcane:'法杖',bow_elf:'月神弓',whip_crimson:'魔鞭',
-                tome_necro:'魔典',shield_holy:'圣盾',dagger_shadow:'飞刃',flask_thunder:'雷瓶',
-            };
+        if (!this._forestArt || weaponKey !== this._weaponBarKey || (this._weapons.length>0 && !this._weaponsBar.children.length)) {
             this._weaponBarKey = weaponKey;
             this._weaponsBar.destroyAllChildren();
             for (let i = 0; i < 4; i++) {
                 const rw = this._weapons[i];
+                if(this._forestArt){
+                    if(!rw)continue;
+                    const slot=createUINode('WSlot_'+i,this._weaponsBar,72,84,(i-(this._weapons.length-1)/2)*76,0);
+                    const gf=SaveManager.inst.data.weaponGodForge[rw.id]||0;
+                    const rank=rw.isOverloaded?'超载':rw.isMythicAwakened?'神话':rw.isSuper?'超武':gf>0?`神${gf}·L${rw.level}`:`Lv.${rw.level}`;
+                    chapterIcon(slot,rw.id,58,0,13);
+                    createLabel(rank,slot,21,rw.isMythicAwakened?'#ff9499':rw.isSuper?'#ffca67':'#ffe5ad',74,30,0,-26,'center',true);
+                    continue;
+                }
                 const slot = createUINode('WSlot_' + i, this._weaponsBar, 158, 38, -246 + i * 164, 0);
                 if (!rw) {
                     drawBox(slot, '#1d1729', 220, '#3f3554', 1.5, 8);
-                    createLabel(this._forestArt?'◇':'空魔器槽', slot, this._forestArt?22:15, '#71717a', 148, 28, 0, 0, 'center');
+                    createLabel('空魔器槽', slot, 15, '#71717a', 148, 28, 0, 0, 'center');
                 } else {
                     const gf = SaveManager.inst.data.weaponGodForge[rw.id] || 0;
                     drawBox(slot, rw.isMythicAwakened || gf > 0 ? '#4d0a1a' : rw.isSuper ? '#33230d' : '#1d1729', 240, rw.isMythicAwakened || gf > 0 ? '#ff3b4e' : rw.cfg.colorHex, 2, 8);
                     const tag = rw.isOverloaded ? '超载' : rw.isMythicAwakened ? '神话' : rw.isSuper ? '超武' : gf > 0 ? `神${gf}·L${rw.level}` : `Lv${rw.level}`;
-                    if(this._forestArt) {
-                        chapterIcon(slot,rw.id,36,-58,0);
-                        createLabel(`${shortName[rw.id] || rw.cfg.name} · ${tag}`,slot,19,'#ffebbc',112,32,18,0,'center',true);
-                    } else createLabel(`${rw.cfg.name.slice(0, 3)}·${tag}`, slot, 15, '#fef08a', 148, 28, 0, 0, 'center', true);
+                    createLabel(`${rw.cfg.name.slice(0, 3)}·${tag}`, slot, 15, '#fef08a', 148, 28, 0, 0, 'center', true);
                 }
             }
         }
@@ -4676,10 +4803,10 @@ export class BattleController extends Component {
                 glow?.destroy();
                 this._growthSlots.splice(i,1);
             }else{
-                const g=drawBox(glow||createUINode('Growth',slot,158,38),pulse.color,Math.round(62*(1-age)),undefined,0,8);
+                const g=drawBox(glow||createUINode('Growth',slot,72,84),pulse.color,Math.round(62*(1-age)),undefined,0,8);
                 g.strokeColor=hexColor(pulse.color,Math.round(242*(1-age)));
                 g.lineWidth=3;
-                g.roundRect(-79,-19,158,38,8);g.stroke();
+                g.roundRect(-36,-42,72,84,8);g.stroke();
             }
         }
         if (this._extractCompassLabel && this._extractGates.length > 0) {
@@ -4727,13 +4854,17 @@ export class BattleController extends Component {
         const goal = this.battleGuide(!!bossEnt && Math.hypot(bossEnt.x - this._px, bossEnt.y - this._py) < 620);
         if (this._skipGuide.active !== !!goal) {
             this._skipGuide.active = !!goal;
-            this._statusBanner.node.setPosition(goal ? (this._forestArt?-49:-40) : 0, 0);
+            if(this._forestArt){
+                this._statusBanner.node.getComponent(UITransform)!.setContentSize(goal?366:456,42);
+                this._statusBanner.node.setPosition(goal?-45:0,0);
+                this._statusBanner.fontSize=goal?23:24;
+            }else this._statusBanner.node.setPosition(goal?-40:0,0);
         }
         if(this._forestArt) {
-            const y=curseBox.active?248:294;
+            const y=curseBox.active?292:342;
             if(this._bossBarBox.position.y!==y){
-                this._bossBarBox.setPosition(-70,y);
-                this._warnings?.setOffset(y-294);
+                this._bossBarBox.setPosition(0,y);
+                this._warnings?.setOffset(y-342);
             }
         }
         if (goal) this._statusBanner.string = goal;
@@ -4757,7 +4888,12 @@ export class BattleController extends Component {
             bg.clear();
             bg.fillColor = hexColor('#140812', 255); bg.rect(-206, -8, 412, 16); bg.fill();
             bg.fillColor = hexColor(bossEnt.phase >= 2 ? '#ff2a4b' : '#e07a32', 255);
-            bg.rect(-206, -8, 412 * Math.max(0, bossEnt.hp / bossEnt.maxHp), 16); bg.fill();
+            const width=412*Math.max(0,bossEnt.hp/bossEnt.maxHp);
+            bg.rect(-206,-8,width,16);bg.fill();
+            if(this._forestArt){
+                bg.fillColor=hexColor('#ffce91',154);
+                bg.rect(-206,4,width,4);bg.fill();
+            }
             if (bossEnt.shield > 0 && bossEnt.maxShield > 0) {
                 bg.fillColor = hexColor('#38bdf8', 230);
                 bg.rect(-206, -8, 412 * Math.max(0, bossEnt.shield / bossEnt.maxShield), 5); bg.fill();
@@ -4794,9 +4930,9 @@ export class BattleController extends Component {
         const trial = !this._arenaTrial && this.findNearProp('trial_monolith', 76);
         const altarText = '猩红血祭\n(-' + (this._perkVampPact ? 15 : 25) + '%血)';
         if(this._forestArt) {
-            this._contextBtnLabel.string=nearCw?'击碎\n暗壁':seal?'破除\n血印':trial?'开启\n试炼':
-                rune?'传送\n石碑':obelisk?'深渊契约\n幸运+0.45':altar?altarText:
-                nw?.sealed?(this._runestones?'符石\n解封':'需要\n符石'):
+            this._contextBtnLabel.string=nearCw?'击碎暗壁':seal?'破除血印':trial?'开启试炼':
+                rune?'传送石碑':obelisk?'深渊契约\n幸运+0.45':altar?altarText:
+                nw?.sealed?(this._runestones?'符石解封':'需要符石'):
                 nw?'注魔结界\n(15魔尘)':'开背包';
         } else if (nearCw) this._contextBtnLabel.string = '💥\n击碎暗壁\n(E/翻滚)';
         else if (seal) this._contextBtnLabel.string = '破除血印\n(E键)';

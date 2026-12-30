@@ -2,6 +2,51 @@
 
 **唯一维护工程为本目录，唯一试玩入口为 [Creator Web Mobile](http://127.0.0.1:8931/)。** 基线为 v0.9.5-alpha.1。12 章及全部学院、战斗、结算界面在这里开发。主场景为 [Main.scene](assets/scenes/Main.scene)。仓库根部的 preview 仅作历史设计与行为参考，不再运行或维护。试玩使用本机 Creator 存档，电脑队友为本地 AI。
 
+## Mac 换机自检
+
+先按[仓库交接](../ART_HANDOFF.md)确认分支、远端及交接消息中的完整提交号。以下数量对应 Windows 交接版本。在仓库根目录用已有 Node.js 执行只读检查，无需安装 npm 包。先核对文件再让 Creator 导入，避免缺少 .meta 时生成新 UUID。若远端已有后续开发，先比较提交差异，不能按旧数量删除文件。
+
+```bash
+node <<'NODE'
+const fs = require('fs'), {execFileSync} = require('child_process');
+const root = 'abyss-extraction/', assets = root + 'assets/';
+const check = (ok, msg) => { if (!ok) throw Error(msg) };
+const json = f => JSON.parse(fs.readFileSync(f, 'utf8').replace(/^\uFEFF/, ''));
+const tracked = execFileSync('git', ['ls-files','-z','--',root]).toString().split('\0').filter(Boolean);
+check(tracked.length === 391, 'Check handoff revision: ' + tracked.length);
+const files = new Set(tracked), ids = new Set();
+for (const file of files) {
+  check(fs.existsSync(file) && fs.statSync(file).size > 0, file);
+  if (!file.startsWith(assets)) continue;
+  if (!file.endsWith('.meta')) { check(files.has(file+'.meta'), file); continue }
+  const id = json(file).uuid;
+  check(id && !ids.has(id) && fs.existsSync(file.slice(0,-5)), file);
+  ids.add(id);
+}
+check(ids.size === 196, 'Check UUIDs');
+check(json(root+'package.json').creator.version === '3.8.8', 'Creator version');
+const scene = json(assets+'scenes/Main.scene.meta').uuid;
+check(scene && scene === json(root+'settings/v2/packages/builder.json').common.startScene, 'Main.scene');
+check(files.has(assets+'scripts/battle/RealmMotion.ts'), 'RealmMotion.ts');
+function art(name, type) {
+  const f = assets+'resources/sprites/'+name+'.png';
+  check(files.has(f) && json(f+'.meta').userData.type === type, f);
+  const fd = fs.openSync(f,'r'), head = Buffer.alloc(8);
+  fs.readSync(fd,head,0,8,0); fs.closeSync(fd);
+  check(head.toString('hex') === '89504e470d0a1a0a', f);
+}
+for (let n=2;n<=12;n++) for (const key of ['realm','masonry','fauna','fauna_ink','fauna_motion','fauna_stride'])
+  art(key+'_'+n,'sprite-frame');
+art('realm_ledges','sprite-frame');
+for (const room of ['forge','appraisal','alchemy']) art('room_'+room,'texture');
+const rows = fs.readFileSync('docs/creator-acceptance.csv','utf8').trim().split(/\r?\n/).slice(1);
+check(rows.length === 51 && rows.every((line,i)=>line.startsWith((i+1)+',')), 'Acceptance CSV');
+console.log('Creator 3.8.8 / Main.scene / 391 files / 196 UUIDs / 66 chapter textures / 4 shared / 51 checks');
+NODE
+```
+
+检查通过后按下方「从仓库根目录恢复预览」重新构建。用 `lsof -nP -iTCP:8931 -sTCP:LISTEN` 检查本机端口。已有进程时先核对用途和运行目录，不强停。Mac 只比较本机新构建和本机 HTTP 返回文件，跨平台不要求打包哈希一致。
+
 ## Windows 换机自检
 
 按[仓库交接](../ART_HANDOFF.md)核对 `origin`、`art/visual-overhaul` 与本次交接提交。原目录有未提交改动或本地分叉时先原样保留，另选空目录克隆该分支，不覆盖已有工作。不要同步本地缓存或修改系统 Git 配置。打开编辑器前，在仓库根目录用 PowerShell 运行以下只读检查。
@@ -22,17 +67,22 @@ foreach ($m in $metas) {
     $ids[$id] = $true
 }
 foreach ($n in 2..12) {
-    foreach ($kind in 'realm','masonry','fauna') {
+    foreach ($kind in 'realm','masonry','fauna','fauna_motion','fauna_ink','fauna_stride') {
         $file = "$root/assets/resources/sprites/${kind}_$n.png"
         if (!(Test-Path -LiteralPath $file) -or !(Test-Path -LiteralPath "$file.meta")) { throw $file }
     }
 }
+foreach ($name in 'realm_ledges','room_forge','room_appraisal','room_alchemy') {
+    $file = "$root/assets/resources/sprites/$name.png"
+    if (!(Test-Path -LiteralPath $file) -or !(Test-Path -LiteralPath "$file.meta")) { throw $file }
+}
+if ($ids.Count -ne 196) { throw 'Check handoff UUIDs' }
 $checks = Import-Csv -Encoding UTF8 'docs/creator-acceptance.csv'
 if ($checks.Count -ne 51) { throw 'Check acceptance CSV' }
-"Creator $version / Main.scene OK / $($ids.Count) unique UUIDs / 33 chapter textures / 51 checks"
+"Creator $version / Main.scene OK / $($ids.Count) unique UUIDs / 66 chapter textures / 4 shared / 51 checks"
 ```
 
-本次交接有 158 个唯一的顶层导入 UUID，33 张分章运行贴图。清单有 51 条记录，包含待验项。缺少文件时先检查分支与提交，避免在错误版本上重新生成标识。工程无额外 npm 依赖，使用已安装的 Creator 3.8.8。Mac 的浏览器进度和本地端口不会随 Git 迁移。使用独立浏览器配置验收，保护家里的既有进度。
+本次交接共 391 个工程文件，196 个唯一的顶层导入 UUID。第 2–12 章各有 6 张分章贴图，另有共享平台图集与 3 张工坊原画。51 项清单包含待验项。工程无额外 npm 依赖，使用已安装的 Creator 3.8.8。浏览器进度和本地端口不会随 Git 迁移。使用独立浏览器配置验收，保护本机既有进度。
 
 ## 从仓库根目录恢复预览
 

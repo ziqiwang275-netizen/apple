@@ -122,6 +122,53 @@ export function wash(p:Node,w:number,h:number,x:number,y:number,id:'footer'|'act
     return n;
 }
 
+// 工坊沿用原画比例。短屏裁掉上方拱顶，保留铁砧、匣锁与炉口。
+export function workshopScene(p:Node,tab:'forge'|'warehouse'|'alchemy',extra:number) {
+    const forge=tab==='forge';
+    const bottom=forge?266:334;
+    const h=535+extra-bottom;
+    const clip=createUINode('WorkshopView',p,720,h,0,bottom+h/2);
+    clip.addComponent(Mask);
+    const offset=(480-h)*(forge ? .26 : tab==='warehouse' ? .035 : -.04);
+    crest(clip,'room_'+(tab==='warehouse'?'appraisal':tab),720,0,offset,480);
+    const edge=(upper:boolean)=>{
+        const height=upper?100:forge?102:66;
+        const n=createUINode('Fade',clip,720,height,0,(upper?1:-1)*(h-height)/2);
+        paint(n,upper?'WorkshopTop':'WorkshopBottom',4,96,c=>{
+            const g=c.createLinearGradient(0,upper?0:96,0,upper?96:0);
+            g.addColorStop(0,'#17132b');g.addColorStop(.46,'#17132bbd');g.addColorStop(1,'#17132b00');
+            c.fillStyle=g;c.fillRect(0,0,4,96);
+        });
+    };
+    edge(true);edge(false);
+}
+
+// 武器卡和背包只透出对应房间的上半部，底部淡出，避免背景穿入文字和物品格。
+export function workshopPanel(panel:Node,room:'forge'|'appraisal') {
+    const {width,height}=panel.getComponent(UITransform)!;
+    const w=width-14,h=Math.min(w*2/3,room==='forge'?410:175);
+    const clip=createUINode('RoomInset',panel,w,h,0,(height-h)/2-7);
+    clip.addComponent(Mask);
+    crest(clip,'room_'+room,w,0,h/2-w/3,w*2/3);
+    const shade=createUINode('Fade',clip,w,h);
+    const bag=room==='appraisal';
+    if(!paint(shade,'Inset_'+room,4,128,c=>{
+        const g=c.createLinearGradient(0,0,0,128);
+        const base=bag?'#1b172b':'#1b152c';
+        g.addColorStop(0,base+'55');g.addColorStop(.48,base+'ae');g.addColorStop(1,base);
+        c.fillStyle=g;c.fillRect(0,0,4,128);
+    }))drawBox(shade,'#1b152c',180);
+}
+
+export function cardLight(parent:Node,tint:string,diameter:number) {
+    const n=createUINode('Bloom',parent,diameter,diameter);
+    paint(n,'Card_'+tint,128,128,c=>{
+        const g=c.createRadialGradient(64,64,0,64,64,64);
+        g.addColorStop(0,tint+'66');g.addColorStop(1,tint+'00');
+        c.fillStyle=g;c.fillRect(0,0,128,128);
+    });
+}
+
 // 每章共用普通、血封两张彩窗。固定纹样不占用战斗随机数。
 // 远景只画一张可平移的灰阶剪影，透出章节原有天空色。不占用关卡随机序列。
 export function distantSpires(parent:Node) {

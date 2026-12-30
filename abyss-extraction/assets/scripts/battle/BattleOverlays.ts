@@ -1,6 +1,6 @@
-import { action, crest, enamel, ink, nightPanel } from '../ui/AcademyArt';
+import { action, cardLight, crest, enamel, ink, nightPanel, workshopPanel } from '../ui/AcademyArt';
 import { chapterIcon } from '../ui/ChapterOneIcons';
-import { Graphics, EventTouch, Game, game, Label, Node, view } from 'cc';
+import { EventTouch, Game, game, Label, Node, view } from 'cc';
 import {
     BloodlineCardConfig,
     GREED_PERKS,
@@ -41,10 +41,12 @@ export class BattleOverlays {
     ):Node {
         const modal=createModalBackdrop(parent,'ThreeChoiceModal');
         const rows=!initial||view.getFrameSize().width<310;
-        const panel=createUINode('Panel',modal,676,rows?914:690);
+        // 初选不显示刷新栏，收回空白，同时保留原有三张卡的触控位置。
+        const offset=rows&&initial?56:0;
+        const panel=createUINode('Panel',modal,676,rows?914-offset*2:690,0,offset);
         drawBox(panel,'#1b152c',254,'#c79963',3,24);
-        nightPanel(panel);
-        const top=rows?383:273;
+        workshopPanel(panel,'forge');
+        const top=rows?383-offset:273;
         ink(panel,initial?'选择初始武器':'秘法觉醒',0,top,36,578);
         const subtitle=initial?(context==='迷雾精灵古树'?'选择一件魔器，自动攻击附近敌人':context):context+'　选择一项强化';
         ink(panel,subtitle,0,top-60,24,604,'#eadcf2','sans');
@@ -59,14 +61,12 @@ export class BattleOverlays {
             perk_hoarder_might:5,perk_vamp_pact:0,perk_crit_eye:4,perk_chain_lightning:3};
         options.slice(0,3).forEach((opt,i)=>{
             const card=action(panel,'TarotCard_'+i,rows?616:197,rows?185:470,
-                rows?0:(i-1)*211,rows?184-i*201:-63,()=>finish(()=>onPick([opt])));
+                rows?0:(i-1)*211,rows?184-i*201-offset:-63,()=>finish(()=>onPick([opt])));
             const rare=opt.kind==='super_evolve'||opt.kind==='mythic_red';
             drawBox(card,rare?opt.bgHex:'#31243f',249,initial?'#997787':opt.borderHex,rare?3:1.8,18);
             const x=rows?-237:0,y=rows?0:113;
             const art=createUINode('Emblem',card,128,128,x,y);
-            const ring=art.addComponent(Graphics);
-            ring.fillColor=hexColor(opt.borderHex,9);
-            for(let r=rows?64:95;r>12;r-=9){ring.circle(0,0,r);ring.fill()}
+            cardLight(art,opt.borderHex,rows?140:194);
             const perk=opt.perk?.id||'';
             if(opt.weaponId)chapterIcon(art,opt.weaponId,rows?121:184);
             else if(perk in relics)crest(art,'relic_'+relics[perk],106);
@@ -274,6 +274,7 @@ export class BattleOverlays {
         const panel = createUINode('BagPanel', modal, 670, 1080, 0, 0);
         drawBox(panel, forest?'#1b172b':'#120f1c', 252, forest?'#d0a068':'#d4af37', 3, 20);
 
+        if(forest)workshopPanel(panel,'appraisal');
         const contentRoot = createUINode('Content', panel, 650, 1060, 0, 0);
 
         const render = () => {
@@ -286,7 +287,7 @@ export class BattleOverlays {
             const nearGroundReds = nearbyGroundLoots.filter(gl => getLootById(gl.lootId).isBigRed);
             const redActionCount = vb.unprotectedRedCount + nearGroundReds.length;
             if (forest) {
-                createLabel('探险背包',contentRoot,32,'#ffe4a5',222,46,-192,493,'left',true);
+                ink(contentRoot,'探险背包',-192,493,34,222,'#ffe2a0','serif','left');
                 chapterIcon(contentRoot,'coin',41,34,494);
                 createLabel(vb.totalVal.toLocaleString(),contentRoot,30,'#ffdd91',205,44,155,494,'right',true);
             } else createLabel(`🎒 总估值 💰${vb.totalVal.toLocaleString()}`, contentRoot, 22, '#fde047', 235, 34, -198, 496, 'left', true);
@@ -355,7 +356,7 @@ export class BattleOverlays {
                 }
                 if (swapped > 0) {
                     bag.packBigRedsToSafeBox();
-                    onToast(`⚡ 智能换装完成：换入 ${swapped} 件，净增估值 +💰${formatGold(totalGain)}！`);
+                    onToast(`智能换装完成：换入 ${swapped} 件，净增估值 +${formatGold(totalGain)}！`);
                     render();
                     if (bigRedPicked) handleRedPickup(bigRedPicked);
                 } else {
@@ -496,7 +497,7 @@ export class BattleOverlays {
                             selectedGroundId = gl.id;
                         }
                         selectedUid = null;
-                        onToast(`📤 已将【${getLootById(rem.lootId).name}】放到脚下地面（不会消失）`);
+                        onToast(`已将【${getLootById(rem.lootId).name}】放到脚下地面（不会消失）`);
                     }
                     render();
                     return;
@@ -532,9 +533,9 @@ export class BattleOverlays {
                 selectedUid = res.added.uid;
                 selectedGroundId = null;
                 if (droppedNames.length > 0) {
-                    onToast(`🔄 已换入【${cfg.name}】，原【${droppedNames.join('、')}】已放到地面！`);
+                    onToast(`已换入【${cfg.name}】，原【${droppedNames.join('、')}】已放到地面！`);
                 } else {
-                    onToast(targetSafe ? `🔒 已拖入安全魔匣【${cfg.name}】` : `📥 已拾取【${cfg.name}】`);
+                    onToast(targetSafe ? `已拖入安全魔匣【${cfg.name}】` : `已拾取【${cfg.name}】`);
                 }
                 if (cfg.isBigRed && handleRedPickup(res.added)) return;
                 render();
@@ -648,7 +649,16 @@ export class BattleOverlays {
 
             // 4. 底部选中物品详情与操作栏
             const detailBox = createUINode('DetailBox', contentRoot, 610, 175, 0, -398);
-            drawBox(detailBox, '#1c1629', 245, '#64748b', 2, 14);
+            drawBox(detailBox, '#1c1629', 245, '#85667c', 2, 14);
+            const detailTitle=(cfg:ReturnType<typeof getLootById>,w:number,h:number,ground=false)=>{
+                const color=RARITY_COLORS[cfg.rarity];
+                const prefix=ground?'地面 · ':'';
+                if(!chapterIcon(detailBox,cfg.id,38,-272,58))createLabel(cfg.iconText,detailBox,18,color,36,32,-272,58);
+                createLabel(prefix+'['+RARITY_NAMES[cfg.rarity]+'] '+cfg.name+'  '+w+'×'+h,detailBox,22,
+                    cfg.isBigRed?'#ffa2a4':color,390,34,-50,58,'left',true);
+                crest(detailBox,'coin',30,171,58);
+                ink(detailBox,formatGold(cfg.value),240,58,22,100,'#ffde96','sans','right');
+            };
 
             const describe = (cfg: ReturnType<typeof getLootById>, ground = false) => {
                 const effect = cfg.carryEffect;
@@ -662,10 +672,7 @@ export class BattleOverlays {
                 createLabel('按住物品拖拽即可移动、跨区、互换或丢到地面', detailBox, 19, '#94a3b8', 560, 40, 0, 0, 'center');
             } else if (sel) {
                 const cfg = getLootById(sel.lootId);
-                const rCol = RARITY_COLORS[cfg.rarity];
-                if(forest&&!chapterIcon(detailBox,cfg.id,36,-272,58))createLabel(cfg.iconText,detailBox,18,rCol,36,32,-272,58);
-                createLabel(`[${RARITY_NAMES[cfg.rarity]}] ${cfg.name}  (${sel.w}×${sel.h})`, detailBox, 23, rCol, forest?348:380, 32, forest?-72:-100, 58, 'left', true);
-                createLabel(`💰 ${formatGold(cfg.value)}`, detailBox, 23, '#fde047', 180, 32, 195, 58, 'right', true);
+                detailTitle(cfg,sel.w,sel.h);
                 describe(cfg);
 
                 createButton(
@@ -680,8 +687,8 @@ export class BattleOverlays {
                         onToast(r.msg);
                         render();
                     },
-                    '#064e3b',
-                    '#34d399',
+                    '#233e39',
+                    '#76b59e',
                     '#ecfdf5',
                     forest?20:17,
                 );
@@ -701,8 +708,8 @@ export class BattleOverlays {
                         onToast(bag.rotateItem(sel.uid).msg);
                         render();
                     },
-                    sel.w !== sel.h ? '#1e293b' : '#27272a',
-                    sel.w !== sel.h ? '#60a5fa' : '#52525b',
+                    sel.w !== sel.h ? '#39273f' : '#27272a',
+                    sel.w !== sel.h ? '#bd946d' : '#52525b',
                     sel.w !== sel.h ? '#e0f2fe' : '#94a3b8',
                     forest?20:17,
                 );
@@ -723,13 +730,13 @@ export class BattleOverlays {
                                 selectedGroundId = dropped.id;
                             }
                             selectedUid = null;
-                            onToast(`📤 已将【${cfg.name}】放到脚下地面（不会消失）`);
+                            onToast(`已将【${cfg.name}】放到脚下地面（不会消失）`);
                         }
                         render();
                     },
-                    '#422006',
-                    '#fbbf24',
-                    '#fef08a',
+                    '#432332',
+                    '#c5857a',
+                    '#ffc7b0',
                     forest?20:17,
                 );
 
@@ -744,7 +751,7 @@ export class BattleOverlays {
 
                 if (cfg.isBigRed) {
                     const limit = matchWeaponId ? '' : BattleOverlays.treeHeartFusionLimit(cfg.id, equippedWeaponIds.length);
-                    const labelText = matchWeaponId ? '🔥 局内融合觉醒' : limit ? '本局无法融合' : '需装备对应武器';
+                    const labelText = matchWeaponId ? '局内融合觉醒' : limit ? '本局无法融合' : '需装备对应武器';
                     createButton(
                         labelText,
                         detailBox,
@@ -771,16 +778,14 @@ export class BattleOverlays {
                 }
             } else if (selGround) {
                 const cfg = getLootById(selGround.lootId);
-                const rCol = RARITY_COLORS[cfg.rarity];
-                createLabel(`📍地面 [${RARITY_NAMES[cfg.rarity]}] ${cfg.name} (${cfg.w}×${cfg.h})`, detailBox, 22, rCol, 410, 32, -85, 58, 'left', true);
-                createLabel(`💰 ${formatGold(cfg.value)}`, detailBox, 22, '#fde047', 160, 32, 205, 58, 'right', true);
+                detailTitle(cfg,cfg.w,cfg.h,true);
                 const plan = bag.findBestReplacement(selGround.lootId);
                 const gainTag = plan
-                    ? (plan.direct ? ` (+💰${formatGold(cfg.value)})` : plan.netGain >= 0 ? ` (+💰${formatGold(plan.netGain)})` : ` (-💰${formatGold(-plan.netGain)})`)
+                    ? (plan.direct ? ` (+${formatGold(cfg.value)})` : plan.netGain >= 0 ? ` (+${formatGold(plan.netGain)})` : ` (-${formatGold(-plan.netGain)})`)
                     : '';
                 describe(cfg, true);
 
-                createButton('📥 拾取入包', detailBox, 250, 48, -145, -46, () => {
+                createButton('拾取入包', detailBox, 250, 48, -145, -46, () => {
                     const added = bag.tryAddLoot(selGround.lootId);
                     if (!added) {
                         onToast('背包已满！请拖入背包格子或点右侧「一键替换」');
@@ -791,12 +796,12 @@ export class BattleOverlays {
                     if (onConsumeGroundLoot) onConsumeGroundLoot(selGround.id);
                     selectedUid = added.uid;
                     selectedGroundId = null;
-                    onToast(`📥 已拾取【${cfg.name}】`);
+                    onToast(`已拾取【${cfg.name}】`);
                     if (cfg.isBigRed && handleRedPickup(added)) return;
                     render();
-                }, '#064e3b', '#34d399', '#ecfdf5', 18);
+                }, '#233e39', '#76b59e', '#ecfdf5', 20);
 
-                createButton(`🔄 一键替换${gainTag}`, detailBox, 250, 48, 145, -46, () => {
+                createButton(`一键替换${gainTag}`, detailBox, 250, 48, 145, -46, () => {
                     let best: { inSafe: boolean; x: number; y: number; w: number; h: number; val: number } | null = null;
                     const scan = (inSafe: boolean, w: number, h: number) => {
                         const cols = inSafe ? bag.safeCols : bag.mainCols;
@@ -817,7 +822,7 @@ export class BattleOverlays {
                         return;
                     }
                     handlePlaceGround(selGround, best.inSafe, best.x, best.y, best.w, best.h);
-                }, '#b45309', '#fbbf24', '#ffffff', 18);
+                }, '#552d40', '#d4a66e', '#ffeac6', 20);
             }
         };
 
@@ -844,10 +849,11 @@ export class BattleOverlays {
             drawBox(panel,success?'#18182c':'#231328',253,success?'#e0b06b':'#c97971',3,21);
             nightPanel(panel);
             chapterIcon(panel,success?'compass':'boss',74,-130,297);
+            ink(panel,success?'撤离成功':'撤离失败',30,300,40,280,success?'#ffe29e':'#ffada8');
         } else drawBox(panel, success ? '#0e1f1a' : '#210c12', 252, success ? '#fbbf24' : '#f43f5e', 4, 22);
 
-        createLabel(
-            forest?(success?'撤离成功':'撤离失败'):success ? '🏆 撤离成功' : '💀 撤离失败',
+        if(!forest)createLabel(
+            success ? '🏆 撤离成功' : '💀 撤离失败',
             panel,
             36,
             success ? '#fde047' : '#fb7185',

@@ -52,7 +52,10 @@ export class GameApp extends Component {
         // 与底部操作区共用安全区基准。长屏不再把战斗提示压到跳跃时的掉落物铭牌上。
         const dock=battle.getChildByPath('HudRoot/HudBottom');
         const k=dock?.scale.x ?? 1;
-        this._toastRoot.setPosition(dock?.position.x ?? 0,(dock?.position.y ?? 0)-337*k);
+        // 提示下沿与背包、魔器和交互键顶端之间留出 10 个设计像素。
+        const belt=dock?.getChildByName('WeaponsBar');
+        const y=belt?belt.position.y+84:-337;
+        this._toastRoot.setPosition(dock?.position.x ?? 0,(dock?.position.y ?? 0)+y*k);
         this._toastRoot.setScale(k,k);
     }
 

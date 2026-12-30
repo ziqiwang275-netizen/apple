@@ -1,5 +1,6 @@
-import { EffectAsset, Graphics, Label, Material, Node, Rect, Size, Sprite, SpriteFrame, UITransform, resources } from 'cc';
+import { EffectAsset, Vec4, Graphics, Label, Material, Node, Rect, Size, Sprite, SpriteFrame, UITransform, resources } from 'cc';
 import { createLabel, createUINode, drawBox, hexColor } from '../ui/UIHelper';
+import { frameSize, frameTop, profiles, RealmMotion } from './RealmMotion';
 
 // Web 主角 V2 和魔怪 V6 的透明动作采样。所有帧沿用同一个脚底锚点。
 // 每把武器 24 帧（待机 4、跑 8、跳 4、出手 6、蓄势、倒地），末尾共用翻滚 8 帧。
@@ -22,20 +23,68 @@ const props: Record<string,number[]> = {
     gate:[1126,757,182,178,107], awake:[1319,757,182,178,107],
 };
 type Pulse = {x:number;y:number;start:number;colour:string;radius:number};
-type RealmFoe=Foe & {animPhase:number;stunTimer:number;phaseTransTimer:number;skillCd:number;hitFlash:number};
+type RealmFoe=Foe & {animPhase:number;stunTimer:number;phaseTransTimer:number;skillCd:number;hitFlash:number;
+    flying:boolean;lungeTimer:number;x:number;y:number;sprNode:Node};
+type Fall={node:Node; sprite:Sprite; start:number; x:number; y:number; angle:number; duration:number; air:boolean};
+// 各章步频、翼拍频率、蓄力后倾、施法抬升、收势时间。只驱动图层，不回写角色或技能。
+const motion=[
+    [],[],[2.8,2.6,4,5,.22],[2.1,2.2,3,0,.32],[2.4,1.9,5,7,.28],
+    [3.2,3.5,6,2,.18],[2.4,2.3,4,6,.30],[2.9,2.8,5,0,.24],
+    [2.2,1.8,3,5,.28],[2.6,2.1,4,0,.30],[2.3,2.0,3,4,.26],
+    [2.5,2.4,5,6,.23],[3.1,3.2,6,2,.21],
+];
 const realmLight=['','','#c395ff','#ffac45','#8affef','#ff7382','#79ffc8','#ffa04a','#ef83ff','#a0ecff','#ffe399','#9acfff','#ff4867'];
+const inkTop=[0,0,0,176,432];
+const strideTop=[0,304,144,480,736];
 // 按章从新关键帧量取的局部光源（法书、熔炉、珠杖、剑尖等）。X 朝敌人正面。
 const lordFocus=[[],[],[45,69],[8,51],[46,112],[56,28],[52,77],[40,101],[4,80],[40,96],[21,118],[44,106],[44,107]];
 const variantFocus=[[],[],[27,52],[25,28],[23,56],[23,24],[20,25],[21,32],[2,37],[13,41],[25,30],[21,57],[31,28]];
 export class ChapterOneArt {
     private sheets: SpriteFrame[] = [];
     private rim?: Material;
+    private foeMaterial?: Material;
+    private paintedMaterial?: Material;
+    private strideMaterial?: Material;
     private outlined=false;
     private frames = new Map<string,SpriteFrame>();
     private disposed = false;
     private pulses: Pulse[] = [];
     private lastHit = -1;
     private blocked=new WeakMap<RealmFoe,number>();
+    private strikes=new WeakMap<RealmFoe,number>();
+    private windups=new WeakMap<RealmFoe,number>();
+    private animation?:RealmMotion;
+    private falls:Fall[]=[];
+
+    release(e:RealmFoe) {
+        if(this.chapter>1 && e.kind!=='hunter') this.strikes.set(e,this.clock);
+    }
+
+    // 只接管屏内已显示的精灵。实体、掉落和经验仍在击杀帧结算。
+    fall(e:RealmFoe) {
+        const node=e.sprNode;
+        if(this.chapter===1 || e.kind==='hunter' || !node.active || !this.sheets[3]) return false;
+        const sprite=node.getComponent(Sprite);
+        if(!sprite || !sprite.spriteFrame || (sprite.spriteFrame.texture!==this.sheets[3].texture &&
+            sprite.spriteFrame.texture!==this.sheets[4]?.texture && sprite.spriteFrame.texture!==this.sheets[5]?.texture &&
+            sprite.spriteFrame.texture!==this.sheets[6]?.texture)) return false;
+        if(this.falls.length>=8) this.falls.shift()!.node.destroy();
+        this.falls.push({node,sprite,start:this.clock,x:e.x,y:e.y,angle:node.angle,
+            duration:e.kind==='boss' ? .34 : e.flying ? .24 : .18,air:e.flying});
+        return true;
+    }
+
+    drawFalls(ox:number,oy:number) {
+        for(let i=this.falls.length-1;i>=0;i--) {
+            const f=this.falls[i], t=(this.clock-f.start)/f.duration;
+            if(t>=1) {f.node.destroy();this.falls.splice(i,1);continue;}
+            const back=f.node.scale.x;
+            const dy=f.air?6+10*t-32*t*t:4*t-12*t*t;
+            f.node.setPosition(ox+f.x+back*12*t,oy-f.y+dy);
+            f.node.angle=f.angle-back*(f.air?38:17)*t*t;
+            f.sprite.color=hexColor(t<.17?'#ffdfc1':'#b58fa3',Math.round(212*(1-t*t)));
+        }
+    }
 
     guardFlash(e:RealmFoe) { this.blocked.set(e,this.clock+.12); }
     private guarding(e:RealmFoe) { return (this.blocked.get(e) ?? -1)>this.clock; }
@@ -53,21 +102,64 @@ export class ChapterOneArt {
             const material=new Material();
             material.initialize({effectAsset:asset});
             this.rim=material;
+            if(profiles[chapter]){
+                this.foeMaterial=new Material();
+                this.foeMaterial.initialize({effectAsset:asset});
+                this.paintedMaterial=new Material();
+                this.paintedMaterial.initialize({effectAsset:asset});
+                this.strideMaterial=new Material();
+                this.strideMaterial.initialize({effectAsset:asset});
+                this.bindFoeLight();
+            }
         });
         const sheets=['ch01_environment','ch01_hunter_motion','ch01_foes'];
         if (chapter>1) sheets.push('fauna_'+chapter);
-        sheets.forEach((name,i)=>{
+        if(profiles[chapter]) {
+            this.animation=new RealmMotion(chapter,profiles[chapter]);
+            sheets.push('fauna_motion_'+chapter,'fauna_ink_'+chapter,'fauna_stride_'+chapter);
+        }
+        // 旧四帧只在手绘图集缺失时加载，避免每局重复解码两套动作。
+        let fallback=false;
+        const load=(i:number)=>{
+            const name=sheets[i];
             resources.load('sprites/'+name+'/spriteFrame',SpriteFrame,(err,sf)=>{
-                if (!err && !this.disposed) this.sheets[i]=sf;
+                if(err || !sf) {
+                    if(!this.disposed && i>=5 && !fallback) {
+                        fallback=true;
+                        load(4);
+                    }
+                    return;
+                }
+                if(i>=4) sf.addRef();
+                if(!this.disposed){
+                    this.sheets[i]=sf;
+                    if(i>=4)this.bindFoeLight();
+                }
+                else if(i>=4) sf.decRef();
             });
-        });
+        };
+        sheets.forEach((_,i)=>{if(i!==4)load(i);});
+    }
+
+    private bindFoeLight() {
+        if(this.sheets[5])this.paintedMaterial?.setProperty('paintedHeight',this.sheets[5].texture.height);
+        if(this.sheets[6])this.strideMaterial?.setProperty('paintedHeight',this.sheets[6].texture.height);
+        if(!this.foeMaterial || !this.sheets[4])return;
+        const c=hexColor(realmLight[this.chapter]);
+        this.foeMaterial.setProperty('foeLight',new Vec4(c.r/255,c.g/255,c.b/255,this.sheets[4].texture.height));
     }
 
     dispose() {
         this.disposed=true;
         this.rim?.destroy();
+        this.foeMaterial?.destroy();
+        this.paintedMaterial?.destroy();
+        this.strideMaterial?.destroy();
         this.frames.forEach(frame=>frame.destroy());
         this.frames.clear();
+        this.sheets[4]?.decRef();
+        this.sheets[5]?.decRef();
+        this.sheets[6]?.decRef();
     }
 
     private set(node: Node, sheet:number, u:number,v:number,w:number,h:number, width:number, footX:number,footY:number) {
@@ -98,42 +190,91 @@ export class ChapterOneArt {
         return this.set(node,0,x,y,w,h,width,w/2,4);
     }
 
-    // 每章仅加载一张敌群图。地面帧对齐脚底，飞行帧在同一躯干高度换翼。
-    realmEnemy(node:Node, e:RealmFoe, distance:number) {
+    // 仅加载本章的动作补帧。迟到或加载失败时仍可使用原关键姿态。
+    realmEnemy(node:Node, e:RealmFoe, distance:number, sx:number,sy:number,face:number) {
+        const [stride,wing,lean,rise,recovery]=motion[this.chapter];
         const held=e.stunTimer>0 || e.phaseTransTimer>0;
         const active=!held && e.castTimer>0;
-        if (e.kind==='boss') {
+        const boss=e.kind==='boss', elite=e.kind==='elite', normal=e.kind==='normal';
+        const beat=e.animPhase*(e.flying?wing:stride);
+        const flap=Math.sin(beat);
+        const elapsed=this.clock-(this.strikes.get(e)??-10);
+        const release=held?1:Math.min(1,elapsed/recovery);
+        const strike=Math.sin(Math.PI*Math.sqrt(release));
+        if(active && !this.windups.has(e)) this.windups.set(e,e.castTimer);
+        if(!active) this.windups.delete(e);
+        const progress=active?Math.min(1,((this.windups.get(e)??0)-e.castTimer)*5):0;
+        const brace=progress*progress*(3-2*progress)*Math.min(1,e.castTimer*7);
+        const recoil=e.hitFlash>0?Math.sin(Math.PI*Math.min(1,e.hitFlash/.12)):0;
+        const phase=Math.sin(Math.PI*Math.min(1,Math.max(0,e.phaseTransTimer/1.1)));
+        let ready=false;
+        const total=this.windups.get(e);
+        const windTime=total?Math.max(0,1-e.castTimer/total):0;
+        // 普通怪与变种怪共用步态图集，精英与领主沿用原手绘组。
+        let sheet=boss || elite?5:6;
+        const painted=!!this.sheets[sheet];
+        const track=this.animation && (painted || (this.sheets[4] && this.sheets[3])) ?
+            this.animation.sample(e,this.clock,beat,windTime,release,this.guarding(e),distance,painted && !!this.sheets[6]):undefined;
+        const dive=e.lungeTimer>0 || (this.chapter===5 && e.kind==='variant' && distance<100 &&
+            (!track || track.col===2));
+        if(track) {
+            const size=frameSize[track.row];
+            // 步态图集上两排各有六帧，下三排补精英、领主和终章二阶段。
+            if(track.col>=4)sheet=6;
+            const top=!painted?frameTop[track.row]:sheet===5?inkTop[track.row]:strideTop[track.row];
+            const col=track.col>=4 && (elite || boss)?track.col-4:track.col;
+            ready=this.set(node,painted?sheet:4,size*col,top,size,size,
+                this.animation!.profile.widths[track.row],size/2,4);
+        } else if (boss) {
             const row=this.chapter===12 && e.phase>=2?672:384;
-            const windup=active || e.phaseTransTimer>0;
-            return this.set(node,3,windup?288:0,row,288,288,150,144,16);
+            const windup=active || e.phaseTransTimer>0 || release<.38;
+            ready=this.set(node,3,windup?288:0,row,288,288,150,144,16);
+        } else {
+            const attack=normal ? flap<0 && distance>36 : elite ? flap<0 || distance<48 :
+                active || (this.chapter===4 && e.skillCd>4.14) || this.guarding(e) || dive;
+            const cell=(normal?0:elite?2:4)+((attack||release<.46)&&!held?1:0);
+            ready=this.set(node,3,cell%3*192,Math.floor(cell/3)*192,192,192,
+                normal?68:elite?100:80,96,elite && cell===3?20:12);
         }
-        const beat=e.animPhase;
-        const elite=e.kind==='elite', normal=e.kind==='normal';
-        const flap=Math.sin(beat*2.7)<0;
-        const attack=normal ? Math.sin(beat*2.8)<0 && distance>36 :
-            elite ? flap || distance<48 :
-            active || (this.chapter===4 && e.skillCd>4.14) ||
-            (this.chapter===3 && this.guarding(e)) || (this.chapter===5 && distance<100);
-        const cell=(normal?0:elite?2:4)+(attack&&!held?1:0);
-        return this.set(node,3,cell%3*192,Math.floor(cell/3)*192,192,192,
-            normal?68:elite?100:80,96,elite && cell===3?20:12);
+        if(!ready) return false;
+        const sprite=node.getComponent(Sprite)!;
+        // 手绘组已画明暗和材质，避免再叠一次旧图集的补光。
+        const material=painted?(sheet===5?this.paintedMaterial:this.strideMaterial)??null:track?this.foeMaterial??null:null;
+        if(sprite.customMaterial!==material)sprite.customMaterial=material;
+        // 翼拍与躯干的起伏错开四分之一周期。地面单位绕脚点转动，命中后回正。
+        const walking=normal && !held && (!track || this.clock-track.moved<.09);
+        const step=track?Math.sin(track.stride*2*Math.PI):flap;
+        const swing=held?0:e.flying?Math.cos(beat)*3:walking?step*2:Math.sin(e.animPhase*.74)*.8;
+        const lift=e.flying?6+flap*(dive?1:4):walking?Math.max(0,step)*2:0;
+        const wind=brace*(boss?1:.68);
+        const pitch=swing+lean*(wind-strike)+recoil*(boss?2:6)+phase*4-(dive?7:0);
+        node.angle=face*(e.stunTimer>0?-6+recoil*3:pitch);
+        node.setPosition(sx+face*(strike*4-wind*3-recoil*2),sy+lift+rise*(wind+phase));
+        return true;
     }
 
     // 只在真实蓄力、转阶段和受击期间强调施法部位，不挪动预警中心或弹体。
-    realmLight(g:Graphics,e:RealmFoe,x:number,y:number,face:number) {
+    realmLight(g:Graphics,e:RealmFoe,face:number) {
         const boss=e.kind==='boss', id=this.chapter;
         const transition=boss && e.phaseTransTimer>0;
         const block=!boss && this.guarding(e);
         const heal=!boss && id===4 && e.skillCd>4.14;
-        if(e.stunTimer>0 || !(transition || block || heal || e.castTimer>0)) return;
-        const [dx,dy]=boss && id===12 && e.phase>=2?[0,68]:boss?lordFocus[id]:variantFocus[id];
-        const u=x+face*(block && id===10?-23:dx), v=y+dy;
+        const age=this.clock-(this.strikes.get(e)??-10);
+        const flash=age<Math.min(.14,motion[id][4]*.38) && !transition && e.castTimer<=0;
+        if(e.stunTimer>0 || !(transition || block || heal || flash || e.castTimer>0)) return;
+        const [dx,dy]=this.animation?.focus(e,!!this.sheets[boss?5:6]) ??
+            (boss && id===12 && e.phase>=2?[0,68]:boss?lordFocus[id]:variantFocus[id]);
+        const {x,y}=e.sprNode.position, a=e.sprNode.angle*Math.PI/180;
+        const localX=face*(block && id===10?-23:dx);
+        const u=x+localX*Math.cos(a)-dy*Math.sin(a), v=y+dy*Math.cos(a)+localX*Math.sin(a);
         const colour=block?'#ffda82':realmLight[id];
-        const power=transition?1:block ? .8 : heal?(e.skillCd-4.14)/.36:1-Math.min(.9,e.castTimer);
+        const power=transition?Math.sin(Math.PI*e.phaseTransTimer/1.1):flash?1-age/.14:
+            block ? .8 : heal?(e.skillCd-4.14)/.36:1-Math.min(.9,e.castTimer);
         const radius=(boss?13:7)*(1+power*.6);
         g.fillColor=hexColor(colour,64);g.circle(u,v,radius);g.fill();
         g.fillColor=hexColor(colour,145);g.circle(u,v,radius*.54);g.fill();
         g.fillColor=hexColor('#fff6d3',225);g.circle(u,v,radius*.24);g.fill();
+        if(flash) return;
         // 治疗珠、星环、结晶与熔炉的光向内聚集。格挡火星向盾外散开。
         g.strokeColor=hexColor(colour,195);g.lineWidth=boss?2.3:1.7;
         if(id===4 || id===11 || (id===2 && boss)){
@@ -357,6 +498,9 @@ export class ForestLabels {
             if(!slot) {
                 const box=createUINode('Landmark',parent,w,h);
                 slot={box,text:createLabel('',box,17,col,w-8,h,0,0,'center',true),key:''};
+                slot.text.enableOutline=true;
+                slot.text.outlineWidth=2;
+                slot.text.outlineColor=hexColor('#081329',240);
                 this.signs.push(slot);
             }
             if(slot.key!==text+col){
@@ -364,7 +508,7 @@ export class ForestLabels {
                 slot.text.node.getComponent(UITransform)!.setContentSize(w-8,h);
                 slot.text.string=text;
                 slot.text.color=hexColor(col);
-                drawBox(slot.box,'#110f1e',222,col,1.15,8);
+                drawBox(slot.box,'#071325',96,undefined,0,10);
                 slot.key=text+col;
             }
             slot.box.active=true;
@@ -393,11 +537,21 @@ export class ForestLabels {
         this.used++;
     }
 
-    drawHealth(g:Graphics) {
+    drawHealth(g:Graphics,crowded:boolean) {
+        // 每侧只给一条重叠的次要血条留位。领主、施法者、护盾和猎人不占这个名额。
+        let left=false,right=false;
         for(let rank=0;rank<5;rank++) {
             for(let i=0;i<this.used;i++){
                 const b=this.bars[i];
-                if(b.rank===rank) this.health(g,b.x,b.y,b.foe);
+                if(b.rank!==rank) continue;
+                const near=crowded && rank>=2 && !b.foe.shield && b.foe.kind!=='hunter' &&
+                    Math.abs(b.x-this.heroX)<118 && Math.abs(b.y-this.heroY-66)<95;
+                const onLeft=b.x<this.heroX;
+                if(near && (onLeft?left:right))continue;
+                if(this.health(g,b.x,b.y,b.foe) && near) {
+                    if(onLeft)left=true;
+                    else right=true;
+                }
             }
         }
         this.bars.length=this.used;
@@ -453,8 +607,9 @@ export class ForestLabels {
             if (shield>0) {
                 g.fillColor=hexColor('#6edeff');g.rect(left,cy+6,w*shield,3);g.fill();
             }
-            break;
+            return true;
         }
+        return false;
     }
 
     float(node:Node,x:number,y:number,w:number) {
@@ -487,7 +642,7 @@ export class ForestWarnings {
     private bar: Graphics;
 
     constructor(hud:Node) {
-        this.panel=createUINode('CastWarning',hud,440,46,-70,236);
+        this.panel=createUINode('CastWarning',hud,440,46,0,284);
         drawBox(this.panel,'#300f20',248,'#fc905c',2,12);
         this.label=createLabel('',this.panel,23,'#fff0bd',420,34,0,3,'center',true);
         this.bar=createUINode('Windup',this.panel,416,5,0,-18).addComponent(Graphics);
@@ -496,11 +651,11 @@ export class ForestWarnings {
 
     private visible=false;
 
-    setOffset(y:number) { this.panel.setPosition(-70,236+y); }
+    setOffset(y:number) { this.panel.setPosition(0,284+y); }
     begin() { this.visible=false; }
     end() { this.panel.active=this.visible; }
 
-    draw(back:Graphics,front:Graphics,e:Foe,x:number,y:number,px:number,py:number,halfW:number,slots:number,chapter:number) {
+    draw(back:Graphics,front:Graphics,e:Foe,x:number,y:number,px:number,py:number,halfW:number,slots:number,chapter:number,crowded=false) {
         const kind=e.castKind;
         if (e.castTimer<=0 || e.kind!=='boss' || !kind) return;
         const p2=e.phase>=2;
@@ -521,13 +676,14 @@ export class ForestWarnings {
             this.bar.fillColor=hexColor(t>.75?'#fff1b2':'#ff8556');
             this.bar.rect(-208,-2,416*t,4);this.bar.fill();
         }
+        const edgeLayer=crowded?front:back;
         if (wave) {
             // 对应震荡波命中时的 abs(px-x)<rad、abs(py-y)<58。
             const r=p2?305:275;
             back.fillColor=hexColor('#ff2043',44+Math.round(t*59));
             back.rect(x-r,y-58,r*2,116);back.fill();
-            back.strokeColor=hexColor('#ff6b5e');back.lineWidth=2.5;
-            back.rect(x-r,y-58,r*2,116);back.stroke();
+            edgeLayer.strokeColor=hexColor('#ff6b5e',crowded?170:255);edgeLayer.lineWidth=2.5;
+            edgeLayer.rect(x-r,y-58,r*2,116);edgeLayer.stroke();
             for (const sign of [-1,1]) {
                 const edge=y+58*sign;
                 back.fillColor=hexColor('#ffb15a',102);
@@ -535,9 +691,10 @@ export class ForestWarnings {
                 back.fillColor=hexColor('#ffdfa0');
                 back.rect(x-r*t,edge-sign*2,2*r*t,sign*2);back.fill();
                 front.fillColor=hexColor('#ffdfa0');
-                for(let i=1;i<7;i++) {
+                for(let i=1;i<7;i+=crowded?2:1) {
                     const u=x+i*r/7;
                     for (const at of [u,2*x-u]) {
+                        if(crowded && Math.abs(at-x)<70) continue;
                         if(Math.abs(at-px)<37 && edge>py-6 && edge<py+90) continue;
                         front.moveTo(at-6,edge);front.lineTo(at,edge-sign*7);
                         front.lineTo(at+6,edge);front.close();front.fill();

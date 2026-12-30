@@ -1,5 +1,5 @@
 import { GameSfx } from '../core/GameSfx';
-import { action, scrollRows, crest, enamel, heading, ink, stage, wash } from './AcademyArt';
+import { action, scrollRows, crest, enamel, heading, ink, stage, wash, workshopScene } from './AcademyArt';
 import { chapterIcon } from './ChapterOneIcons';
 import { Color, Component, EventKeyboard, input, Input, KeyCode, Graphics, Label, Mask, Node, sys, view } from 'cc';
 import {
@@ -109,15 +109,19 @@ export class AcademyUI extends Component {
             this.renderLobby(H,navH);
         } else {
             const available=H-navH-Math.max(100,H*.068);
-            const content=createUINode('Workshop',root,720,1070,0,H/2-Math.max(100,H*.068)-Math.min(1070,available)/2);
             const k=Math.min(1,available/1070);
+            const spare=Math.max(0,available/k-1070);
+            // 仓库有库存时给鉴定和出售列表留出滚动空间。
+            const stocked=this._tab==='warehouse'&&(SaveManager.inst.getUnidTotal()>0||Object.values(s.warehouse).some(n=>n>0));
+            const extra=Math.min(this._tab==='forge'?211:stocked?96:256,spare);
+            const listSpace=this._tab==='warehouse'?spare-extra:0;
+            const content=createUINode('Workshop',root,720,1070,0,(navH-Math.max(100,H*.068)+(listSpace-extra)*k)/2);
             content.setScale(k,k,1);
             this._content=content;
-            chapterIcon(content,this._tab,720,0,440);
-            drawBox(createUINode('TitleShade',content,720,62,0,505),'#160f24',214,undefined,0,0);
-            if(this._tab==='forge')this.renderForge();
-            else if(this._tab==='warehouse')this.renderWarehouse();
-            else this.renderAlchemy();
+            workshopScene(content,this._tab,extra);
+            if(this._tab==='forge')this.renderForge(extra);
+            else if(this._tab==='warehouse')this.renderWarehouse(extra,listSpace);
+            else this.renderAlchemy(extra);
         }
         const top=createUINode('TopBar',root,720,96,0,H/2-Math.max(48,H*.037));
         const title=SaveManager.inst.getActiveTitle()?.title || (BLOODLINES.find(b=>b.id===s.selectedBloodlineId)||BLOODLINES[0]).name;
@@ -262,17 +266,20 @@ export class AcademyUI extends Component {
     }
 
     // ==================== 2. 圣物熔炉（大红永久神铸 + 武库编组） ====================
-    private renderForge():void {
+    private renderForge(extra:number):void {
         const m=SaveManager.inst,s=m.data,p=this._content,w=getWeaponById(this._selectedWeaponId);
         const tier=s.weaponGodForge[w.id]||0,lv=s.weaponLevels[w.id]||1,next=GODFORGE_TABLE[tier];
         const owned=s.unlockedWeapons.includes(w.id),main=s.mainWeaponId===w.id,sub=s.subWeaponPool.includes(w.id);
         const red=getLootById(w.bigRedId);
-        ink(p,'圣物熔炉',-219,504,32,240);
+        ink(p,'圣物熔炉',-219,494+extra,35,240);
         const count=m.getSmeltableBigRedCount();
-        this.chip(p,'Smelt',count<SMELT_BIG_RED_COUNT?'熔炼  还差 '+(SMELT_BIG_RED_COUNT-count)+' 件':'熔炼  '+count+' 件可选',196,504,250,()=>this.openSmeltModal(),false,56);
-        chapterIcon(p,w.id,124,0,403);
-        ink(p,(tier?w.mythicName:w.name)+'   Lv.'+lv,0,310,32,650);
-        ink(p,'战力 '+Math.round(m.getWeaponPowerMult(w.id)*100)+'%',-216,236,26,198,'#ffda93','sans');
+        this.chip(p,'Smelt',count<SMELT_BIG_RED_COUNT?'熔炼  还差 '+(SMELT_BIG_RED_COUNT-count)+' 件':'熔炼  '+count+' 件可选',196,494+extra,250,()=>this.openSmeltModal(),false,56);
+        const bladeY=416+extra*.59,size=133+extra*.59;
+        wash(p,size*1.8,size*1.4,0,bladeY,'lantern');
+        chapterIcon(p,w.id,size,0,bladeY);
+        wash(p,116,2,-218,305,'line');wash(p,116,2,218,305,'line');
+        ink(p,(tier?w.mythicName:w.name)+'   Lv.'+lv,0,305,33,344);
+        ink(p,'战力 '+Math.round(m.getWeaponPowerMult(w.id)*100)+'%',-216,232,26,198,'#ffda93','sans');
         if(owned){
             this.chip(p,'MainWeapon',main?'已设主武':'设为主武',5,236,184,()=>{
                 s.mainWeaponId=w.id;m.save();this.render();
@@ -318,15 +325,16 @@ export class AcademyUI extends Component {
             crest(p,'anvil',76,-211,-332);
             ink(p,'神铸 '+tier+' 阶    攻击 +'+GODFORGE_TABLE[tier-1].atkBonusPct+'%',43,-332,28,412,'#ffdb94');
         }
-        const primary=!owned?'解锁武器  '+formatGold(w.unlockCostGold):lv>=20?'强化已满级':((lv+1)%5?'强化':'突破')+'至 Lv.'+(lv+1)+'  '+formatGold(getWeaponUpgradeCost(lv));
+        const primary=!owned?'解锁武器':lv>=20?'强化已满级':((lv+1)%5?'强化':'突破')+'至 Lv.'+(lv+1);
+        const price=!owned?w.unlockCostGold:lv>=20?undefined:getWeaponUpgradeCost(lv);
         const upgrade=this.chip(p,'Upgrade',primary,owned?-170:0,-453,310,()=>{
             if(owned){this.finishAction(m.upgradeWeaponLevel(w.id));return}
             if(s.gold<w.unlockCostGold){this._onToast('金币不足');return}
             s.gold-=w.unlockCostGold;s.unlockedWeapons.push(w.id);m.save();this.render();
-        },true,87);
+        },true,96,price);
         if(owned&&lv>=20)this.markMax(upgrade);
         if(!owned)return;
-        const forge=this.chip(p,'Ascend',next?'神铸至 '+next.tier+' 阶  '+formatGold(next.goldCost):'神铸已满阶',161,-453,320,()=>{
+        const forge=this.chip(p,'Ascend',next?'神铸至 '+next.tier+' 阶':'神铸已满阶',161,-453,320,()=>{
             const before={...s.warehouse};
             const r=m.godForgeWeapon(w.id);
             if(!r.ok){this._onToast(r.msg);return}
@@ -343,7 +351,7 @@ export class AcademyUI extends Component {
                 subTitle:'消耗 '+names.join(' + ')+' · 永久攻击 +'+next.atkBonusPct+'%',accentHex:'#e8b84b',
                 onDone:()=>this.finishAction(r)
             });
-        },false,87);
+        },false,96,next?.goldCost);
         if(!next)this.markMax(forge);
     }
 
@@ -354,10 +362,19 @@ export class AcademyUI extends Component {
         if(label)label.color=hexColor('#bfb3c7');
     }
 
-    private chip(p:Node,id:string,txt:string,x:number,y:number,w:number,fn:()=>void,bright=false,h=64){
+    private chip(p:Node,id:string,txt:string,x:number,y:number,w:number,fn:()=>void,bright=false,h=64,cost?:number){
         const n=action(p,id,w,h,x,y,fn);
-        drawBox(n,bright?'#833d24':'#30233f',252,bright?'#ffbf6e':'#9f785f',2,16);
-        ink(n,txt,0,0,23,w-14,bright?'#ffedbc':'#f1dfcd','sans');
+        if(cost!==undefined){
+            enamel(n,w,h-5,bright);
+            ink(n,txt,0,17,27,w-34);
+            const amount=cost.toLocaleString('en-US');
+            const width=amount.length*14;
+            crest(n,'coin',27,-width/2-3,-18);
+            ink(n,amount,17,-18,23,width+14,SaveManager.inst.data.gold<cost?'#ffd2c2':'#fff2d7','roboto');
+        }else{
+            drawBox(n,bright?'#833d24':'#30233f',252,bright?'#ffbf6e':'#9f785f',2,16);
+            ink(n,txt,0,0,23,w-14,bright?'#ffedbc':'#f1dfcd','sans');
+        }
         return n;
     }
 
@@ -365,14 +382,13 @@ export class AcademyUI extends Component {
         if(!chapterIcon(p,id,size,x,y))SpriteLoader.createSpriteNode(id,p,size,size,x,y,undefined,'contain');
     }
 
-    private renderWarehouse():void {
+    private renderWarehouse(extra:number,listSpace:number):void {
         const m=SaveManager.inst,s=m.data,p=this._content;
         const kinds=CHAPTERS.filter(ch=>ch.id<=s.unlockedChapterMax && s.unidByChapter[ch.id]>0);
         const reds=LOOT_ITEMS.filter(l=>l.isBigRed && s.warehouse[l.id]>0);
         const rate=(4+(s.appraisalLevel-1)*1.5).toFixed(1);
-        ink(p,'圣物鉴定  Lv.'+s.appraisalLevel,0,504,32,590);
-        const extra=Math.max(0,sys.getSafeAreaRect(false).height/this._root.scale.x-1315);
-        const rows=scrollRows(p,'Warehouse',696,852+extra*.89,-93-extra*.445,530+Math.max(1,kinds.length)*154+reds.length*112);
+        ink(p,'圣物鉴定  Lv.'+s.appraisalLevel,0,494+extra,35,590);
+        const rows=scrollRows(p,'Warehouse',696,852+listSpace,-93-listSpace/2,530+Math.max(1,kinds.length)*154+reds.length*112);
         ink(rows,'待鉴定 '+m.getUnidTotal()+' 匣     大红率 '+rate+'%     估值 +'+(s.appraisalLevel-1)*8+'%',0,-38,24,640,'#ffdf9b','sans');
         let y=-80;
         kinds.forEach(ch=>{
@@ -396,8 +412,7 @@ export class AcademyUI extends Component {
         const span=636/Math.max(1,prizes.length);
         prizes.forEach((item,i)=>{
             const x=(i-(prizes.length-1)/2)*span;
-            if(chId===1||item.isBigRed)this.piece(rows,item.id,66,x,y-85);
-            else crest(rows,'coin',48,x,y-85);
+            this.piece(rows,item.id,80,x,y-86);
             ink(rows,item.name,x,y-142,21,span-8,item.isBigRed?'#ffa69c':'#ffd790','sans');
             ink(rows,item.isBigRed?'直接入库':'+'+Math.round(item.value*(1+(s.appraisalLevel-1)*.08)).toLocaleString(),x,y-177,21,span-6,'#dbcde2','sans');
         });
@@ -451,17 +466,23 @@ export class AcademyUI extends Component {
         this.confirmPanel(p,'知道了',0,-182,()=>p.parent!.destroy(),true);
     }
 
-    private renderAlchemy():void {
+    private renderAlchemy(extra:number):void {
         const m=SaveManager.inst,s=m.data,p=this._content;
-        ink(p,'炼金工坊',0,504,32,560);
+        ink(p,'炼金工坊',0,494+extra,35,560);
+        const effects:Record<string,string>={
+            item_heal:'回复 40% 最大生命值',
+            item_smoke:'隐身加速 5 秒，避开魔眼',
+            item_ward:'魔尘 +120，充满附近结界',
+            item_escape:'存活 2.5 秒后撤离',
+        };
         CONSUMABLES.forEach((c,i)=>{
             const n=createUINode('Supply_'+c.id,p,660,97,0,284-i*108);
             drawBox(n,'#251a34',250,'#70526b',1.5,16);
             chapterIcon(n,c.id,74,-275);
             const place=s.equippedConsumables.indexOf(c.id),locked=s.alchemyLevel<c.alchemyReqLv;
             ink(n,c.name+'  ×'+s.consumables[c.id],-94,18,25,273,'#ffe4b8','sans','left');
-            const detail=!locked&&c.id==='item_escape'&&place<0?'合成后自动装备到第 3 格':c.desc;
-            createLabel(detail,n,19,'#ddcde6',275,47,-94,-20,'left');
+            const detail=!locked&&c.id==='item_escape'&&place<0?'合成后自动装备到第 3 格':effects[c.id]||c.desc;
+            ink(n,detail,-94,-20,21,275,'#ddcde6','sans','left');
             this.chip(n,'Equip_'+c.id,place<0?s.consumables[c.id]?'携带':'预设':(place+1)+' 号位',100,0,98,()=>this.finishAction(m.equipConsumable(c.id)));
             this.chip(n,'Make_'+c.id,locked?'需 Lv.'+c.alchemyReqLv:'合成 '+formatGold(c.costGold),237,0,155,()=>this.finishAction(m.buyConsumable(c.id)),!locked);
         });
@@ -627,10 +648,24 @@ export class AcademyUI extends Component {
         banner.addComponent(Mask);
         crest(banner,'hall',602,0,-39,401);
         const rows=scrollRows(p,'Exhibits',605,666,-79,1470);
-        ink(rows,'大红收藏    '+lit.length+' / '+reds.length,0,-36,31,550);
-        ink(rows,'基础生命 +'+lit.length*32+'    基础攻击 +'+lit.length*3+'%',0,-91,23,562,'#ffe19b','sans');
-        const pct=(n:number)=>Math.round(n*100)+'%';
-        ink(rows,'里程碑   生命 +'+pct(b.hpPct)+'   攻击 +'+pct(b.atkPct)+'   红率 +'+pct(b.redRatePct)+'   撤离 +'+pct(b.extractSpdPct),0,-133,21,565,'#a9ead9','sans');
+        ink(rows,'大红收藏',-211,-36,30,144);
+        ink(rows,lit.length+' / '+reds.length,221,-36,28,126,'#ffe1a9','sans');
+        const meter=createUINode('Collection',rows,278,22,7,-36);
+        const segments=drawBox(meter,'#120d1f',245,undefined,0,8);
+        const step=268/reds.length;
+        reds.forEach((_,i)=>{
+            segments.fillColor=hexColor(i<lit.length?'#ffba60':'#594663');
+            segments.roundRect(-132+i*step,-6,step-4,12,2);segments.fill();
+        });
+        if(!lit.length){
+            ink(rows,'每点亮一种大红，基础生命 +32，攻击 +3%',0,-97,24,565,'#ffe3b6','sans');
+            ink(rows,'首章可带出生命古树之心，也可鉴定首章圣物匣',0,-140,22,565,'#ded1e4','sans');
+        }else{
+            ink(rows,'基础生命 +'+lit.length*32+'    基础攻击 +'+lit.length*3+'%',0,-91,23,562,'#ffe19b','sans');
+            const bonuses:[string,number][]=[['生命',b.hpPct],['攻击',b.atkPct],['红率',b.redRatePct],['撤离',b.extractSpdPct]];
+            const active=bonuses.filter(([,rate])=>rate>0).map(([name,rate])=>name+' +'+Math.round(rate*100)+'%');
+            ink(rows,'里程碑   '+active.join('   '),0,-133,21,565,'#a9ead9','sans');
+        }
         ink(rows,'荣誉称号  ·  加成自动生效，可叠加',0,-202,24,570);
         CODEX_MILESTONES.forEach((v,i)=>{
             const active=m.getActiveTitle()?.id===v.id,ready=lit.length>=v.count;

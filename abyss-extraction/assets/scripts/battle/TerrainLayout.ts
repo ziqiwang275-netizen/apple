@@ -1,6 +1,6 @@
 // 世界坐标向下为正。只在生成地牢、破墙时重建，不消耗关卡随机数。
 // Creator 的场景裁切只影响显示，落脚线来自原始地牢。
-export type TerrainKind = 'wall' | 'ceiling' | 'side' | 'floor' | 'bridge' | 'gallery' | 'canopy' | 'moss';
+export type TerrainKind = 'wall' | 'ceiling' | 'side' | 'floor' | 'bridge' | 'gallery' | 'canopy' | 'moss' | 'corbel' | 'haunch';
 export type TerrainPiece = {
     kind: TerrainKind;
     image: string;
@@ -10,6 +10,8 @@ export type TerrainPiece = {
     line: number; // 实际碰撞边，独立于装饰余量
     tint: string;
     opacity?: number;
+    leftCap?: number;
+    rightCap?: number;
     flipX?: boolean;
     flipY?: boolean;
 };
@@ -78,7 +80,7 @@ export function buildTerrain(grid: Uint8Array[], unit: number, chapter: number, 
         }
     }
     const wallTint = forest ? '#788da6' : ['','','#8888a0','#a09a98','#638295','#988593','#626b79','#a48b82','#9b88a7','#526784','#978e82','#7f8cb0','#9e767d'][chapter];
-    const topTint = forest ? '#ffffff' : shade(164, .35);
+    const topTint = forest ? '#ffffff' : shade(180, .29);
     const faceTint = forest ? '#f2f7ff' : shade(130, .43);
 
     // 以世界坐标连续取样，先合并横向实体，再合并同宽的行。材质跨过格缝和房间。
@@ -105,19 +107,31 @@ export function buildTerrain(grid: Uint8Array[], unit: number, chapter: number, 
         }
     }
 
-    // 镜像接续岩层，让穿过大块实墙的树根在边界连续。
+    // 边界外只做显示延伸，避免长屏从最后一排实墙下看到天空。
+    if (!forest) {
+        for(let y=-th*5;y<rows+th*5;y+=th) {
+            for(let x=-tw*2;x<cols+tw*2;x+=tw) {
+                const top=x<0||x>=cols ? y : Math.max(y,rows);
+                if(y>=0 && top>=y+th) continue;
+                const start=y<0?y:top, v=ty(start-y);
+                wall.push({kind:'wall',image:stone,u:tx(0),v,sw:500,sh:ty(th)-v,
+                    x:x*unit,y:start*unit,w:tw*unit,h:(y+th-start)*unit,turn:0,line:0,tint:wallTint});
+            }
+        }
+    }
+    // 横向镜像连续取样。鳞片、拱顶等有上下方向，保留其朝向。
     for (const p of wall) {
         if (Math.floor(p.x/(tw*unit))%2) { p.flipX=true; p.u=(forest?1254:504)-p.u-p.sw; }
         if (forest && Math.floor(p.y/(th*unit))%2) { p.flipY=true; p.v=670-p.v-p.sh; }
     }
 
     // 每条暴露边只处理一次。转角处止于相邻实体，长边等分，避免末端多出一截碎片。
-    function runs(length: number, enabled: (i:number)=>boolean, draw: (a:number,b:number)=>void) {
+    function runs(length: number, enabled: (i:number)=>boolean, draw: (a:number,b:number)=>void, span=12) {
         for (let i=0; i<length;) {
             if (!enabled(i)) { i++; continue; }
             const a=i++;
             while (i<length && enabled(i)) i++;
-            const count=Math.ceil((i-a)/12);
+            const count=Math.ceil((i-a)/span);
             for(let j=0; j<count; j++) draw(a+Math.round((i-a)*j/count),a+Math.round((i-a)*(j+1)/count));
         }
     }
@@ -127,8 +141,20 @@ export function buildTerrain(grid: Uint8Array[], unit: number, chapter: number, 
             const w=(b-a)*unit, r=hash(a,y);
             // 短边、矮通道不挂藤。整段只放一处下垂轮廓。
             if (!forest) {
-                edges.push({kind:'ceiling',image:stone,u:102,v:260,sw:295,sh:15,
-                    x:a*unit,y:line+unit-4,w,h:4,line:line+unit,turn:0,tint:wallTint,opacity:97});
+                // 檐口取背光面，避免把天花底边误读成平台。只在宽厅封闭内角接半拱。
+                const rim=line+unit;
+                edges.push({kind:'ceiling',image:stone,u:104,v:270,sw:296,sh:14,
+                    x:a*unit,y:rim-6,w,h:6,line:rim,turn:0,tint:wallTint,opacity:155});
+                if(b-a>=5)for(const right of [false,true]){
+                    const ix=right?b-1:a;
+                    const wallX=ix+(right?1:-1);
+                    if(grid[y+1]?.[ix+(right?-1:1)]!==0||!solid(wallX,y+1)||!solid(wallX,y+2)||
+                        grid[y+2]?.[ix]!==0||grid[y+1]?.[ix]!==0)continue;
+                    // 借原石托的斜切下沿连接立面，收在角内，不占用井口和薄台。
+                    edges.push({kind:'haunch',image:stone,u:252,v:282,sw:186,sh:115,
+                        x:right?b*unit-46:a*unit-3,y:rim-5,w:49,h:39,line:rim,
+                        turn:0,flipX:right,tint:wallTint});
+                }
                 return;
             }
             if (b-a<3) return;
@@ -146,27 +172,33 @@ export function buildTerrain(grid: Uint8Array[], unit: number, chapter: number, 
         runs(cols,x=>grid[y][x]===2,(a,b)=>{
             const w=(b-a)*unit, r=hash(a,y), x=a*unit;
             // 透空跳台仅保留薄面和两端。接入井口时露出端点，不与实心地板连成一条线。
-            const height=forest ? 16+r%3 : 17;
-            const step: TerrainPiece={kind:'bridge',image:stone,u:0,v:forest?959:253,sw:0,
-                sh:forest?88:47,x,y:line-(forest?3:1),w,h:height,line,turn:0,tint:topTint};
+            const step={kind:'bridge' as const,image:stone,x,w,line,turn:0,tint:topTint};
+            const left=solid(a-1,y),right=solid(b,y);
             if (forest) {
-                // 林廊薄台沿用整块原画，端头和台腹连续，避免随机裁口处产生直角断层。
-                tops.push({...step,u:5,sw:1245,flipX:!!(r&1)});
+                // 悬空端保留原画收尖，靠墙一侧从完整石腹接入，不在墙脚留凹口。
+                const trim=118+r%140;
+                const u=left?trim:8, end=right?1254-trim:1248;
+                tops.push({...step,u,v:959,sw:end-u,sh:88,y:line-3,h:16+r%3,flipX:left===right && !!(r&1)});
                 return;
             }
-            // 单向台只取端头和薄唇，保留通透下沿。
-            tops.push({...step,u:56,sw:392});
+            // 保留手绘端头与斜切侧面，薄台下方不挂整枚承重纹章。
+            // 窄台沿用同一轮廓，宽台仅延长两只端头之间的素面。
+            const u=left?104:56,end=right?400:448;
+            tops.push({...step,u,v:254,sw:end-u,sh:58,y:line-1,h:19,
+                leftCap:left?0:48,rightCap:right?0:48});
         });
         runs(cols,x=>solid(x,y) && !solid(x,y-1),(a,b)=>{
             const r=hash(a,y), w=(b-a)*unit;
             let deep=true;
             for(let i=a;i<b;i++) if(!solid(i,y+1)) deep=false;
             if (!forest) {
-                // 厚平台按长度裁取，窄转角不挤压整幅托架。
-                const sw=Math.min(392,Math.round(w*2.75));
-                const height=Math.min(deep?54:32,Math.round(w*.34));
-                tops.push({kind:'floor',image:stone,u:252-Math.floor(sw/2),v:253,sw,
-                    sh:deep?144:82,x:a*unit,y:line-1,w,h:height+1,line,turn:0,tint:faceTint});
+                // 石沿连续通过长廊，托架完整收尖。浅墙压低台腹，不让图案悬到通道里。
+                const x=a*unit, width=Math.min(156,w);
+                const h=Math.min(deep?49:27,Math.round(width*.33));
+                tops.push({kind:'corbel',image:stone,u:64,v:279,sw:376,sh:119,
+                    x:x+(w-width)/2,y:line+8,w:width,h,line,turn:0,tint:faceTint});
+                tops.push({kind:'floor',image:stone,u:100,v:254,sw:304,
+                    sh:28,x,y:line-1,w,h:12,line,turn:0,tint:topTint});
                 return;
             }
             const sw=Math.min(1230,Math.round(w*3.45));
@@ -181,19 +213,19 @@ export function buildTerrain(grid: Uint8Array[], unit: number, chapter: number, 
             tops.push({kind:'floor',image:stone,u:12+r%(1231-sw),v:701,
                 sw,sh:203,x:a*unit,y:line-above,w,h:h+above,
                 line,turn:0,tint:faceTint,flipX:!!(r&1)});
-        });
+        },forest?12:17);
     }
     for(let x=0;x<cols;x++) for(const side of [-1,1]) {
         runs(rows,y=>solid(x,y) && !solid(x+side,y),(a,b)=>{
             const line=(side<0?x:x+1)*unit, r=hash(x,a);
             // 外角让开顶面，内角收到下一层地面。不在通道里伸出假台阶。
-            const margin=solid(x,a-1)?0:5;
+            const margin=solid(x,a-1)?0:forest?5:10;
             const w=(b-a)*unit-margin, sw=Math.min(1200,w*5);
-            const h=forest?13+r%6:5;
-            const cx=line-side*(forest?3:2.5);
-            edges.push({kind:'side',image:stone,u:forest?15+r%(1222-sw):103,v:forest?1111:260,
+            const h=forest?13+r%6:8;
+            const cx=line-side*(forest?3:4);
+            edges.push({kind:'side',image:stone,u:forest?15+r%(1222-sw):103,v:forest?1111:270,
                 sw:forest?sw:294,sh:forest?102:15,x:cx-w/2,y:((a+b)*unit+margin-h)/2,
-                w,h,turn:-side,line,tint:forest?'#9aacc0':wallTint,opacity:forest?255:119});
+                w,h,turn:-side,line,tint:forest?'#9aacc0':wallTint,opacity:forest?255:146});
         });
     }
     return middle.concat(wall,tops,edges,details);

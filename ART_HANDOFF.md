@@ -2,7 +2,14 @@
 
 **当前只维护 [Creator 3.8.8 正式工程](abyss-extraction/README.md)，只预览 [8931 本机构建](http://127.0.0.1:8931/)。** 统一范围为现有 12 章。学院以主创图一为准，参考原先启用 ch01-ui/review.js、review.css、typography.css 时的画面和行为。preview 目录仅供只读比对，禁止作为运行依赖。旧版本的独立页面、路径与分工均为历史记录。
 
-**Windows 接续**　Art v0.1.0，游戏 v0.9.5-alpha.1，分支 `art/visual-overhaul`。本轮自 `497627b` 继续开发。用最新交接提交核对远端，不要回退到该起点。按[恢复预览](abyss-extraction/README.md)检查工程，接着看[51 项验收清单](docs/creator-acceptance.csv)和[实测记录](GAME_DEVLOG.md)。清单中的编号对应 Mac 本地验收图，截图、原始参考图一和隔离存档未随 Git 传输。学院以现有 Creator 画面为准，涉及定稿的重大调整仍需主创确认。
+**Windows → Mac 接续**　Art v0.1.0，游戏 v0.9.5-alpha.1，分支 `art/visual-overhaul`。交接提交的父版本为 `481c5ae`，已包含 Mac 基线 `0854db7` 和手感计划。使用交接消息里的完整提交号核对，勿回退至历史版本。先看 [Mac 换机自检](abyss-extraction/README.md#mac-换机自检)、[51 项验收清单](docs/creator-acceptance.csv)和[开发日志](GAME_DEVLOG.md)。清单编号对应此前 Mac 本地验收图，截图、原始参考图一和隔离存档未随 Git 传输。学院以当前 Creator 画面为准，涉及定稿的重大调整仍需主创确认。
+
+## 本次交接与续做
+
+- Creator 工程从 315 个文件、158 个顶层 UUID 增至 391 个文件、196 个 UUID。新增 `RealmMotion.ts`、第 2–12 章的 `fauna_ink_N`、`fauna_motion_N`、`fauna_stride_N`、共享 `realm_ledges`、三张 `room_*` 工坊原画和对应 .meta。保留原 `fauna_N` 用于回退。工坊按纹理导入，分章图集和平台按精灵帧导入。
+- 已接入分章手绘怪物、动作过渡、平台衔接、近身混战遮挡优化。学院工坊、展馆、武器选择、背包、结算已按历史 Web 原画和样式调整。未改变版本号。嗜血倒刺继续保留 Creator +3，等待裁定。
+- Windows 使用 Creator 3.8.8 独立构建 Web Mobile，8931 与最终包 399 个文件逐一一致。Edge 竖屏触控模拟覆盖 393×852、280×606，工坊另查 320×568。首章实操走过选弓、移动跳跃、暂停、地图、背包、放弃结算及返回。12 章鉴定预览的 38 个图标、展馆 0/3/14 种收藏和成功结算用隔离样本核验。未重跑 12 章连续通关，未做本版 Mac WebKit 和手机真机验收。
+- Mac 先重建并检查首章与分章资源，注意近身战中主角、前摇、预警和落脚点。接着对照旧 Web 样式复查血脉、秘境录、魔匣，再按实际画面判断章节景深差异。先留同尺寸对照图，每批实构、触控和截图复验。保持定稿剪影和当前细节密度。
 
 ## 第 2–12 章手机战斗画面 · 2026-12-30
 
@@ -36,7 +43,7 @@
 | 早期基线 | `f470f67` 四类击败，`87d1e4a` 场景、机关和交互 |
 | 字体专项当时的版本 | 游戏 v0.8.0，正式美术规范 v0.0.9，美术开发 v0.0.14 字体专项第二批 |
 
-历史提交仅供对照，勿回退。已有完整工作区时直接核对文件，跳过下面的克隆与快进步骤。
+历史提交仅供对照，勿回退。已有工作区也要核对远端，确认与交接提交一致后才跳过快进。
 
 新设备无工程时，在目标父目录执行以下命令。
 
@@ -45,7 +52,7 @@ git clone --branch art/visual-overhaul https://github.com/ziqiwang275-netizen/ap
 cd apple
 ```
 
-已有工程先核对工作区、分支和远端。存在本地改动、分叉或远端地址不符时先保留现场并报告，不自动清理、覆盖、合并或推送。
+已有工程先核对工作区、分支和远端。存在本地改动、分叉或远端地址不符时保留原目录，另选空目录克隆指定分支，不清理或覆盖原工程。
 
 ```bash
 git status --short --branch
@@ -62,11 +69,10 @@ git switch art/visual-overhaul
 git log --oneline --left-right HEAD...origin/art/visual-overhaul
 git diff --stat HEAD origin/art/visual-overhaul
 git merge --ff-only origin/art/visual-overhaul
-git merge-base --is-ancestor 497627b HEAD
 git rev-parse HEAD origin/art/visual-overhaul
 ```
 
-快进后两个提交号应相同，还需核对实际文件。旧交接的 33 个文件仅指字体与战利品专项。以下命令同时列出受跟踪及未忽略的新增文件，便于与来源工作区比对。
+快进前确认远端与交接消息中的完整提交号一致。若已有更新，先核实来源和提交关系，保留后续成果。快进后核对两个提交号及实际文件。以下命令同时列出受跟踪及未忽略的新增文件。
 
 ```bash
 git ls-files --cached --others --exclude-standard -- preview/ abyss-extraction/ ART_HANDOFF.md GAME_DEVLOG.md

@@ -1,4 +1,4 @@
-import { Graphics, Label, Node, Sprite, SpriteFrame, Texture2D } from 'cc';
+import { Graphics, Label, Node, Rect, resources, Size, Sprite, SpriteFrame, Texture2D } from 'cc';
 import { chapterIcon } from '../ui/ChapterOneIcons';
 import { createLabel, createUINode, hexColor } from '../ui/UIHelper';
 
@@ -7,6 +7,47 @@ type Actions = {
     drop:()=>void; dash:()=>void; jump:()=>void; context:()=>void;
     drink:(index:number)=>void;
 };
+
+// 沿用旧版 4×4 图集。原导入类型为 texture，按原始格距裁片，不依赖预览目录。
+const motifs = {left:0,right:1,hand:2,dash:3,jump:4,pause:5,hunter:6,clock:7,seal:8,chest:9};
+const artFrames = new Map<number,SpriteFrame>();
+export function battleMotif(parent:Node,id:keyof typeof motifs,size:number,x=0,y=0,fallback?:Node) {
+    const index=motifs[id];
+    const node=createUINode('V3_'+id,parent,size,size,x,y);
+    const sp=node.addComponent(Sprite);
+    sp.sizeMode=Sprite.SizeMode.CUSTOM;
+    const apply=(frame:SpriteFrame)=>{
+        if(!sp.isValid)return;
+        sp.spriteFrame=frame;
+        if(fallback?.isValid)fallback.active=false;
+    };
+    const ready=artFrames.get(index);
+    if(ready)apply(ready);
+    else resources.load('sprites/battle_ui_v3/texture',Texture2D,(err,texture)=>{
+        if(err || !texture || !sp.isValid)return;
+        let frame=artFrames.get(index);
+        if(!frame){
+            frame=new SpriteFrame();
+            frame.packable=false;
+            frame.reset({texture,rect:new Rect(index%4*128+1,Math.floor(index/4)*128+1,126,126),originalSize:new Size(126,126)});
+            artFrames.set(index,frame);
+        }
+        apply(frame);
+    });
+    return node;
+}
+
+// 上下边缘只在进场时绘制，中央战斗区域不铺遮罩。
+export function hudWash(parent:Node,top:boolean) {
+    const g=createUINode('HudWash',parent,720,360).addComponent(Graphics);
+    const height=top?320:376;
+    for(let i=0;i<64;i++){
+        const k=i/64;
+        g.fillColor=hexColor(top?'#0c0b1e':'#110c21',Math.round((top?232:216)*(1-k*k)));
+        g.rect(-360,top?640-(i+1)*height/64:-640+i*height/64,720,height/64);
+        g.fill();
+    }
+}
 
 // 沿用 Web 战斗键 32×32 的路径坐标。触摸区保持固定，仅内层随按压下沉。
 function polygon(g:Graphics, points:number[]) {
@@ -20,7 +61,7 @@ function polygon(g:Graphics, points:number[]) {
 // 同一局的方向键和药瓶共用贴图，离开战斗一起释放；无浏览器画布时复用同一套绘制参数。
 const faces=new WeakMap<Node,Map<string,SpriteFrame>>();
 
-function enamel(root:Node, face:Node, name:string, w:number, h:number) {
+export function enamel(root:Node, face:Node, name:string, w:number, h:number) {
     let cache=faces.get(root);
     if(!cache) {
         const frames=new Map<string,SpriteFrame>();
@@ -35,7 +76,7 @@ function enamel(root:Node, face:Node, name:string, w:number, h:number) {
         });
     }
     const jump=name==='BtnJump', context=name==='CtxActionBtn';
-    const id=w+'x'+h+(jump?'jump':context?'context':'');
+    const id=name==='BagFloatBtn'?'bag':w+'x'+h+(jump?'jump':context?'context':'');
     let frame=cache.get(id);
     if(!frame) {
         const canvas=typeof document!=='undefined'?document.createElement('canvas'):null;
@@ -58,7 +99,7 @@ function enamel(root:Node, face:Node, name:string, w:number, h:number) {
                 g.roundRect(x-w/2,(h+6)/2-y-height,width,height,r);g.fill();
             }
         };
-        const r=Math.min(w,h)/2;
+        const r=context || name==='BagFloatBtn'?24:Math.min(w,h)/2;
         const fill=(inset:number,dy:number,col:string,alpha=255)=>
             paint(inset,inset+3-dy,w-inset*2,h-inset*2,r-inset,col,alpha);
         fill(0,-3,'#090717',210);
@@ -66,7 +107,14 @@ function enamel(root:Node, face:Node, name:string, w:number, h:number) {
         fill(3.2,0,jump?'#602331':'#170e26');
         fill(6,1,jump?'#bc7141':context?'#864951':'#584462');
         fill(7.5,-1,jump?'#702e34':context?'#4b203a':'#241830');
-        paint(11,13,w-22,h*.5-11,(h*.5-11)*.5,jump?'#ffab5c':'#d3b6df',jump?68:36);
+        if(ctx){
+            const grad=ctx.createLinearGradient(0,8,0,h-7);
+            grad.addColorStop(0,context?'#85485b':'#61415c');
+            grad.addColorStop(.45,context?'#53263e':'#38203c');
+            grad.addColorStop(1,'#20132a');
+            ctx.fillStyle=grad;
+            ctx.fill();
+        }
         if(!ctx || !canvas)return;
         const texture=new Texture2D();
         texture.reset({width:canvas.width,height:canvas.height,format:Texture2D.PixelFormat.RGBA8888});
@@ -85,7 +133,11 @@ function key(parent:Node,name:string,x:number,y:number,w:number,h:number,
     click?:()=>void,hold?:(on:boolean)=>void) {
     const hit=createUINode(name,parent,w,h,x,y);
     const face=createUINode('Face',hit,w,h);
-    enamel(parent,face,name,w,h);
+    const base=createUINode('Base',face,w,h);
+    enamel(parent,base,name,w,h);
+    if(name==='BtnLeft'||name==='BtnRight'||name==='BtnDash'||name==='BtnJump'){
+        battleMotif(face,name==='BtnLeft'?'left':name==='BtnRight'?'right':name==='BtnDash'?'dash':'jump',w,0,0,base);
+    }
     const light=createUINode('Pressed',face,w,h);
     const glow=light.addComponent(Graphics);
     glow.fillColor=hexColor('#fff1b6',65);
@@ -107,7 +159,7 @@ function key(parent:Node,name:string,x:number,y:number,w:number,h:number,
 }
 
 function arrow(face:Node,angle:number,x=0) {
-    const node=createUINode('Arrow',face,56,56,x,0);
+    const node=createUINode('Arrow',face.getChildByName('Base')!,56,56,x,0);
     node.angle=angle;
     const g=node.addComponent(Graphics);
     g.fillColor=hexColor('#ffdf98');
@@ -119,36 +171,32 @@ export class ChapterControls {
     private readonly itemStates:{ring:Graphics; seconds:Label; count:number; left:number; urgent:boolean}[]=[];
     readonly context:Label;
     private jump:Graphics;
-    private dash:Node;
+    private dash:Graphics;
     private cooldown:Label;
     private air=-1;
     private tenths=-1;
 
     constructor(root:Node,items:string[],actions:Actions) {
-        arrow(key(root,'BtnLeft',-283,-456,112,100,undefined,actions.moveLeft),0);
-        arrow(key(root,'BtnRight',-155,-456,112,100,undefined,actions.moveRight),180);
-        const drop=key(root,'BtnDrop',-219,-565,220,94,actions.drop);
-        arrow(drop,90,-50);
+        arrow(key(root,'BtnLeft',-291,-468,108,96,undefined,actions.moveLeft),0);
+        arrow(key(root,'BtnRight',-172,-468,108,96,undefined,actions.moveRight),180);
+        const drop=key(root,'BtnDrop',-231,-579,164,86,actions.drop);
+        arrow(drop,90,-38);
         createLabel('下穿',drop,25,'#ffe1a8',90,44,27,0,'center',true);
 
-        const roll=key(root,'BtnDash',35,-544,108,108,actions.dash);
-        this.dash=createUINode('Roll',roll,70,70);
-        this.dash.setScale(2.2,-2.2,1);
-        const g=this.dash.addComponent(Graphics);
-        g.fillColor=hexColor('#ffe0a1');
-        for (const points of [[4,9,16,9,13,11],[0,14,11,14,9,16],[3,19,11,19,8,21],
-            [8,27,15,19,12,17,19,9,23,13,22,16,30,14,20,20,18,18,15,22],
-            [18,21,24,22,21,29,20,24,14,23]]) polygon(g,points.map(n=>n-16));
-        g.circle(9,-10,3.6);g.fill();
+        const roll=key(root,'BtnDash',158,-468,102,102,actions.dash);
+        this.dash=createUINode('Roll',roll,102,102).addComponent(Graphics);
+        createLabel('闪',roll.getChildByName('Base')!,32,'#ffdf98',80,48);
         this.cooldown=createLabel('',roll,30,'#ffe7bd',90,46,0,0,'center',true);
-        const jump=key(root,'BtnJump',160,-544,118,118,actions.jump);
+        const jump=key(root,'BtnJump',287,-468,118,118,actions.jump);
+        createLabel('跳',jump.getChildByName('Base')!,32,'#ffdf98',80,48);
         this.jump=createUINode('Leap',jump,80,80).addComponent(Graphics);
         // 主动键的图形和交互文字独立，长提示不会挤压跳跃区。
-        const ctx=key(root,'CtxActionBtn',288,-544,116,108,actions.context);
-        this.context=createLabel('',ctx,23,'#fff0c8',98,76,0,0,'center',true);
+        const ctx=key(root,'CtxActionBtn',248,-354,196,86,actions.context);
+        battleMotif(ctx,'hand',52,-61,0);
+        this.context=createLabel('',ctx,24,'#fff0c8',120,74,23,0,'center',true);
         for(let i=0;i<3;i++) {
-            const slot=key(root,'ConsBtn_'+i,83+102*i,-418,88,88,()=>actions.drink(i));
-            chapterIcon(slot,items[i],50,0,11);
+            const slot=key(root,'ConsBtn_'+i,(i-1)*96,-579,88,88,()=>actions.drink(i));
+            chapterIcon(slot,items[i],56,0,11);
             const ring=createUINode('ItemState',slot,88,88).addComponent(Graphics);
             const seconds=createLabel('',slot,23,'#fff4cc',78,32,0,11,'center',true);
             this.itemStates.push({ring,seconds,count:-1,left:-1,urgent:false});
@@ -189,9 +237,10 @@ export class ChapterControls {
             this.air=air;
             const g=this.jump;
             g.clear();
-            g.fillColor=hexColor(air===1?'#a0f7ff':'#ffedb1',air===2?115:255);
-            polygon(g,[-30,-2,0,30,30,-2,0,13]);
-            polygon(g,[-26,-26,0,4,26,-26,0,-13]);
+            if(air===2){
+                g.fillColor=hexColor('#0c091f',145);
+                g.circle(0,0,54);g.fill();
+            }
             if(air===1) {
                 g.lineWidth=3;g.strokeColor=hexColor('#89ebff');
                 g.circle(0,0,54);g.stroke();
@@ -200,7 +249,11 @@ export class ChapterControls {
         const left=Math.max(0,Math.ceil(dashCd*10));
         if(left!==this.tenths) {
             this.tenths=left;
-            this.dash.active=left===0;
+            this.dash.clear();
+            if(left){
+                this.dash.fillColor=hexColor('#110d20',204);
+                this.dash.circle(0,0,46);this.dash.fill();
+            }
             this.cooldown.string=left?(left/10).toFixed(1):'';
         }
     }

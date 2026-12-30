@@ -6,6 +6,8 @@ CCEffect %{
       frag: hunter-frag:frag
       properties:
         rimEnabled: { value: 0.0 }
+        paintedHeight: { value: 0.0 }
+        foeLight: { value: [0, 0, 0, 0] }
       depthStencilState: { depthTest: false, depthWrite: false }
       rasterizerState: { cullMode: none }
       blendState:
@@ -35,7 +37,9 @@ CCProgram hunter-vert %{
 CCProgram hunter-frag %{
   precision highp float;
   uniform Hunter {
+    vec4 foeLight;
     float rimEnabled;
+    float paintedHeight;
   };
   in vec4 tint;
   in vec2 uv;
@@ -43,6 +47,57 @@ CCProgram hunter-frag %{
   layout(set = 2, binding = 12) uniform sampler2D cc_spriteTexture;
 
   vec4 frag () {
+    // 手绘图集留有四像素透明边。只向外收一道细轮廓，顶光侧轻、脚底重。
+    if (paintedHeight > 0.0) {
+      vec4 src = texture(cc_spriteTexture,uv);
+      vec2 dx = vec2(2.3/1024.0,0.0);
+      vec2 dy = vec2(0.0,2.6/paintedHeight);
+      float side = max(texture(cc_spriteTexture,uv+dx).a,texture(cc_spriteTexture,uv-dx).a);
+      float edge = max(0.88*side, max(texture(cc_spriteTexture,uv-dy).a,0.73*texture(cc_spriteTexture,uv+dy).a));
+      float coverage = max(src.a, 0.92*smoothstep(0.10,0.95,edge));
+      vec3 contour = vec3(0.048,0.031,0.088);
+      return vec4(mix(contour,src.rgb,src.a/max(coverage,0.001)),coverage)*tint;
+    }
+    // 按动作格局部坐标布光。只采本格，避免边缘混入相邻武器、翅尖或下一阶段。
+    if (foeLight.w > 0.0) {
+      vec4 paint = texture(cc_spriteTexture, uv);
+      vec2 atlas = vec2(1024.0, foeLight.w);
+      vec2 px = uv * atlas;
+      float cell = px.y < 144.0 ? 144.0 : px.y < 320.0 ? 176.0 : px.y < 480.0 ? 160.0 : 256.0;
+      float row = px.y < 144.0 ? 0.0 : px.y < 320.0 ? 144.0 : px.y < 480.0 ? 320.0
+                : px.y < 736.0 ? 480.0 : 736.0;
+      vec2 origin = vec2(floor(px.x / cell) * cell, row);
+      vec2 local = (px - origin) / cell;
+      vec2 lo = (origin + 0.5) / atlas;
+      vec2 hi = (origin + cell - 0.5) / atlas;
+      vec2 d = vec2(0.013,0.018) * cell / atlas;
+      vec4 up = texture(cc_spriteTexture,clamp(uv - d, lo, hi));
+      vec4 down = texture(cc_spriteTexture,clamp(uv + d, lo, hi));
+      vec2 crossDir = vec2(d.y * atlas.y / atlas.x, -d.x * atlas.x / atlas.y);
+      vec4 right = texture(cc_spriteTexture,clamp(uv + crossDir, lo, hi));
+      vec4 left = texture(cc_spriteTexture,clamp(uv - crossDir, lo, hi));
+
+      // 保留外圈墨线。内部重墨带一点邻接固有色，避免肩甲和翼膜像贴纸分块。
+      float inside = smoothstep(0.35, 0.96, min(min(up.a,down.a),min(left.a,right.a)));
+      vec3 mean = (up.rgb+down.rgb+left.rgb+right.rgb)*0.25;
+      const vec3 luma = vec3(0.25,0.62,0.13);
+      float value = dot(paint.rgb,luma);
+      float ink = 1.0-smoothstep(0.07,0.32,value);
+      vec3 base = mix(paint.rgb,mean,inside*(0.08+0.34*ink));
+
+      // 主光从斜上方扫过大面，暗部留冷色，章节色只落在转折和外缘。
+      vec2 delta = (local - vec2(0.31,0.24)) * vec2(1.06,0.94);
+      float key = 1.0-smoothstep(0.01,0.48,dot(delta,delta));
+      float ridge = clamp(dot(down.rgb*down.a - up.rgb*up.a,luma),-0.44,0.44);
+      float top = max(1.0 - up.a,0.5*(1.0 - right.a)) * key;
+      vec3 shade = mix(vec3(0.66,0.64,0.76),vec3(1.15,1.10,1.04),key);
+      vec3 color = base * (shade + ridge * 0.35);
+      vec3 bounce = mix(vec3(1.0,0.88,0.73),foeLight.rgb,0.58);
+      color += bounce * (0.27*top + (0.07+0.16*max(0.0,ridge))*key*(1.0-ink));
+      // 眼睛、胸核、武器亮点保留原色，命中和聚集时的颜色仍由战斗层传入。
+      color = mix(color,paint.rgb,smoothstep(0.68,0.93,value));
+      return vec4(clamp(color,0.0,1.0),paint.a) * tint;
+    }
     // ch01_hunter_motion 图集，12 列 × 17 行，单格 168 × 120。
     vec2 stepUV = vec2(1.95 / 2016.0, 1.95 / 2040.0);
     // 动作已从 Web 拆件预采样，放大时收窄双线性过渡。仅在不透明处补回局部明暗。
