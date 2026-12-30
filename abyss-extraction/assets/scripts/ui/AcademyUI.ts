@@ -1,7 +1,9 @@
-import { Color, Component, Node, sys, view } from 'cc';
+import { GameSfx } from '../core/GameSfx';
+import { action, scrollRows, crest, enamel, heading, ink, stage, wash } from './AcademyArt';
+import { chapterIcon } from './ChapterOneIcons';
+import { Color, Component, EventKeyboard, input, Input, KeyCode, Graphics, Label, Mask, Node, sys, view } from 'cc';
 import {
     BAG_TIERS,
-    BAG_UPGRADE_COSTS,
     BLOODLINES,
     CHAPTERS,
     CODEX_MILESTONES,
@@ -9,7 +11,6 @@ import {
     FACILITY_UPGRADE_COSTS,
     GODFORGE_TABLE,
     LOOT_ITEMS,
-    RARITY_COLORS,
     SAFEBOX_TIERS,
     SMELT_BIG_RED_COUNT,
     SMELT_BIG_RED_GOLD,
@@ -23,7 +24,7 @@ import {
 import { SaveManager } from '../core/SaveManager';
 import { SpriteLoader } from '../core/SpriteLoader';
 import { EpicFusionCinematic } from './EpicFusionCinematic';
-import { createButton, createLabel, createModalBackdrop, createUINode, drawBox, formatGold } from './UIHelper';
+import { createLabel, createModalBackdrop, createUINode, drawBox, hexColor, formatGold } from './UIHelper';
 
 type AcademyTab = 'lobby' | 'forge' | 'warehouse' | 'alchemy';
 
@@ -32,7 +33,7 @@ export class AcademyUI extends Component {
     private _selectedWeaponId = 'sword_dragon';
     private _nightmareMode = false;
     private _backdrop!: Node;
-    private _lobbyArt!: Node;
+    private _content!:Node;
     private _root!: Node;
     private _modalRoot!: Node;
     private _onStartBattle!: (chapterId: number, isNightmare: boolean, isCoop: boolean) => void;
@@ -44,328 +45,203 @@ export class AcademyUI extends Component {
     ): void {
         this._onStartBattle = onStartBattle;
         this._onToast = onToast;
+        this.node.on(Node.EventType.TOUCH_START,GameSfx.unlock,this,true);
         this._selectedWeaponId = SaveManager.inst.data.mainWeaponId;
 
         this._backdrop = createUINode('Bg', this.node, 720, 1280);
         drawBox(this._backdrop, '#0b0812', 255, undefined, 0, 0);
-        this._lobbyArt = SpriteLoader.createSpriteNode('lobby_bg', this._backdrop, 720, 1280);
         this._root = createUINode('AcademyRoot', this.node, 720, 1280, 0, 0);
         this._modalRoot = createUINode('AcademyModals', this.node, 720, 1280, 0, 0);
-        this.fitViewport();
         this.render();
     }
 
     protected onEnable(): void {
+        input.on(Input.EventType.KEY_DOWN, this.dismissDialog, this);
         view.on('design-resolution-changed', this.fitViewport, this);
     }
 
     protected onDisable(): void {
+        input.off(Input.EventType.KEY_DOWN, this.dismissDialog, this);
         view.off('design-resolution-changed', this.fitViewport, this);
     }
 
-    private fitViewport(): void {
-        // 学院底图为 9:16，按屏幕等比居中铺满。内容独立放在设备安全区内。
-        const { width, height } = view.getVisibleSize();
-        const cover = Math.max(width / 720, height / 1280);
-        this._backdrop.setScale(cover, cover, 1);
-        const safe = sys.getSafeAreaRect(false);
-        const scale = Math.min(1, safe.width / 720, safe.height / 1280);
-        this._root.setScale(scale, scale, 1);
-        this._root.setPosition(safe.x + (safe.width - width) / 2, safe.y + (safe.height - height) / 2);
+    private dismissDialog(e:EventKeyboard){
+        if(e.keyCode!==KeyCode.ESCAPE || !this._modalRoot)return;
+        const panels=this._modalRoot.children;
+        const top=panels[panels.length-1];
+        if(!top||top.name==='EpicFusionCinematic')return;
+        top.destroy();
+        if(top.name==='ConfirmReset')this.openManual();
     }
 
-    public render(): void {
-        this._root.removeAllChildren();
-        const save = SaveManager.inst.data;
-        this._lobbyArt.active = this._tab === 'lobby';
+    private clock=0;
+    private animate?: (time:number)=>void;
+    protected update(dt:number):void {
+        if(this.animate)this.animate(this.clock+=dt);
+    }
 
-        // 顶栏资产
-        const topBar = createUINode('TopBar', this._root, 700, 86, 0, 588);
-        drawBox(topBar, '#151024', 245, '#d4af37', 2, 14);
-        const bl = BLOODLINES.find(b => b.id === save.selectedBloodlineId) || BLOODLINES[0];
-        const activeTitle = SaveManager.inst.getActiveTitle();
-        createLabel(
-            activeTitle ? `${activeTitle.badge} ${activeTitle.title}` : `🧙 ${bl.name}`,
-            topBar,
-            20,
-            activeTitle ? activeTitle.colorHex : bl.colorHex,
-            220,
-            36,
-            -228,
-            0,
-            'left',
-            true,
-        );
-        createLabel(`💰 ${formatGold(save.gold)}`, topBar, 24, '#fde047', 190, 36, -15, 0, 'center', true);
-        createLabel(`💎 ${save.diamond}`, topBar, 24, '#38bdf8', 140, 36, 155, 0, 'center', true);
-        createButton('奖学金', topBar, 104, 60, 285, 0, () => {
-            const res = SaveManager.inst.claimScholarship();
-            this._onToast(res.msg);
-            this.render();
-        }, '#064e3b', '#34d399', '#ecfdf5', 17);
+    private fitViewport():void {
+        if(this._root)this.render();
+    }
 
-        // 主体内容
-        if (this._tab === 'lobby') this.renderLobby();
-        else if (this._tab === 'forge') this.renderForge();
-        else if (this._tab === 'warehouse') this.renderWarehouse();
-        else if (this._tab === 'alchemy') this.renderAlchemy();
+    private go(tab:AcademyTab) {
+        if (tab!==this._tab) this._onToast('');
+        this._tab=tab;
+        this.render();
+    }
 
-        // 底部 4 大主导航栏
-        const navBar = createUINode('NavBar', this._root, 700, 96, 0, -582);
-        drawBox(navBar, '#140f21', 250, '#4c1d95', 2, 16);
-        const tabs: { key: AcademyTab; label: string }[] = [
-            { key: 'lobby', label: '🏰 魔法学院' },
-            { key: 'forge', label: '🔥 圣物熔炉' },
-            { key: 'warehouse', label: '🎒 仓库鉴定' },
-            { key: 'alchemy', label: '⚗️ 炼金设施' },
-        ];
-        tabs.forEach((t, i) => {
-            const active = this._tab === t.key;
-            createButton(
-                t.label,
-                navBar,
-                162,
-                68,
-                -255 + i * 170,
-                0,
-                () => {
-                    this._tab = t.key;
-                    this.render();
-                },
-                active ? '#4c1d95' : '#1e1b2e',
-                active ? '#fbbf24' : '#3f3f46',
-                active ? '#fef08a' : '#a1a1aa',
-                19,
-            );
+    public render():void {
+        const s=SaveManager.inst.data;
+        const safe=sys.getSafeAreaRect(false),vp=view.getVisibleSize();
+        const scale=safe.width/720,H=safe.height/scale;
+        this._root.destroyAllChildren();
+        this._backdrop.destroyAllChildren();
+        this._root.setScale(scale,scale,1);
+        this._root.setPosition(safe.x+(safe.width-vp.width)/2,safe.y+(safe.height-vp.height)/2);
+        this._backdrop.setScale(vp.width/720,vp.height/1280,1);
+        drawBox(this._backdrop,'#17132b',255,undefined,0,0);
+        const root=this._root;
+        const navH=Math.min(144,Math.max(112,H*.09));
+        this.animate=undefined;
+        if(this._tab==='lobby'){
+            this.animate=stage(root,720,H,s.mainWeaponId);
+            this.animate(this.clock);
+            this.renderLobby(H,navH);
+        } else {
+            const available=H-navH-Math.max(100,H*.068);
+            const content=createUINode('Workshop',root,720,1070,0,H/2-Math.max(100,H*.068)-Math.min(1070,available)/2);
+            const k=Math.min(1,available/1070);
+            content.setScale(k,k,1);
+            this._content=content;
+            chapterIcon(content,this._tab,720,0,440);
+            drawBox(createUINode('TitleShade',content,720,62,0,505),'#160f24',214,undefined,0,0);
+            if(this._tab==='forge')this.renderForge();
+            else if(this._tab==='warehouse')this.renderWarehouse();
+            else this.renderAlchemy();
+        }
+        const top=createUINode('TopBar',root,720,96,0,H/2-Math.max(48,H*.037));
+        const title=SaveManager.inst.getActiveTitle()?.title || (BLOODLINES.find(b=>b.id===s.selectedBloodlineId)||BLOODLINES[0]).name;
+        const profile=action(top,'Profile',349,88,-167,0,()=>this.openCodexModal());
+        crest(profile,'avatar',Math.min(77,H*.06),-132);
+        ink(profile,title,38,0,27,238,'#fff1ce','serif','left');
+        const compact=(n:number)=>n>=10000&&n%1000===0?n/10000+'万':n.toLocaleString('en-US');
+        crest(top,'coin',35,54);
+        ink(top,compact(s.gold),129,0,29,101,'#fff2d1','roboto','left');
+        crest(top,'diamond',35,192);
+        ink(top,compact(s.diamond),255,0,29,78,'#fff2d1','roboto','left');
+        const plus=action(top,'Grant',72,80,308,0,()=>{
+            const reward=SaveManager.inst.claimScholarship();
+            this._onToast(reward.msg);
+            if(reward.ok)this.render();
+        });
+        const cross=plus.addComponent(Graphics);cross.strokeColor=hexColor('#ffd27c');cross.lineWidth=3;
+        cross.moveTo(-12,0);cross.lineTo(12,0);cross.moveTo(0,-12);cross.lineTo(0,12);cross.stroke();
+        const nav=wash(root,720,navH,0,(-H+navH)/2,'nav');
+        const tabs:AcademyTab[]=['lobby','forge','warehouse','alchemy'];
+        tabs.forEach((tab,i)=>{
+            const btn=action(nav,'Tab_'+tab,180,navH,i*180-270,0,()=>this.go(tab));
+            const selected=tab===this._tab;
+            if(selected){wash(btn,172,navH,0,0,'active');wash(btn,115,4,0,navH/2,'line')}
+            crest(btn,['compass','fire','crate','flask'][i],Math.min(68,navH*.55),0,navH*.13);
+            ink(btn,['启程','熔炉','仓库','炼金'][i],0,-navH*.295,27,150,selected?'#ffda92':'#d1c5d8');
         });
     }
 
-    // ==================== 1. 魔法学院大厅（《无限轮回》式暗黑手绘全屏舞台） ====================
-    private renderLobby(): void {
-        const save = SaveManager.inst.data;
-        const ch = getChapterById(save.selectedChapterId);
-        const mainW = getWeaponById(save.mainWeaponId);
-        const gfTier = save.weaponGodForge[mainW.id] || 0;
-        const isUnlocked = ch.id <= save.unlockedChapterMax;
-        const isCleared = save.clearedChapters.indexOf(ch.id) !== -1;
-
-        // 顶部透明标题与紧凑章节选择条
-        const title = createLabel('《深渊秘境：暗黑史诗》', this._root, 34, '#fde047', 620, 56, 0, 504, 'center', true);
-        title.enableOutline = true;
-        title.outlineWidth = 3;
-        title.outlineColor = new Color(17, 11, 26);
-        const chPill = createUINode('ChapterPill', this._root, 526, 72, 0, 434);
-        drawBox(chPill, '#120a1c', 225, ch.accentHex, 2.5, 28);
-        createButton('◀', chPill, 72, 60, -214, 0, () => {
-            save.selectedChapterId = ch.id > 1 ? ch.id - 1 : CHAPTERS.length;
-            this._nightmareMode = false;
-            SaveManager.inst.save();
-            this.render();
-        }, '#1e162e', ch.accentHex, '#fde047', 22);
-        createLabel(
-            `第 ${ch.id} 章 · ${ch.name}${isCleared ? ' ✅' : isUnlocked ? '' : ' 🔒'}`,
-            chPill,
-            24,
-            ch.accentHex,
-            350,
-            40,
-            0,
-            0,
-            'center',
-            true,
-        );
-        createButton('▶', chPill, 72, 60, 214, 0, () => {
-            save.selectedChapterId = ch.id < CHAPTERS.length ? ch.id + 1 : 1;
-            this._nightmareMode = false;
-            SaveManager.inst.save();
-            this.render();
-        }, '#1e162e', ch.accentHex, '#fde047', 22);
-
-        const exclRedNames = getChapterExclusiveBigReds(ch.id).map(r => r.name).join(' / ');
-        const chProg = SaveManager.inst.getChapterProgress(ch.id);
-        const doneTrials = ((chProg.bestRunVal || 0) >= ch.conquestGoldGoal ? 1 : 0) + (chProg.bossKilled ? 1 : 0) + (chProg.redExtracted ? 1 : 0);
-        const showTrials = isUnlocked && !isCleared;
-        const info = createUINode('ChapterInfo', this._root, 650, showTrials ? 154 : 112, 0, showTrials ? 310 : 331);
-        drawBox(info, '#100c1c', 218);
-        const infoTop = showTrials ? 50 : 29;
-        createLabel(`🔴 专属：${exclRedNames}   |   👹 ${ch.bossName}`, info, 22, '#ff99ad', 626, 34, 0, infoTop, 'center', true);
-        if (showTrials) {
-            createLabel(
-                `单局带出 ${chProg.bestRunVal >= ch.conquestGoldGoal ? '✅' : (chProg.bestRunVal || 0).toLocaleString() + '/' + ch.conquestGoldGoal.toLocaleString()}   击败领主后撤离 ${chProg.bossKilled ? '✅' : '0/1'}   带出本章大红 ${chProg.redExtracted ? '✅' : '0/1'}`,
-                info,
-                21,
-                '#fde68a',
-                626,
-                34,
-                0,
-                -51,
-                'center',
-                true,
-            );
+    private renderLobby(H:number,nav:number) {
+        const m=SaveManager.inst,s=m.data,ch=getChapterById(s.selectedChapterId);
+        const root=this._root,clear=s.clearedChapters.includes(ch.id),open=ch.id<=s.unlockedChapterMax;
+        const y=(f:number)=>H*(.5-f),unit=Math.min(1,H/1416);
+        heading(root,y(.119),82*unit);
+        wash(root,242,2,0,y(.158),'line');
+        wash(root,20,20,0,y(.158),'spark');
+        const star=createUINode('Star',root,12,12,0,y(.158)).addComponent(Graphics);
+        star.fillColor=hexColor('#ffda8c');star.circle(0,0,4);star.fill();
+        ink(root,'第 '+ch.id+' 章 · '+ch.name,0,y(.19),31*unit,355);
+        for(const d of [-1,1]){
+            const btn=action(root,d>0?'NextChapter':'PrevChapter',81,72,d*208,y(.19),()=>{
+                s.selectedChapterId=(ch.id-1+d+CHAPTERS.length)%CHAPTERS.length+1;
+                this._nightmareMode=false;m.save();this.render();
+            });
+            const g=btn.addComponent(Graphics);g.strokeColor=hexColor('#ffd281');g.lineWidth=3.8;
+            g.moveTo(-5*d,11);g.lineTo(6*d,0);g.lineTo(-5*d,-11);g.stroke();
         }
-        createButton(
-            this._nightmareMode ? '🔥 噩梦难度 (红率×1.45)' : isCleared ? '🌑 普通难度 (点切噩梦)' : '🌑 普通难度 (首通开噩梦)',
-            info,
-            326,
-            54,
-            0,
-            infoTop - 50,
-            () => {
-                if (!isCleared) {
-                    this._onToast('普通难度完成三项试炼后解锁噩梦');
-                    return;
-                }
-                this._nightmareMode = !this._nightmareMode;
-                this.render();
-            },
-            this._nightmareMode ? '#7f1d1d' : '#1b1429',
-            this._nightmareMode ? '#ff3b4e' : '#7c3aed',
-            '#fef08a',
-            20,
-        );
-
-        // 左侧垂直图标轨（展馆 / 血脉 / 魔匣）
-        const totalRedCount = LOOT_ITEMS.filter(l => l.isBigRed).length;
-        createButton(`🏆\n展馆${save.codexUnlocked.length}/${totalRedCount}`, this._root, 92, 92, -296, 175, () => this.openCodexModal(), '#160f24', '#fbbf24', '#fef08a', 17);
-        createButton('🧬\n血脉', this._root, 92, 92, -296, 65, () => this.openBloodlineModal(), '#160f24', '#c084fc', '#f3e8ff', 17);
-        const safeSz = SaveManager.inst.getSafeBoxSize();
-        const safeLv = save.safeBoxLevel || 1;
-        createButton(
-            `🔒魔匣\n${safeSz.cols}×${safeSz.rows}\nLv.${safeLv}/5`,
-            this._root,
-            92,
-            92,
-            -296,
-            -45,
-            () => this.openSafeBoxModal(),
-            safeLv >= 5 ? '#064e3b' : '#3b1566',
-            '#fbbf24',
-            '#fef08a',
-            15,
-        );
-
-        // 右侧垂直图标轨（鉴定 / 神铸）
-        createButton('🔍\n鉴定', this._root, 92, 92, 296, 175, () => {
-            this._tab = 'warehouse';
-            this.render();
-        }, '#160f24', '#c084fc', '#f3e8ff', 17);
-        createButton('🔥\n神铸', this._root, 92, 92, 296, 65, () => {
-            this._tab = 'forge';
-            this.render();
-        }, '#3b0b1a', '#ff3b4e', '#fecdd3', 17);
-
-        // 中央法阵石台手绘猎人 + 悬浮本命手绘魔器
-        SpriteLoader.createSpriteNode('hero', this._root, 240, 344, -20, 36, undefined, 'contain');
-        const wSizeMap: Record<string, [number, number]> = {
-            sword_dragon: [102, 156],
-            staff_arcane: [96, 168],
-            bow_elf: [96, 148],
-            whip_crimson: [94, 126],
-            shield_holy: [92, 106],
-            tome_necro: [78, 86],
-            dagger_shadow: [70, 78],
-            flask_thunder: [68, 76],
-        };
-        const [ww, wh] = wSizeMap[mainW.id] || [100, 130];
-        SpriteLoader.createSpriteNode(mainW.id, this._root, ww, wh, 96, 46, undefined, 'contain');
-
-        // 新手前 10 分钟引导卡片（仅在未完成且未跳过时显示）
-        if (ch.id === 1 && (save.onboardingDismissed || (save.onboardingStep >= 6 && !save.reviewGuide))) {
-            createButton('开启引导', this._root, 160, 56, 0, -192, () => {
-                save.onboardingDismissed = false;
-                save.reviewGuide = save.onboardingStep >= 4;
-                SaveManager.inst.save();
-                this.render();
-            }, '#27272a', '#71717a', '#cbd5e1', 17);
-        } else if (!save.onboardingDismissed && (ch.id === 1 || save.onboardingStep === 4 || save.onboardingStep === 5)) {
-            const st = save.onboardingStep || 0;
-            const obBox = createUINode('OnboardingBar', this._root, 640, 72, 0, -192);
-            drawBox(obBox, '#211433', 245, st === 4 ? '#34d399' : '#fbbf24', 2, 12);
-            if (st <= 3 || (st >= 6 && save.reviewGuide)) {
-                createLabel(!save.tutorialHeartClaimed ? '寻找黄金圣匣，靠近自动开匣' : save.warehouse.red_tree_heart ? '树心已入库，携红试炼需成功撤离' : '搜集战利品，唤醒星门后撤离', obBox, 21, '#fde047', 484, 42, -58, 0, 'left', true);
-                createButton('跳过', obBox, 104, 54, 252, 0, () => {
-                    save.onboardingDismissed = true;
-                    save.reviewGuide = false;
-                    SaveManager.inst.save();
-                    this.render();
-                }, '#27272a', '#71717a', '#e2e8f0', 19);
-            } else if (st === 4) {
-                createLabel('🎓 强化武器或鉴定圣物，领 2,000 金', obBox, 20, '#6ee7b7', 470, 38, -68, 0, 'left', true);
-                createButton('去强化', obBox, 108, 38, 246, 0, () => {
-                    this._tab = 'forge';
-                    this.render();
-                }, '#065f46', '#34d399', '#ffffff', 16);
-            } else {
-                createLabel('🎓 新手引导完成，可领取奖励', obBox, 20, '#fde047', 470, 38, -68, 0, 'left', true);
-                createButton('领💎50', obBox, 108, 38, 246, 0, () => {
-                    const r = SaveManager.inst.advanceOnboarding(6);
-                    if (r.rewardMsg) this._onToast(r.rewardMsg);
-                    this.render();
-                }, '#b45309', '#fde047', '#ffffff', 16);
+        const mode=action(root,'Difficulty',clear?264:155,68,0,y(.227),()=>{
+            if(!clear){this._onToast('普通难度完成三项试炼后解锁噩梦');return}
+            this._nightmareMode=!this._nightmareMode;this.render();
+        });
+        const mw=clear?248:112;
+        drawBox(createUINode('Pill',mode,mw,42),'#251e36',189,'#957954',1.4,21);
+        ink(mode,(this._nightmareMode?'噩梦 ×1.45':'普通')+(clear?' · 已通关':''),-10,0,22,mw-27,this._nightmareMode?'#ff9393':'#fff0ce','sans');
+        const mark=createUINode('Chevron',mode).addComponent(Graphics);mark.strokeColor=hexColor('#fff0ce');mark.lineWidth=2.3;
+        mark.moveTo(mw/2-32,3);mark.lineTo(mw/2-25,-4);mark.lineTo(mw/2-18,3);mark.stroke();
+        const redCount=LOOT_ITEMS.reduce((a,l)=>a+(l.isBigRed?s.warehouse[l.id]||0:0),0);
+        const entries:[string,string,()=>void,number?][]=[
+            ['cup','展馆',()=>this.openCodexModal()],['blood','血脉',()=>this.openBloodlineModal()],['safe','魔匣',()=>this.openSafeBoxModal()],
+            ['lens','鉴定',()=>this.go('warehouse'),m.getUnidTotal()],['anvil','神铸',()=>this.go('forge'),redCount],['book','秘境录',()=>this.openManual()],
+        ];
+        for(const d of [-1,1])wash(root,150,H*.39,d*292,y(.461),'shade');
+        entries.forEach(([id,name,fn,count],i)=>{
+            const btn=action(root,'Open_'+id,114,H*.098,i<3?-292:292,y(.356+i%3*.105),fn);
+            crest(btn,id,Math.min(69,H*.048),0,H*.012);
+            ink(btn,name,0,-H*.026,24,110,'#fff4d5');
+            if(count){
+                const n=createUINode('Count',btn,47,31,36,41);
+                drawBox(n,'#971930',255,'#ffbd7c',1,15);
+                ink(n,count>99?'99+':String(count),0,0,18,42,'#ffffff','sans');
             }
+        });
+        const footerY=-H/2+nav;
+        const w=getWeaponById(s.mainWeaponId),tier=s.weaponGodForge[w.id]||0;
+        const prog=m.getChapterProgress(ch.id),best=prog.bestRunVal||0;
+        const done=[best>=ch.conquestGoldGoal,prog.bossKilled,prog.redExtracted];
+        const hint=ch.id===1&&!s.onboardingDismissed&&(s.onboardingStep<6||s.reviewGuide);
+        const step=s.onboardingStep;
+        const ratio=Math.min(H/1416,1.1);
+        const base=footerY+62*ratio;
+        const bladeY=base+240*ratio;
+        wash(root,720,350*ratio,0,footerY+175*ratio,'footer');
+        const blade=action(root,'Blade',450,50,0,bladeY,()=>{this._selectedWeaponId=w.id;this.go('forge')});
+        ink(blade,tier?w.mythicName:w.name,-32,0,31*unit,228);
+        ink(blade,tier?'神铸 '+tier+' 阶':'Lv.'+(s.weaponLevels[w.id]||1),tier?95:76,0,23*unit,106,'#ffda92','sans');
+        for(const d of [-1,1])wash(blade,100,2,d*177,0,'line');
+        const fee=ch.ticketCost*(this._nightmareMode?2:1);
+        const goal=ch.id===1?'解锁第二章':ch.id===CHAPTERS.length?'通关试炼':'解锁第'+(ch.id+1)+'章';
+        const rule=!open?'通关第 '+(ch.id-1)+' 章后解锁':clear?'已通关 · '+(this._nightmareMode?'噩梦难度':'普通难度'):goal+' '+done.filter(Boolean).length+'/3  ·  可分局，成功撤离才算';
+        ink(root,rule,0,base+193*ratio,22*unit,658,'#ffe4b7','sans');
+        if(!clear){
+            const names=['单局带出','击败后撤离','带出大红'];
+            const values=[best.toLocaleString('en-US')+(done[0]?'':' / '+ch.conquestGoldGoal.toLocaleString('en-US')),ch.bossName,getChapterExclusiveBigReds(ch.id).map(l=>l.name).join('、')];
+            names.forEach((name,i)=>{
+                const x=(i-1)*221;
+                crest(root,['coin','boss','ruby'][i],27*unit,x-53,base+158*ratio);
+                ink(root,name+(done[i]?' ✓':''),x+16,base+158*ratio,21*unit,165,done[i]?'#a7ebca':'#d4c7db','sans');
+                ink(root,values[i],x,base+126*ratio,22*unit,210,done[i]?'#a7ebca':'#fff0ce','sans');
+                if(i)drawBox(createUINode('Divider',root,1.5,62*ratio,x-110,base+142*ratio),'#ae9a84',110,undefined,0,0);
+            });
         }
-
-        // 底部本命武器铭牌 + 巨型双出征 CTA
-        createButton(
-            gfTier > 0 ? `🔴 ${mainW.mythicName} · 神铸${gfTier}阶 (永不掉落)` : `本命：${mainW.name} Lv.${save.weaponLevels[mainW.id] || 1} · 点去神铸`,
-            this._root,
-            450,
-            54,
-            0,
-            -266,
-            () => {
-                this._tab = 'forge';
+        if(hint){
+            const text=step===4?'强化武器或鉴定圣物匣':step===5?'新手引导完成':!s.tutorialHeartClaimed?'寻找黄金圣匣，靠近自动开匣':s.warehouse.red_tree_heart?'树心已入库，携红试炼需成功撤离':'搜集战利品，唤醒星门后撤离';
+            const guide=createUINode('Guide',root,477,46*ratio,0,base+86*ratio);
+            action(guide,'GuideAction',110,54*ratio,177,0,()=>{
+                if(step===4){this.go('forge');return}
+                if(step===5){const r=m.advanceOnboarding(6);if(r.rewardMsg)this._onToast(r.rewardMsg)}
+                else {s.onboardingDismissed=true;s.reviewGuide=false;m.save();this._onToast('可在秘境录重新开启引导')}
                 this.render();
-            },
-            gfTier > 0 ? '#4c0519' : '#140c21',
-            gfTier > 0 ? '#ff3b4e' : '#d4af37',
-            gfTier > 0 ? '#ff8095' : '#fde047',
-            20,
-        );
-
-        createButton(
-            isUnlocked ? (isCleared ? '⚔️ 开始探索 (已通关)' : `⚔️ 开始探索 (试炼 ${doneTrials}/3)`) : `🔒 完成第 ${ch.id - 1} 章三项试炼解锁`,
-            this._root,
-            375,
-            96,
-            -138,
-            -352,
-            () => this.tryEnterChapter(ch.id, false),
-            isUnlocked ? '#b45309' : '#27272a',
-            isUnlocked ? '#fde047' : '#52525b',
-            '#ffffff',
-            26,
-        );
-
-        createButton(
-            '👥 双人开黑\n大红爆率+15%',
-            this._root,
-            245,
-            96,
-            195,
-            -352,
-            () => {
-                if (!isUnlocked) {
-                    this._onToast(`请先通关第 ${ch.id - 1} 章解锁该秘境`);
-                    return;
-                }
-                this.openCoopInviteModal(ch.id);
-            },
-            isUnlocked ? '#6d28d9' : '#2e273d',
-            isUnlocked ? '#e9d5ff' : '#64748b',
-            isUnlocked ? '#ffffff' : '#cbd5e1',
-            20,
-        );
-
-        const ticket = this._nightmareMode ? ch.ticketCost * 2 : ch.ticketCost;
-        const goalTip = !isUnlocked ? `通关第 ${ch.id - 1} 章后解锁`
-            : isCleared ? (ch.id < save.unlockedChapterMax ? '已通关 · 下一章已解锁' : '本章已通关')
-            : '三项试炼可分局完成，成功撤离才计入';
-        const entryTip = showTrials ? (ch.id < CHAPTERS.length ? '完成三项解锁下一章' : '完成三项通关') : '神铸永不掉落';
-        const entryInfo = createUINode('EntryInfo', this._root, 650, 86, 0, -460);
-        drawBox(entryInfo, '#100c1c', 218);
-        createLabel(goalTip, entryInfo, 22, '#f4f4f5', 620, 34, 0, 17, 'center', true);
-        createLabel(`门票：${ticket === 0 ? '免费' : formatGold(ticket) + '金'}    |    ${entryTip}`, entryInfo, 21, '#dbe2f1', 620, 32, 0, -17);
+            });
+            ink(guide,'新手',-185,0,21*unit,64,'#ffd17a','sans');
+            ink(guide,text,-8,0,21*unit,303,'#ddd3e4','sans');
+            ink(guide,step===4?'去强化':step===5?'领取 50':'跳过',177,0,21*unit,90,'#e1cfd9','sans');
+        } else if(ch.id!==1||fee)ink(root,fee?'门票  '+formatGold(fee)+' 金币':'免门票',0,base+85*ratio,22,560,'#ffd699','sans');
+        const solo=action(root,'Solo',386,103*ratio,-138,base,()=>this.tryEnterChapter(ch.id,false));
+        enamel(solo,386,103*ratio,true);
+        ink(solo,open?'开始探索':'尚未解锁',0,0,49*unit,340);
+        const team=action(root,'Companion',252,94*ratio,205,base,()=>{
+            if(!open){this._onToast('请先通关第 '+(ch.id-1)+' 章');return}
+            this.openCoopInviteModal(ch.id);
+        });
+        enamel(team,252,82*ratio);
+        crest(team,'duo',44*unit,-68);
+        ink(team,'电脑队友',23,0,31*unit,167);
     }
 
     private tryEnterChapter(chapterId: number, isCoop: boolean): void {
@@ -386,700 +262,419 @@ export class AcademyUI extends Component {
     }
 
     // ==================== 2. 圣物熔炉（大红永久神铸 + 武库编组） ====================
-    private renderForge(): void {
-        const save = SaveManager.inst.data;
-        const w = getWeaponById(this._selectedWeaponId);
-        const unlocked = save.unlockedWeapons.indexOf(w.id) !== -1;
-        const lv = save.weaponLevels[w.id] || 1;
-        const gfTier = save.weaponGodForge[w.id] || 0;
-        const redCfg = getLootById(w.bigRedId);
-        const ownRed = save.warehouse[w.bigRedId] || 0;
-        const uniCore = save.warehouse['red_genesis_core'] || 0;
-        const smeltTotal = SaveManager.inst.getSmeltableBigRedCount();
-        createLabel(`🔥 圣物熔炉 · 大红永久神铸（万能魔核:${uniCore}）`, this._root, 21, '#ff6b81', 470, 36, -90, 505, 'left', true);
-        createButton(`⚗️ 三合一熔炼(${smeltTotal}/3)`, this._root, 180, 42, 240, 505, () => this.openSmeltModal(), smeltTotal >= 3 ? '#7f1d1d' : '#27272a', smeltTotal >= 3 ? '#fde047' : '#52525b', smeltTotal >= 3 ? '#fef08a' : '#a1a1aa', 16);
-
-        // 顶部 8 把武器选择网格 (2行4列)
-        WEAPONS.forEach((item, idx) => {
-            const col = idx % 4;
-            const row = Math.floor(idx / 4);
-            const x = -243 + col * 162;
-            const y = 430 - row * 72;
-            const isSel = item.id === this._selectedWeaponId;
-            const isUnl = save.unlockedWeapons.indexOf(item.id) !== -1;
-            const tier = save.weaponGodForge[item.id] || 0;
-            const label = `${tier > 0 ? '🔴' : ''}${item.name.slice(0, 4)}${!isUnl ? '🔒' : ''}`;
-            createButton(
-                label,
-                this._root,
-                152,
-                58,
-                x,
-                y,
-                () => {
-                    this._selectedWeaponId = item.id;
-                    this.render();
-                },
-                isSel ? '#4c1d95' : '#181426',
-                isSel ? '#fde047' : tier > 0 ? '#ff3b4e' : '#3f3f46',
-                isUnl ? '#ffffff' : '#71717a',
-                18,
-            );
+    private renderForge():void {
+        const m=SaveManager.inst,s=m.data,p=this._content,w=getWeaponById(this._selectedWeaponId);
+        const tier=s.weaponGodForge[w.id]||0,lv=s.weaponLevels[w.id]||1,next=GODFORGE_TABLE[tier];
+        const owned=s.unlockedWeapons.includes(w.id),main=s.mainWeaponId===w.id,sub=s.subWeaponPool.includes(w.id);
+        const red=getLootById(w.bigRedId);
+        ink(p,'圣物熔炉',-219,504,32,240);
+        const count=m.getSmeltableBigRedCount();
+        this.chip(p,'Smelt',count<SMELT_BIG_RED_COUNT?'熔炼  还差 '+(SMELT_BIG_RED_COUNT-count)+' 件':'熔炼  '+count+' 件可选',196,504,250,()=>this.openSmeltModal(),false,56);
+        chapterIcon(p,w.id,124,0,403);
+        ink(p,(tier?w.mythicName:w.name)+'   Lv.'+lv,0,310,32,650);
+        ink(p,'战力 '+Math.round(m.getWeaponPowerMult(w.id)*100)+'%',-216,236,26,198,'#ffda93','sans');
+        if(owned){
+            this.chip(p,'MainWeapon',main?'已设主武':'设为主武',5,236,184,()=>{
+                s.mainWeaponId=w.id;m.save();this.render();
+            },!main);
+            this.chip(p,'Alternate',tier?'剥离  50 钻':sub?'移出副武':'加入副武',218,236,207,()=>{
+                if(tier){this.finishAction(m.stripGodForge(w.id));return}
+                if(sub)s.subWeaponPool=s.subWeaponPool.filter(id=>id!==w.id);
+                else if(s.subWeaponPool.length<5)s.subWeaponPool.push(w.id);
+                else {this._onToast('副武器最多 5 把，请先移出一把');return}
+                m.save();this.render();
+            });
+        }else ink(p,'尚未解锁',126,236,25,343,'#dcc9e0','sans');
+        WEAPONS.forEach((v,i)=>{
+            const selected=v.id===w.id,locked=!s.unlockedWeapons.includes(v.id);
+            const n=action(p,'Pick_'+v.id,154,106,(i%4-1.5)*169,131-Math.floor(i/4)*118,()=>{
+                this._selectedWeaponId=v.id;this.render();
+            });
+            drawBox(n,selected?'#603730':'#251a33',255,selected?'#ffc470':'#715970',selected?3:1.4,13);
+            chapterIcon(n,v.id,65,0,16);
+            ink(n,v.name,0,-31,21,143,locked?'#b5acbe':'#ffeed2','sans');
+            if(locked||s.mainWeaponId===v.id)ink(n,locked?'锁':'主',-54,27,19,38,'#ffdd8a');
+            if(s.weaponGodForge[v.id])crest(n,'ruby',32,54,27);
         });
-
-        // 武器神铸详情主面板（含暗黑手绘武器与专属大红原画）
-        const detail = createUINode('ForgeDetail', this._root, 650, 620, 0, -50);
-        drawBox(detail, '#161124', 248, gfTier > 0 ? '#ff3b4e' : w.colorHex, 3, 20);
-        SpriteLoader.createSpriteNode(w.id, detail, 118, 118, -230, 210, undefined, 'contain');
-
-        createLabel(
-            gfTier > 0 ? `🔴 ${w.mythicName}  [神铸 ${gfTier}/5阶]` : `${w.name}  [Lv.${lv}]`,
-            detail,
-            28,
-            gfTier > 0 ? '#ff6b81' : w.colorHex,
-            450,
-            42,
-            65,
-            258,
-            'left',
-            true,
-        );
-        createLabel(`题材：${w.theme}  |  永久战力：${(SaveManager.inst.getWeaponPowerMult(w.id) * 100).toFixed(0)}%`, detail, 19, '#fde047', 450, 30, 65, 215, 'left');
-        createLabel(`常规超武【${w.superName}】：${w.superDesc}`, detail, 18, '#d4d4d8', 450, 48, 65, 165, 'left');
-
-        // 大红神铸预览框（带手绘大红原画）
-        const gfBox = createUINode('GFBox', detail, 600, 225, 0, 10);
-        drawBox(gfBox, '#2a0b15', 240, '#ff3b4e', 2.5, 14);
-        SpriteLoader.createSpriteNode(redCfg.id, gfBox, 86, 86, -242, 42);
-        createLabel(`⚒️ 神铸大红：【${redCfg.name}】 (仓库:${ownRed} | 魔核:${uniCore})`, gfBox, 19, '#fde047', 475, 34, 48, 76, 'left', true);
-        createLabel(`红色神话技能【${w.mythicSkillName}】：\n${w.mythicSkillDesc}`, gfBox, 18, '#fecdd3', 475, 68, 48, 18, 'left');
-
-        if (gfTier < GODFORGE_TABLE.length) {
-            const nextCfg = GODFORGE_TABLE[gfTier];
-            createLabel(
-                `下阶神铸(${gfTier + 1}阶)需求：大红 x${nextCfg.bigRedCost} + ${formatGold(nextCfg.goldCost)} 金币\n效果：永久攻击 +${nextCfg.atkBonusPct}% | ${nextCfg.perkDesc}`,
-                gfBox,
-                18,
-                '#34d399',
-                570,
-                64,
-                0,
-                -60,
-                'left',
-            );
-        } else {
-            createLabel('✨ 该魔器已达成最高 5 阶神铸！终极暗黑神装！', gfBox, 20, '#fde047', 570, 40, 0, -60, 'center', true);
+        const detail=createUINode('Effects',p,656,200,0,-161);
+        drawBox(detail,'#21192f',243,'#6b5362',1,17);
+        [w.superName,w.mythicSkillName].forEach((name,i)=>{
+            ink(detail,(i?'神话':'超武')+'  ·  '+name,0,69-94*i,23,601,i?'#ff9c94':'#ffdb94','sans','left');
+            createLabel(i?w.mythicSkillDesc:w.superDesc,detail,21,'#e0d7e6',602,58,0,25-i*94,'left');
+        });
+        if(next){
+            this.piece(p,red.id,88,-275,-335);
+            const own=s.warehouse[red.id]||0;
+            const substitutes=['red_genesis_core','red_frost_crystal','red_fallen_halo','red_chrono_astrolabe','red_night_sovereign_seal'];
+            if(tier<2)substitutes.push('red_dwarf_heart');
+            const available=substitutes.reduce((a,k)=>a+(s.warehouse[k]||0),0);
+            const need=Math.max(0,next.bigRedCost-own),short=Math.max(0,need-available);
+            const hint=short?'材料还差 '+short+' 件':need?'本次用通用材料补 '+need+' 件':'通用材料 ×'+available;
+            ink(p,red.name+'  '+own+'/'+next.bigRedCost,-51,-313,23,333,'#ffcabd','sans','left');
+            ink(p,hint,-51,-353,22,333,short?'#ff918a':need?'#ffdc98':'#ddcde3','sans','left');
+            ink(p,'神铸 '+(tier?tier+' → ':'')+next.tier+' 阶',216,-313,23,204);
+            ink(p,'攻击 +'+next.atkBonusPct+'%',216,-353,22,201,'#ffd197','sans');
+        }else{
+            crest(p,'anvil',76,-211,-332);
+            ink(p,'神铸 '+tier+' 阶    攻击 +'+GODFORGE_TABLE[tier-1].atkBonusPct+'%',43,-332,28,412,'#ffdb94');
         }
-
-        // 操作按钮区
-        if (!unlocked) {
-            createButton(`🔓 解锁武器 (${formatGold(w.unlockCostGold)} 金币)`, detail, 460, 68, 0, -210, () => {
-                if (save.gold < w.unlockCostGold) {
-                    this._onToast('金币不足！');
-                    return;
-                }
-                save.gold -= w.unlockCostGold;
-                save.unlockedWeapons.push(w.id);
-                SaveManager.inst.save();
-                this._onToast(`已永久解锁魔器【${w.name}】！`);
-                this.render();
-            }, '#b45309', '#fde047', '#ffffff', 24);
-        } else {
-            const isMain = save.mainWeaponId === w.id;
-            const inSub = save.subWeaponPool.indexOf(w.id) !== -1;
-
-            createButton(
-                isMain ? '⭐ 已设本命主武' : '设为本命主武',
-                detail,
-                285,
-                58,
-                -152,
-                -150,
-                () => {
-                    save.mainWeaponId = w.id;
-                    SaveManager.inst.save();
-                    this._onToast(`已将【${w.name}】设为开局本命主武器！`);
-                    this.render();
-                },
-                isMain ? '#065f46' : '#1e293b',
-                isMain ? '#34d399' : '#60a5fa',
-                '#ffffff',
-                20,
-            );
-
-            const upCost = lv < 20 ? getWeaponUpgradeCost(lv) : 0;
-            const isNextMile = [5, 10, 15, 20].indexOf(lv + 1) !== -1;
-            createButton(
-                lv >= 20 ? '✨ 已满级 Lv.20' : `⬆ ${isNextMile ? '突破' : '强化'} Lv.${lv + 1} (${formatGold(upCost)})`,
-                detail,
-                285,
-                58,
-                152,
-                -150,
-                () => {
-                    const r = SaveManager.inst.upgradeWeaponLevel(w.id);
-                    this._onToast(r.msg);
-                    this.render();
-                },
-                lv >= 20 ? '#27272a' : isNextMile ? '#7c2d12' : '#1e3a8a',
-                lv >= 20 ? '#52525b' : isNextMile ? '#fbbf24' : '#60a5fa',
-                lv >= 20 ? '#a1a1aa' : '#e0f2fe',
-                19,
-            );
-
-            createButton(
-                '🔥 大红立即神铸！',
-                detail,
-                340,
-                68,
-                -122,
-                -232,
-                () => {
-                    const prevTier = save.weaponGodForge[w.id] || 0;
-                    const r = SaveManager.inst.godForgeWeapon(w.id);
-                    if (r.ok) {
-                        const newTier = save.weaponGodForge[w.id] || prevTier + 1;
-                        const tierCfg = GODFORGE_TABLE[Math.min(GODFORGE_TABLE.length - 1, newTier - 1)];
-                        EpicFusionCinematic.play(this._modalRoot, {
-                            redCfg,
-                            weaponCfg: w,
-                            modeTitle: `⚒️ 圣物熔炉 · 永久神铸 ${newTier} 阶达成！`,
-                            subTitle: `永久攻击 +${tierCfg.atkBonusPct}% · 账号永久保留永不掉落`,
-                            accentHex: '#e8b84b',
-                            onDone: () => {
-                                this._onToast(r.msg);
-                                this.render();
-                            },
-                        });
-                    } else {
-                        this._onToast(r.msg);
-                        this.render();
-                    }
-                },
-                '#9f1239',
-                '#fde047',
-                '#ffffff',
-                23,
-            );
-
-            createButton(
-                gfTier > 0 ? '🔓 剥离(50💎)' : inSub ? '✅ 在副武卡池' : '+ 加入副武卡池',
-                detail,
-                225,
-                68,
-                182,
-                -232,
-                () => {
-                    if (gfTier > 0) {
-                        const r = SaveManager.inst.stripGodForge(w.id);
-                        this._onToast(r.msg);
-                    } else {
-                        if (inSub) {
-                            save.subWeaponPool = save.subWeaponPool.filter(x => x !== w.id);
-                        } else if (save.subWeaponPool.length < 5) {
-                            save.subWeaponPool.push(w.id);
-                        } else {
-                            this._onToast('副武器卡池最多选 5 把，请先取消其他副武器');
-                        }
-                        SaveManager.inst.save();
-                    }
-                    this.render();
-                },
-                '#27272a',
-                '#a1a1aa',
-                '#f4f4f5',
-                19,
-            );
-        }
-    }
-
-    // ==================== 3. 仓库与圣物鉴定室 ====================
-    private renderWarehouse(): void {
-        const save = SaveManager.inst.data;
-
-        // 圣物鉴定室卡片（严格按来源章节独立鉴定，绝不跨章开红！）
-        const totalUnid = SaveManager.inst.getUnidTotal();
-        const chChests = CHAPTERS
-            .map(c => ({ ch: c, cnt: (save.unidByChapter && save.unidByChapter[c.id]) || 0 }))
-            .filter(x => x.cnt > 0 && x.ch.id <= save.unlockedChapterMax);
-        const activeEntry = chChests.find(x => x.ch.id === save.selectedChapterId) || chChests[0] || null;
-        const appRatePct = (4 + (save.appraisalLevel - 1) * 1.5).toFixed(1);
-        const appBox = createUINode('AppraisalBox', this._root, 650, 178, 0, 430);
-        drawBox(appBox, '#1c1230', 248, '#c084fc', 3, 18);
-        if (activeEntry) {
-            const exclNames = getChapterExclusiveBigReds(activeEntry.ch.id).map(r => r.name).join(' / ');
-            createLabel(`🔍 圣物鉴定室 Lv.${save.appraisalLevel}（严格第${activeEntry.ch.id}章匣 · 红率 ${appRatePct}%）`, appBox, 19, '#e9d5ff', 620, 30, 0, 58, 'center', true);
-            createLabel(`第${activeEntry.ch.id}章圣物匣：${activeEntry.cnt} 个（仅产：${exclNames}）`, appBox, 18, '#fde047', 620, 28, 0, 18, 'center', true);
-            if (activeEntry.cnt > 1) {
-                createButton(
-                    '✨ 鉴定 1 个',
-                    appBox,
-                    250,
-                    54,
-                    -138,
-                    -40,
-                    () => {
-                        const r = SaveManager.inst.appraiseOneChest(activeEntry.ch.id);
-                        this._onToast(r.msg);
-                        this.render();
-                    },
-                    '#6b21a8',
-                    '#fde047',
-                    '#ffffff',
-                    19,
-                );
-                createButton(
-                    `⚡ 全部鉴定 (${activeEntry.cnt}个)`,
-                    appBox,
-                    290,
-                    54,
-                    142,
-                    -40,
-                    () => {
-                        const r = SaveManager.inst.appraiseAllChests(activeEntry.ch.id);
-                        this._onToast(r.msg);
-                        this.render();
-                    },
-                    '#b45309',
-                    '#fde047',
-                    '#ffffff',
-                    19,
-                );
-            } else {
-                createButton(
-                    `✨ 鉴定 1 个第${activeEntry.ch.id}章圣物匣！`,
-                    appBox,
-                    420,
-                    54,
-                    0,
-                    -40,
-                    () => {
-                        const r = SaveManager.inst.appraiseOneChest(activeEntry.ch.id);
-                        this._onToast(r.msg);
-                        this.render();
-                    },
-                    '#6b21a8',
-                    '#fde047',
-                    '#ffffff',
-                    20,
-                );
+        const primary=!owned?'解锁武器  '+formatGold(w.unlockCostGold):lv>=20?'强化已满级':((lv+1)%5?'强化':'突破')+'至 Lv.'+(lv+1)+'  '+formatGold(getWeaponUpgradeCost(lv));
+        const upgrade=this.chip(p,'Upgrade',primary,owned?-170:0,-453,310,()=>{
+            if(owned){this.finishAction(m.upgradeWeaponLevel(w.id));return}
+            if(s.gold<w.unlockCostGold){this._onToast('金币不足');return}
+            s.gold-=w.unlockCostGold;s.unlockedWeapons.push(w.id);m.save();this.render();
+        },true,87);
+        if(owned&&lv>=20)this.markMax(upgrade);
+        if(!owned)return;
+        const forge=this.chip(p,'Ascend',next?'神铸至 '+next.tier+' 阶  '+formatGold(next.goldCost):'神铸已满阶',161,-453,320,()=>{
+            const before={...s.warehouse};
+            const r=m.godForgeWeapon(w.id);
+            if(!r.ok){this._onToast(r.msg);return}
+            // 从实际扣除的库存取材，避免替代材料被误画成武器的专属大红。
+            const materials:string[]=[];
+            for (const id of Object.keys(before)) {
+                const used=before[id]-(s.warehouse[id]||0);
+                for (let i=0;i<used;i++) materials.push(id);
             }
-        } else {
-            createLabel(`🔍 圣物鉴定室 Lv.${save.appraisalLevel}（严格绑定来源章节 · 红率 ${appRatePct}%）`, appBox, 19, '#e9d5ff', 620, 30, 0, 58, 'center', true);
-            createLabel(`待鉴定圣物匣总计：${totalUnid} 个（每关圣匣仅产本关专属大红）`, appBox, 18, '#fde047', 620, 28, 0, 18, 'center', true);
-            createButton(
-                '前往各章节秘境开启圣匣获取',
-                appBox,
-                400,
-                54,
-                0,
-                -40,
-                () => this._onToast('请进秘境获取该章圣物匣，每关圣匣严格锁定本关专属大红！'),
-                '#27272a',
-                '#52525b',
-                '#cbd5e1',
-                19,
-            );
-        }
-
-        // 重复大红【三合一熔炼炉】卡片 -> 创世原初魔核（万能神铸）
-        const smeltAvail = SaveManager.inst.getSmeltableBigRedCount();
-        const coreCnt = save.warehouse['red_genesis_core'] || 0;
-        const smeltBox = createUINode('SmeltBox', this._root, 650, 118, 0, 272);
-        drawBox(smeltBox, '#2c0b18', 248, '#ff3b4e', 2.5, 16);
-        SpriteLoader.createSpriteNode('red_genesis_core', smeltBox, 72, 72, -268, 0);
-        createLabel(`🔥 大红三合一熔炼 · 万能神铸核 (现存:${coreCnt})`, smeltBox, 19, '#ff8095', 360, 30, -35, 28, 'left', true);
-        createLabel(`任意 ${SMELT_BIG_RED_COUNT} 件非魔核大红 + ${formatGold(SMELT_BIG_RED_GOLD)}金 → 创世原初魔核 ×1\n可熔炼大红：${smeltAvail} / ${SMELT_BIG_RED_COUNT}（优先消耗重复藏品）`, smeltBox, 15, '#fecdd3', 380, 46, -25, -18, 'left');
-        createButton(
-            smeltAvail >= SMELT_BIG_RED_COUNT ? '⚗️ 熔炼魔核' : `缺 ${SMELT_BIG_RED_COUNT - smeltAvail} 大红`,
-            smeltBox,
-            148,
-            64,
-            234,
-            0,
-            () => this.openSmeltModal(),
-            smeltAvail >= SMELT_BIG_RED_COUNT ? '#9f1239' : '#27272a',
-            smeltAvail >= SMELT_BIG_RED_COUNT ? '#fde047' : '#52525b',
-            '#ffffff',
-            18,
-        );
-
-        // 大红仓库列表
-        createLabel('🔴 我的顶级大红收藏（可去圣物熔炉神铸，也可黑市变现）', this._root, 20, '#ff6b81', 640, 30, 0, 188, 'left', true);
-
-        const reds = LOOT_ITEMS.filter(l => l.isBigRed && (save.warehouse[l.id] || 0) > 0);
-        if (reds.length === 0) {
-            const empty = createUINode('Empty', this._root, 650, 190, 0, 50);
-            drawBox(empty, '#14111f', 220, '#3f3f46', 2, 14);
-            createLabel('仓库里还没有带出的大红\n快去暗黑秘境摸大红，或者鉴定未鉴定圣物匣吧！', empty, 22, '#94a3b8', 580, 100, 0, 0, 'center');
-        } else {
-            reds.slice(0, 5).forEach((item, i) => {
-                const y = 122 - i * 96;
-                const row = createUINode('RedRow_' + i, this._root, 650, 86, 0, y);
-                drawBox(row, '#290c16', 240, '#ff3b4e', 2, 12);
-                const cnt = save.warehouse[item.id] || 0;
-                SpriteLoader.createSpriteNode(item.id, row, 64, 64, -276, 0);
-                createLabel(`${item.name}  x${cnt}`, row, 22, '#ff8095', 260, 34, -102, 18, 'left', true);
-                createLabel(`黑市估值：💰 ${formatGold(item.value)}`, row, 18, '#fde047', 260, 28, -102, -18, 'left');
-
-                createButton('🔥 去神铸', row, 130, 54, 105, 0, () => {
-                    if (item.fuseWeaponId && item.fuseWeaponId !== 'ALL') {
-                        this._selectedWeaponId = item.fuseWeaponId;
-                    }
-                    this._tab = 'forge';
-                    this.render();
-                }, '#9f1239', '#fde047', '#ffffff', 18);
-
-                createButton('💰 卖黑市', row, 130, 54, 245, 0, () => {
-                    const r = SaveManager.inst.sellWarehouseItem(item.id);
-                    this._onToast(r.msg);
-                    this.render();
-                }, '#334155', '#fbbf24', '#fef08a', 18);
+            const names=materials.map(id=>getLootById(id).name.split('·')[0]);
+            this._onToast('');
+            EpicFusionCinematic.play(this._modalRoot,{
+                redCfg:red,weaponCfg:w,materials,modeTitle:'永久神铸 '+next.tier+' 阶达成',
+                subTitle:'消耗 '+names.join(' + ')+' · 永久攻击 +'+next.atkBonusPct+'%',accentHex:'#e8b84b',
+                onDone:()=>this.finishAction(r)
             });
-        }
+        },false,87);
+        if(!next)this.markMax(forge);
     }
 
-    // ==================== 4. 炼金工坊与学院设施升级 ====================
-    private renderAlchemy(): void {
-        const save = SaveManager.inst.data;
-        createLabel('⚗️ 魔法学院 · 炼金补给与设施升级', this._root, 24, '#38bdf8', 640, 36, 0, 505, 'center', true);
+    private markMax(button:Node){
+        button.pauseSystemEvents(true);
+        drawBox(button,'#251e30',245,'#574960',1.5,16);
+        const label=button.getComponentInChildren(Label);
+        if(label)label.color=hexColor('#bfb3c7');
+    }
 
-        // 4 个快捷道具购买与切换携带上阵
-        CONSUMABLES.forEach((c, i) => {
-            const y = 425 - i * 94;
-            const eq = save.equippedConsumables.indexOf(c.id) !== -1;
-            const row = createUINode('Cons_' + i, this._root, 650, 82, 0, y);
-            drawBox(row, '#161426', 240, eq ? '#34d399' : '#475569', 2, 12);
-            const cnt = save.consumables[c.id] || 0;
-            createLabel(`[${c.icon}] ${c.name} (库存 x${cnt})`, row, 21, '#fef08a', 330, 32, -140, 16, 'left', true);
-            createLabel(c.desc, row, 16, '#cbd5e1', 350, 28, -130, -18, 'left');
-            createButton(eq ? '✅携带' : '装备', row, 92, 50, 108, 0, () => {
-                const r = SaveManager.inst.equipConsumable(c.id);
-                this._onToast(r.msg);
-                this.render();
-            }, eq ? '#065f46' : '#1e293b', eq ? '#34d399' : '#64748b', '#ecfdf5', 16);
-            createButton(`合成 ${formatGold(c.costGold)}`, row, 146, 50, 236, 0, () => {
-                const r = SaveManager.inst.buyConsumable(c.id);
-                this._onToast(r.msg);
-                this.render();
-            }, '#0f766e', '#fde047', '#ecfdf5', 17);
+    private chip(p:Node,id:string,txt:string,x:number,y:number,w:number,fn:()=>void,bright=false,h=64){
+        const n=action(p,id,w,h,x,y,fn);
+        drawBox(n,bright?'#833d24':'#30233f',252,bright?'#ffbf6e':'#9f785f',2,16);
+        ink(n,txt,0,0,23,w-14,bright?'#ffedbc':'#f1dfcd','sans');
+        return n;
+    }
+
+    private piece(p:Node,id:string,size:number,x:number,y:number){
+        if(!chapterIcon(p,id,size,x,y))SpriteLoader.createSpriteNode(id,p,size,size,x,y,undefined,'contain');
+    }
+
+    private renderWarehouse():void {
+        const m=SaveManager.inst,s=m.data,p=this._content;
+        const kinds=CHAPTERS.filter(ch=>ch.id<=s.unlockedChapterMax && s.unidByChapter[ch.id]>0);
+        const reds=LOOT_ITEMS.filter(l=>l.isBigRed && s.warehouse[l.id]>0);
+        const rate=(4+(s.appraisalLevel-1)*1.5).toFixed(1);
+        ink(p,'圣物鉴定  Lv.'+s.appraisalLevel,0,504,32,590);
+        const extra=Math.max(0,sys.getSafeAreaRect(false).height/this._root.scale.x-1315);
+        const rows=scrollRows(p,'Warehouse',696,852+extra*.89,-93-extra*.445,530+Math.max(1,kinds.length)*154+reds.length*112);
+        ink(rows,'待鉴定 '+m.getUnidTotal()+' 匣     大红率 '+rate+'%     估值 +'+(s.appraisalLevel-1)*8+'%',0,-38,24,640,'#ffdf9b','sans');
+        let y=-80;
+        kinds.forEach(ch=>{
+            const row=createUINode('Source_'+ch.id,rows,656,143,0,y-71);
+            drawBox(row,'#261b35',255,'#846543',2,16);
+            const count=s.unidByChapter[ch.id];
+            ink(row,'第 '+ch.id+' 章 · '+ch.name+'  ×'+count,0,44,24,610,'#ffdb9a','sans');
+            ink(row,'专属大红 · '+getChapterExclusiveBigReds(ch.id).map(i=>i.name).join('、'),0,8,20,622,'#e6c6ce','sans');
+            this.chip(row,'One_'+ch.id,'鉴定 1 个',count>1?-134:0,-38,242,()=>this.appraise(ch.id,false),true,53);
+            if(count>1)this.chip(row,'All_'+ch.id,'全部鉴定',134,-38,242,()=>this.appraise(ch.id,true),false,53);
+            y-=154;
         });
+        if(!kinds.length){
+            chapterIcon(rows,'loot_unid_chest',98,0,y-48);
+            ink(rows,'从秘境带出未鉴定圣物匣，在这里鉴定。',0,y-121,23,642,'#d8cde1','sans');
+            y-=154;
+        }
+        const chId=Math.min(s.selectedChapterId,s.unlockedChapterMax);
+        const prizes=LOOT_ITEMS.filter(l=>l.chapterId===chId&&!l.isUnidentified&&(l.isBigRed||l.rarity==='purple'||l.rarity==='gold'));
+        ink(rows,'第 '+chId+' 章 · 可能获得',0,y-24,25,610);
+        const span=636/Math.max(1,prizes.length);
+        prizes.forEach((item,i)=>{
+            const x=(i-(prizes.length-1)/2)*span;
+            if(chId===1||item.isBigRed)this.piece(rows,item.id,66,x,y-85);
+            else crest(rows,'coin',48,x,y-85);
+            ink(rows,item.name,x,y-142,21,span-8,item.isBigRed?'#ffa69c':'#ffd790','sans');
+            ink(rows,item.isBigRed?'直接入库':'+'+Math.round(item.value*(1+(s.appraisalLevel-1)*.08)).toLocaleString(),x,y-177,21,span-6,'#dbcde2','sans');
+        });
+        y-=245;
+        this.chip(rows,'Smelt','三合一熔炼  '+m.getSmeltableBigRedCount()+'/3',0,y,418,()=>this.openSmeltModal());
+        y-=90;
+        const sum=reds.reduce((a,l)=>a+s.warehouse[l.id],0);
+        ink(rows,'大红收藏  ·  '+sum+' 件',0,y,29,590);
+        y-=46;
+        if(!reds.length)ink(rows,'带回的大红可用来神铸或出售。',0,y-56,23,618,'#d7cddd','sans');
+        reds.forEach(l=>{
+            const row=createUINode('Red_'+l.id,rows,658,102,0,y-51);
+            drawBox(row,'#281928',254,'#764450',1.4,14);
+            this.piece(row,l.id,78,-277,0);
+            ink(row,l.name+' ×'+s.warehouse[l.id],-108,17,23,243,'#ffc4ac','sans','left');
+            ink(row,l.value.toLocaleString()+' 金币',-107,-20,21,245,'#ffd58b','sans','left');
+            this.chip(row,'Forge_'+l.id,'去神铸',91,0,131,()=>{
+                if(l.fuseWeaponId&&l.fuseWeaponId!=='ALL')this._selectedWeaponId=l.fuseWeaponId;
+                this.go('forge');
+            });
+            this.chip(row,'Sell_'+l.id,'出售 1 件',241,0,137,()=>this.finishAction(m.sellWarehouseItem(l.id)));
+            y-=112;
+        });
+    }
 
-        // 4 大学院基础设施升级（含 5 阶安全魔匣与 5 阶探险背包）
-        const bagSz = SaveManager.inst.getBagSize();
-        const safeSz = SaveManager.inst.getSafeBoxSize();
-        const nextBag = save.bagLevel < BAG_TIERS.length ? BAG_TIERS[save.bagLevel] : null;
-        const nextSafe = (save.safeBoxLevel || 1) < SAFEBOX_TIERS.length ? SAFEBOX_TIERS[save.safeBoxLevel || 1] : null;
-        const alchCost = save.alchemyLevel < 5 ? FACILITY_UPGRADE_COSTS[save.alchemyLevel] : 0;
-        const appCost = save.appraisalLevel < 5 ? FACILITY_UPGRADE_COSTS[save.appraisalLevel] : 0;
+    private finishAction(result:{ok:boolean;msg:string}){
+        this._onToast(result.msg);
+        if(result.ok){GameSfx.loot();this.render()}
+    }
 
-        const facs = [
-            {
-                title: `🔒 安全魔匣 Lv.${save.safeBoxLevel || 1}/5 (${safeSz.cols}×${safeSz.rows}=${safeSz.cols * safeSz.rows}格)`,
-                desc: nextSafe ? `下阶 ${nextSafe.cols}×${nextSafe.rows}：首通第${nextSafe.clearChapter}章免费 或 升级` : '已满阶 16 格古神保险魔匣！',
-                btn: nextSafe ? '扩容详情' : '已满级',
-                cb: () => { this.openSafeBoxModal(); return { ok: true, msg: '' }; },
-            },
-            {
-                title: `🎒 探险背包 Lv.${save.bagLevel}/5 (${bagSz.cols}×${bagSz.rows}=${bagSz.cols * bagSz.rows}格)`,
-                desc: nextBag ? `下阶升级至 ${nextBag.cols}×${nextBag.rows} (${nextBag.cols * nextBag.rows}格)` : '已满级 42 格深渊行囊！',
-                btn: nextBag ? `升级 ${formatGold(nextBag.costGold)}金` : '已满级',
-                cb: () => SaveManager.inst.upgradeBag(),
-            },
-            {
-                title: `⚗️ 炼金工坊 Lv.${save.alchemyLevel}/5`,
-                desc: save.alchemyLevel >= 5
-                    ? '已满级：解锁全部暗黑魔药与【归途卷轴】终极合成'
-                    : save.alchemyLevel >= 2
-                    ? '已解锁【归途卷轴】· 继续升级强化学院秘术'
-                    : 'Lv.2 解锁终极底牌【归途卷轴】合成',
-                btn: alchCost > 0 ? `升级 ${formatGold(alchCost)}金` : '已满级',
-                cb: () => SaveManager.inst.upgradeFacility('alchemy'),
-            },
-            {
-                title: `🔍 圣物鉴定室 Lv.${save.appraisalLevel}/5`,
-                desc: `大红率 ${(4 + (save.appraisalLevel - 1) * 1.5).toFixed(1)}% · 古董鉴定估值 +${(save.appraisalLevel - 1) * 8}%`,
-                btn: appCost > 0 ? `升级 ${formatGold(appCost)}金` : '已满级',
-                cb: () => SaveManager.inst.upgradeFacility('appraisal'),
-            },
+    private appraise(cid:number,all:boolean){
+        const m=SaveManager.inst,step=m.data.onboardingStep;
+        let count=1,total=0,reds:string[]=[],item='';
+        if(all){
+            const res=m.appraiseAllChests(cid);
+            if(!res.ok){this._onToast(res.msg);return}
+            count=res.count;total=res.totalGold;reds=res.redNames;
+        }else{
+            const res=m.appraiseOneChest(cid);
+            if(!res.ok||!res.lootId){this._onToast(res.msg);return}
+            const l=getLootById(res.lootId);item=l.name;
+            if(l.isBigRed)reds=[l.name];else total=Math.round(l.value*(1+(m.data.appraisalLevel-1)*.08));
+        }
+        if(reds.length)GameSfx.bigRed();else GameSfx.loot();
+        this.render();
+        const p=this.panel('Receipt','鉴定完成',565);
+        ink(p,'第 '+cid+' 章 · '+count+' 匣'+(item?'   '+item:''),0,122,26,557);
+        ink(p,'金币入账  +'+total.toLocaleString(),0,55,31,555,'#ffcf75','sans');
+        ink(p,reds.length?'入库 '+reds.length+' 件  '+[...new Set(reds)].join('、'):'普通藏品已折算为金币',0,-10,23,568,reds.length?'#ffaf9b':'#dccde5','sans');
+        if(step===4&&m.data.onboardingStep===5)ink(p,'学院成长奖励  +2,000 金币 · 精灵甘露 ×2',0,-88,22,570,'#9addc4','sans');
+        this.confirmPanel(p,'知道了',0,-182,()=>p.parent!.destroy(),true);
+    }
+
+    private renderAlchemy():void {
+        const m=SaveManager.inst,s=m.data,p=this._content;
+        ink(p,'炼金工坊',0,504,32,560);
+        CONSUMABLES.forEach((c,i)=>{
+            const n=createUINode('Supply_'+c.id,p,660,97,0,284-i*108);
+            drawBox(n,'#251a34',250,'#70526b',1.5,16);
+            chapterIcon(n,c.id,74,-275);
+            const place=s.equippedConsumables.indexOf(c.id),locked=s.alchemyLevel<c.alchemyReqLv;
+            ink(n,c.name+'  ×'+s.consumables[c.id],-94,18,25,273,'#ffe4b8','sans','left');
+            const detail=!locked&&c.id==='item_escape'&&place<0?'合成后自动装备到第 3 格':c.desc;
+            createLabel(detail,n,19,'#ddcde6',275,47,-94,-20,'left');
+            this.chip(n,'Equip_'+c.id,place<0?s.consumables[c.id]?'携带':'预设':(place+1)+' 号位',100,0,98,()=>this.finishAction(m.equipConsumable(c.id)));
+            this.chip(n,'Make_'+c.id,locked?'需 Lv.'+c.alchemyReqLv:'合成 '+formatGold(c.costGold),237,0,155,()=>this.finishAction(m.buyConsumable(c.id)),!locked);
+        });
+        const safe=m.getSafeBoxSize(),bag=m.getBagSize(),next=SAFEBOX_TIERS[s.safeBoxLevel],pack=BAG_TIERS[s.bagLevel];
+        const facilities:[string,string,string,string,number|undefined,()=>void][]=[
+            ['safe','安全魔匣','Lv.'+s.safeBoxLevel+'   '+safe.cols+'×'+safe.rows,next?'通关第 '+next.clearChapter+' 章免费扩容':'已达最大容量',0,()=>this.openSafeBoxModal()],
+            ['crate','探险背包','Lv.'+s.bagLevel+'   '+bag.cols+'×'+bag.rows,pack?'下阶 '+pack.cols+'×'+pack.rows+' 格':'已达最大容量',pack?.costGold,()=>this.finishAction(m.upgradeBag())],
+            ['flask','炼金工坊','Lv.'+s.alchemyLevel,s.alchemyLevel>=2?'已解锁归途卷轴':'Lv.2 解锁归途卷轴',FACILITY_UPGRADE_COSTS[s.alchemyLevel],()=>this.finishAction(m.upgradeFacility('alchemy'))],
+            ['lens','圣物鉴定','Lv.'+s.appraisalLevel,'大红率 '+(4+(s.appraisalLevel-1)*1.5).toFixed(1)+'%   估值 +'+(s.appraisalLevel-1)*8+'%',FACILITY_UPGRADE_COSTS[s.appraisalLevel],()=>this.finishAction(m.upgradeFacility('appraisal'))],
         ];
-
-        facs.forEach((f, i) => {
-            const y = 32 - i * 96;
-            const row = createUINode('Fac_' + i, this._root, 650, 84, 0, y);
-            drawBox(row, '#1c152e', 245, i === 0 ? '#34d399' : '#d4af37', 2, 14);
-            createLabel(f.title, row, 21, i === 0 ? '#6ee7b7' : '#fde047', 420, 32, -95, 18, 'left', true);
-            createLabel(f.desc, row, 16, '#d4d4d8', 420, 26, -95, -16, 'left');
-            createButton(f.btn, row, 165, 52, 225, 0, () => {
-                const r = f.cb();
-                if (r.msg) {
-                    this._onToast(r.msg);
-                    this.render();
-                }
-            }, i === 0 ? '#065f46' : '#b45309', '#fde047', '#ffffff', 17);
+        facilities.forEach(([id,name,lv,note,cost,fn],i)=>{
+            const row=createUINode('Facility_'+id,p,655,93,0,-157-i*99);
+            crest(row,id,59,-276,0);
+            ink(row,name+'   '+lv,-60,18,25,342,'#ffdfa8','sans','left');
+            ink(row,note,-60,-20,20,342,'#d8c8df','sans','left');
+            this.chip(row,'Raise_'+id,i===0?'扩容详情':cost?'升级 '+formatGold(cost):'已满级',213,0,205,fn);
         });
     }
 
-    private openSafeBoxModal(): void {
-        const save = SaveManager.inst.data;
-        const curLv = save.safeBoxLevel || 1;
-        const curT = SAFEBOX_TIERS[curLv - 1];
-        const nextT = curLv < SAFEBOX_TIERS.length ? SAFEBOX_TIERS[curLv] : null;
-        const modal = createModalBackdrop(this._modalRoot, 'SafeBoxModal');
-        const panel = createUINode('Panel', modal, 620, 680, 0, 0);
-        drawBox(panel, '#151024', 252, '#34d399', 3, 20);
-        createLabel(`🔒 安全魔匣 · 保险格扩容 (Lv.${curLv}/5)`, panel, 28, '#6ee7b7', 560, 42, 0, 290, 'center', true);
-        createLabel(`当前容量：${curT.cols}×${curT.rows} (${curT.cols * curT.rows}格 · 阵亡永不掉落)`, panel, 21, '#fde047', 560, 34, 0, 244, 'center', true);
-
-        SAFEBOX_TIERS.forEach((t, idx) => {
-            const done = curLv >= t.lv;
-            const y = 176 - idx * 54;
-            const row = createUINode('ST_' + idx, panel, 550, 46, 0, y);
-            drawBox(row, done ? '#0f291e' : '#1d162c', 235, done ? '#34d399' : '#475569', 1.5, 10);
-            createLabel(`${done ? '✅' : '🔒'} Lv.${t.lv}  ${t.cols}×${t.rows} (${t.cols * t.rows}格)`, row, 19, done ? '#6ee7b7' : '#e4e4e7', 260, 32, -130, 0, 'left', true);
-            createLabel(t.clearChapter === 0 ? '初始免费' : `首通第${t.clearChapter}章免费 / 升级`, row, 17, done ? '#fde047' : '#a1a1aa', 260, 32, 130, 0, 'right');
+    private openSafeBoxModal(){
+        const m=SaveManager.inst,s=m.data,next=SAFEBOX_TIERS[s.safeBoxLevel];
+        const p=this.panel('SafeBoxModal','安全魔匣',921);
+        crest(p,'safe',70,-141,397);
+        ink(p,'放入魔匣的物品在阵亡后仍会保留',0,301,24,560,'#ffcf91','sans');
+        SAFEBOX_TIERS.forEach((t,i)=>{
+            const row=createUINode('Tier_'+t.lv,p,555,66,0,218-i*75);
+            const active=t.lv===s.safeBoxLevel;
+            drawBox(row,active?'#293b3a':'#2b2138',255,active?'#91daba':'#655061',1.6,14);
+            ink(row,'Lv.'+t.lv+'    '+t.cols+' × '+t.rows+'    '+t.cols*t.rows+' 格',-118,0,24,290);
+            ink(row,active?'当前':t.lv<s.safeBoxLevel?'已解锁':'通关第 '+t.clearChapter+' 章免费',133,0,22,241,active?'#a4efd3':'#d7c3e3','sans');
         });
-
-        if (nextT) {
-            createLabel(`下阶 ${nextT.cols}×${nextT.rows}：${nextT.desc}\n首通第 ${nextT.clearChapter} 章自动免费解锁，或立刻花费资源提前升级：`, panel, 18, '#e9d5ff', 560, 56, 0, -124, 'center');
-            createButton(`💰 ${formatGold(nextT.costGold)}金 升级`, panel, 260, 62, -142, -206, () => {
-                const r = SaveManager.inst.upgradeSafeBox('gold');
-                this._onToast(r.msg);
-                modal.destroy();
-                this.render();
-            }, '#b45309', '#fde047', '#ffffff', 20);
-            createButton(`💎 ${nextT.costDia}钻 直升`, panel, 260, 62, 142, -206, () => {
-                const r = SaveManager.inst.upgradeSafeBox('diamond');
-                this._onToast(r.msg);
-                modal.destroy();
-                this.render();
-            }, '#6b21a8', '#c084fc', '#ffffff', 20);
-        } else {
-            createLabel('✨ 已达满阶 4×4 (16格) 古神保险魔匣！', panel, 22, '#6ee7b7', 560, 42, 0, -180, 'center', true);
+        ink(p,next?next.desc:'已达最大容量',0,-155,24,565,'#ecdbed','sans');
+        if(next){
+            for(const k of ['gold','diamond'] as const){
+                const gold=k==='gold';
+                this.chip(p,'Pay_'+k,gold?next.costGold.toLocaleString()+' 金币':next.costDia+' 钻石',gold?-140:140,-249,253,()=>{
+                    const result=m.upgradeSafeBox(k);
+                    if(!result.ok){this._onToast(result.msg);return}
+                    p.parent!.destroy();this.finishAction(result);this.openSafeBoxModal();
+                },gold,78);
+            }
         }
-
-        createButton('关闭', panel, 220, 54, 0, -292, () => modal.destroy(), '#27272a', '#94a3b8', '#ffffff', 20);
+        this.confirmPanel(p,'关闭',0,-367,()=>p.parent!.destroy());
     }
 
-    private openSmeltModal(): void {
-        const save = SaveManager.inst.data;
-        const eligibles = LOOT_ITEMS.filter(l => l.isBigRed && l.id !== 'red_genesis_core' && (save.warehouse[l.id] || 0) > 0);
-        const totalAvail = SaveManager.inst.getSmeltableBigRedCount();
-        const modal = createModalBackdrop(this._modalRoot, 'SmeltModal');
-        const panel = createUINode('SmeltPanel', modal, 620, 690, 0, 0);
-        drawBox(panel, '#190b17', 252, '#ff3b4e', 3, 20);
-
-        createLabel('🔥 暗黑圣物熔炼炉 · 三合一凝炼', panel, 28, '#fde047', 560, 42, 0, 296, 'center', true);
-        SpriteLoader.createSpriteNode('red_genesis_core', panel, 92, 92, 0, 212);
-        createLabel(
-            `消耗任意 ${SMELT_BIG_RED_COUNT} 件非魔核大红 + ${formatGold(SMELT_BIG_RED_GOLD)} 金币\n凝炼 1 颗【创世原初魔核】（可万能神铸任意魔器 1–5 阶！）`,
-            panel,
-            18,
-            '#fecdd3',
-            560,
-            52,
-            0,
-            132,
-            'center',
-        );
-        createLabel('注：熔炼产出仅用于神铸，荣誉展馆【创世原初魔核】仍需第8章亲手带出点亮', panel, 14, '#a69b8d', 560, 26, 0, 88, 'center');
-
-        if (eligibles.length === 0) {
-            createLabel('仓库暂无可熔炼的大红圣物，快去秘境摸红吧！', panel, 20, '#94a3b8', 540, 60, 0, -20, 'center');
-        } else {
-            eligibles.slice(0, 4).forEach((item, idx) => {
-                const y = 32 - idx * 54;
-                const row = createUINode('SmRow_' + idx, panel, 540, 46, 0, y);
-                drawBox(row, '#28101c', 235, '#9f1239', 1.5, 10);
-                const cnt = save.warehouse[item.id] || 0;
-                createLabel(`${item.name} (库存 x${cnt})`, row, 18, '#ff8095', 320, 30, -90, 0, 'left', true);
-                createLabel(cnt > 1 ? `溢出 +${cnt - 1} (优先熔炼)` : '唯一藏品', row, 15, cnt > 1 ? '#6ee7b7' : '#a1a1aa', 180, 26, 165, 0, 'right');
+    private openSmeltModal():void {
+        const m=SaveManager.inst,s=m.data;
+        const options=LOOT_ITEMS.filter(l=>l.isBigRed&&l.id!=='red_genesis_core'&&s.warehouse[l.id]>0).sort((a,b)=>a.value-b.value);
+        const picks:string[]=[];
+        for(const l of options)for(let i=1;i<s.warehouse[l.id]&&picks.length<SMELT_BIG_RED_COUNT;i++)picks.push(l.id);
+        for(const l of options)if(picks.length<SMELT_BIG_RED_COUNT)picks.push(l.id);
+        const p=this.panel('SmeltModal','三合一熔炼',1020);
+        ink(p,'3 件大红  +  '+SMELT_BIG_RED_GOLD.toLocaleString()+' 金币',0,352,25,532,'#ffdd97','sans');
+        const tray=createUINode('Selected',p,588,134,0,252);
+        this.piece(p,'red_genesis_core',78,-185,128);
+        ink(p,'创世原初魔核 ×1',35,148,25,364);
+        ink(p,'可替代任意一件神铸材料',35,105,22,354,'#dac8df','sans');
+        const rows=scrollRows(p,'Stock',592,421,-164,options.length*92);
+        const numbers:Label[]=[];
+        const ready=this.chip(p,'ConfirmSmelt','确认熔炼',-125,-438,282,()=>{
+            if(picks.length!==SMELT_BIG_RED_COUNT)return;
+            const result=m.smeltBigRedsToCore(picks);
+            if(!result.ok){this._onToast(result.msg);return}
+            p.parent!.destroy();
+            this._onToast('');
+            EpicFusionCinematic.play(this._modalRoot,{
+                redCfg:getLootById('red_genesis_core'),materials:picks.slice(),
+                modeTitle:'三圣归元 · 熔炼成功',subTitle:'消耗 '+picks.map(id=>getLootById(id).name.split('·')[0]).join(' + '),
+                onDone:()=>{this._onToast(result.msg);this.render()},
             });
-        }
+        },true,76);
+        const show=()=>{
+            tray.destroyAllChildren();
+            for(let i=0;i<SMELT_BIG_RED_COUNT;i++){
+                const item=picks[i];
+                const n=action(tray,'Slot_'+i,177,121,(i-1)*190,0,()=>{if(item){picks.splice(i,1);show()}});
+                drawBox(n,'#2b1c2d',255,'#89614e',2,15);
+                if(item){this.piece(n,item,66,0,18);ink(n,getLootById(item).name,0,-37,20,170)}
+                else ink(n,'待选',0,0,23,151,'#c7b3cb','sans');
+            }
+            numbers.forEach((l,i)=>l.string=String(picks.filter(x=>x===options[i].id).length));
+            ready.getComponentInChildren(Label)!.string=picks.length<3?'还差 '+(3-picks.length)+' 件大红':s.gold<SMELT_BIG_RED_GOLD?'金币不足':'确认熔炼';
+        };
+        if(!options.length)ink(rows,'暂无可熔炼的大红',0,-95,26,501,'#decde2','sans');
+        options.forEach((l,i)=>{
+            const row=createUINode('Item_'+l.id,rows,570,86,0,-46-92*i);
+            this.piece(row,l.id,60,-252,0);
+            ink(row,l.name+' ×'+s.warehouse[l.id],-87,0,22,244,'#fbe1d3','sans','left');
+            this.chip(row,'Minus_'+l.id,'−',83,0,77,()=>{const j=picks.indexOf(l.id);if(j>=0){picks.splice(j,1);show()}});
+            numbers.push(ink(row,'0',163,0,25,66));
+            this.chip(row,'Plus_'+l.id,'+',244,0,77,()=>{
+                if(picks.length<3&&picks.filter(x=>x===l.id).length<s.warehouse[l.id]){picks.push(l.id);show()}
+            });
+        });
+        show();this.chip(p,'CloseSmelt','关闭',176,-438,183,()=>p.parent!.destroy(),false,76);
+    }
 
-        const canSmelt = totalAvail >= SMELT_BIG_RED_COUNT && save.gold >= SMELT_BIG_RED_GOLD;
-        createButton(
-            canSmelt
-                ? `🔥 智能三合一熔炼 (${formatGold(SMELT_BIG_RED_GOLD)}金)`
-                : totalAvail < SMELT_BIG_RED_COUNT
-                    ? `可熔炼大红不足 (${totalAvail}/${SMELT_BIG_RED_COUNT})`
-                    : `金币不足 (${formatGold(SMELT_BIG_RED_GOLD)}金)`,
-            panel,
-            460,
-            66,
-            0,
-            -218,
-            () => {
-                const r = SaveManager.inst.smeltBigRedsToCore();
-                if (!r.ok) {
-                    this._onToast(r.msg);
-                    return;
+    private panel(name:string,title:string,h:number) {
+        const bg=createModalBackdrop(this._modalRoot,name);
+        const panel=createUINode('Panel',bg,634,h);
+        drawBox(panel,'#1c162e',254,'#bd905d',2,28);
+        ink(panel,title,0,h/2-63,36,530);
+        wash(panel,510,2,0,h/2-108,'line');
+        return panel;
+    }
+
+    private confirmPanel(p:Node,txt:string,x:number,y:number,fn:()=>void,primary=false,w=240) {
+        const btn=action(p,'Action_'+txt,w,83,x,y,fn);
+        enamel(btn,w,78,primary);
+        ink(btn,txt,0,0,27,w-25);
+    }
+
+    private openManual() {
+        const p=this.panel('Manual','秘境录',1010),bg=p.parent!;
+        const s=SaveManager.inst.data,ch=getChapterById(s.selectedChapterId);
+        const lines=[
+            ['探索秘境','靠近敌人自动攻击。连按跳跃可二段跳，翻滚能躲开攻击。'],
+            ['寻找宝物','靠近圣匣自动开匣。大红可当场融合或带回学院神铸，放入魔匣后阵亡也能保留。'],
+            ['从星门撤离','点小地图传送到已激活的石碑。站在星门光圈内完成撤离，携带大红会引来伏击。'],
+            ['完成试炼','成功撤离才计入，三项可分局。单局带出 '+formatGold(ch.conquestGoldGoal)+' 金，击败'+ch.bossName+'后撤离，携'+getChapterExclusiveBigReds(ch.id).map(l=>l.name).join('、')+'撤离。'],
+            ['键盘操作','A / D 移动　W 跳跃　S 下穿　空格翻滚\nE 交互　B 背包　M 地图　Esc 暂停'],
+        ];
+        lines.forEach(([title,body],i)=>{
+            ink(p,title,0,353-i*133,27,538,'#ffd591','serif','left');
+            createLabel(body,p,22,'#e3dced',538,92,0,292-i*133,'left');
+        });
+        this.confirmPanel(p,'知道了',-134,-327,()=>bg.destroy(),true);
+        this.confirmPanel(p,'开启引导',134,-327,()=>{
+            s.onboardingDismissed=false;s.reviewGuide=s.onboardingStep>=4;
+            SaveManager.inst.save();bg.destroy();this.render();this._onToast('已开启首章引导，已领的奖励不会重复发放');
+        });
+        ink(p,'存档管理',-178,-434,22,180,'#d6cde0','sans','left');
+        const reset=action(p,'Reset',180,68,189,-434,()=>{
+            bg.destroy();
+            const q=this.panel('ConfirmReset','重置全部存档？',465);
+            createLabel('所有章节进度、已解锁内容、装备和资源都将恢复初始状态。此操作无法撤销。',q,26,'#ffc6bc',508,145,0,13);
+            this.confirmPanel(q,'取消',-134,-136,()=>{q.parent!.destroy();this.openManual()},true);
+            this.confirmPanel(q,'确认重置',134,-136,()=>{
+                q.parent!.destroy();SaveManager.inst.resetSave();this._nightmareMode=false;
+                this._selectedWeaponId=SaveManager.inst.data.mainWeaponId;this.go('lobby');this._onToast('已恢复初始存档');
+            });
+        });
+        ink(reset,'重置存档',0,0,22,152,'#ffc2be','sans');
+    }
+
+    private openCoopInviteModal(chapterId:number) {
+        const p=this.panel('CoopModal','银月猎手',692);
+        crest(p,'duo',68,-134,283);
+        createLabel('这名电脑队友会自动跟随你，射击敌人，协助修复附近受损的结界。',p,25,'#ede5ec',532,108,0,157,'left');
+        ink(p,'每局救援 1 次',0,74,27,520,'#a5f3da','sans','left');
+        createLabel('首次受到致命伤时，猎手会将你的生命恢复至 50%。',p,25,'#ede5ec',532,90,0,10,'left');
+        ink(p,'大红基础掉率 ×1.15     星门初始读条速度 +30%',0,-88,24,541,'#ffda92','sans');
+        ink(p,'同行时，敌人的生命和伤害也会提高。',0,-151,23,540,'#dbcbe0','sans');
+        this.confirmPanel(p,'与猎手同行',-121,-252,()=>{p.parent!.destroy();this.tryEnterChapter(chapterId,true)},true,283);
+        this.confirmPanel(p,'关闭',160,-252,()=>p.parent!.destroy(),false,204);
+    }
+
+    private openCodexModal() {
+        const m=SaveManager.inst,s=m.data,lit=s.codexUnlocked,b=m.getCodexBonuses();
+        const p=this.panel('CodexModal','荣誉展馆',1110);
+        const reds=LOOT_ITEMS.filter(l=>l.isBigRed);
+        const banner=createUINode('Podium',p,602,166,0,347);
+        banner.addComponent(Mask);
+        crest(banner,'hall',602,0,-39,401);
+        const rows=scrollRows(p,'Exhibits',605,666,-79,1470);
+        ink(rows,'大红收藏    '+lit.length+' / '+reds.length,0,-36,31,550);
+        ink(rows,'基础生命 +'+lit.length*32+'    基础攻击 +'+lit.length*3+'%',0,-91,23,562,'#ffe19b','sans');
+        const pct=(n:number)=>Math.round(n*100)+'%';
+        ink(rows,'里程碑   生命 +'+pct(b.hpPct)+'   攻击 +'+pct(b.atkPct)+'   红率 +'+pct(b.redRatePct)+'   撤离 +'+pct(b.extractSpdPct),0,-133,21,565,'#a9ead9','sans');
+        ink(rows,'荣誉称号  ·  加成自动生效，可叠加',0,-202,24,570);
+        CODEX_MILESTONES.forEach((v,i)=>{
+            const active=m.getActiveTitle()?.id===v.id,ready=lit.length>=v.count;
+            const row=createUINode('Rank_'+v.id,rows,578,92,0,-281-i*99);
+            drawBox(row,active?'#493041':'#271d34',255,active?'#edb869':'#5e4553',1.5,13);
+            crest(row,'honor_'+i,76,-236,0);
+            ink(row,v.title,-35,18,24,293,ready?'#ffdc9d':'#dccde3','sans','left');
+            ink(row,v.bonusDesc,-35,-20,19,293,'#d7c2dc','sans','left');
+            this.chip(row,'EquipTitle_'+v.id,active?'佩戴中':ready?'佩戴':'差 '+(v.count-lit.length)+' 种',193,0,157,()=>{
+                if(!ready){this._onToast('点亮 '+v.count+' 种大红解锁「'+v.title+'」');return}
+                const result=m.equipCodexTitle(v.id);
+                p.parent!.destroy();this.finishAction(result);this.openCodexModal();
+            },ready&&!active);
+        });
+        ink(rows,'秘境藏品',0,-865,28,520);
+        reds.forEach((item,i)=>{
+            const row=createUINode('Relic_'+item.id,rows,280,73,i%2?148:-148,-930-81*Math.floor(i/2));
+            const unlocked=lit.includes(item.id);
+            drawBox(row,'#261a2c',255,unlocked?'#c88c65':'#594258',1,11);
+            SpriteLoader.createSpriteNode(item.id,row,54,54,-104,0,unlocked?Color.WHITE:new Color(124,111,134,205));
+            ink(row,item.name,28,14,20,188,unlocked?'#ffddaf':'#c9bcd4','sans');
+            ink(row,unlocked?'已点亮 · '+formatGold(item.value):'第 '+item.chapterId+' 章',28,-16,18,188,'#baaec9','sans');
+        });
+        this.confirmPanel(p,'关闭展馆',0,-477,()=>p.parent!.destroy());
+    }
+
+    private openBloodlineModal() {
+        const m=SaveManager.inst,s=m.data,p=this.panel('BloodlineModal','猎人血脉',1080);
+        const list=scrollRows(p,'Bloodlines',606,818,16,BLOODLINES.length*217);
+        BLOODLINES.forEach((bl,i)=>{
+            const active=s.selectedBloodlineId===bl.id,owned=s.unlockedBloodlines.includes(bl.id);
+            const row=createUINode('Blood_'+bl.id,list,590,205,0,-106-217*i);
+            drawBox(row,active?'#493044':'#261c36',251,active?'#e8ac62':'#665061',1.4,15);
+            ink(row,bl.name,-86,72,26,365,active?'#ffe29e':'#f4dfcd','serif','left');
+            createLabel(bl.desc,row,22,'#ece0ee',366,67,-86,16,'left');
+            createLabel(bl.skillTag.replace(/^.*?局内技[：:]/,'').trim(),row,22,'#e5b879',544,72,0,-55,'left');
+            this.chip(row,'Choose_'+bl.id,active?'使用中':owned?'切换':formatGold(bl.unlockCostGold)+' 金',191,13,160,()=>{
+                if(!s.unlockedBloodlines.includes(bl.id)){
+                    if(s.gold<bl.unlockCostGold){this._onToast('金币不足');return}
+                    s.gold-=bl.unlockCostGold;s.unlockedBloodlines.push(bl.id);
                 }
-                modal.destroy();
-                const coreCfg = getLootById('red_genesis_core');
-                const mainW = getWeaponById(save.mainWeaponId);
-                EpicFusionCinematic.play(this._modalRoot, {
-                    redCfg: coreCfg,
-                    weaponCfg: mainW,
-                    modeTitle: '🔥 三圣归元 · 创世原初魔核凝炼成功！',
-                    subTitle: `消耗：${(r.consumedNames || []).join(' + ')}`,
-                    accentHex: '#e879f9',
-                    onDone: () => {
-                        this._onToast(r.msg);
-                        this.render();
-                    },
-                });
-            },
-            canSmelt ? '#9f1239' : '#27272a',
-            canSmelt ? '#fde047' : '#52525b',
-            canSmelt ? '#ffffff' : '#94a3b8',
-            21,
-        );
-        createButton('关闭', panel, 220, 52, 0, -294, () => modal.destroy(), '#27272a', '#94a3b8', '#ffffff', 19);
-    }
-
-    // ==================== 弹窗：双人开黑 / 荣誉展馆 / 血脉切换 ====================
-    private openCoopInviteModal(chapterId: number): void {
-        const modal = createModalBackdrop(this._modalRoot, 'CoopModal');
-        const panel = createUINode('CoopPanel', modal, 610, 520, 0, 0);
-        drawBox(panel, '#19102b', 252, '#c084fc', 3, 20);
-        createLabel('👥 双人好友合作开黑（裂变特权）', panel, 28, '#e9d5ff', 560, 44, 0, 200, 'center', true);
-        createLabel(
-            `• 仅限单人或双人合作（无多人混战与外挂）\n• 双人组队大红爆率额外 +15%，撤离读条快 30%\n• 倒地 20 秒内队友可救援，危急时支持【托孤带红】\n\n（MVP 本地版可点击下方体验双人爆率增益模式，\n接入微信/抖音小游戏 SDK 后一键转发拉好友进房）`,
-            panel,
-            20,
-            '#e4e4e7',
-            540,
-            230,
-            0,
-            40,
-            'left',
-        );
-        createButton('🚀 开启双人增益试玩！', panel, 320, 66, -110, -175, () => {
-            modal.destroy();
-            this.tryEnterChapter(chapterId, true);
-        }, '#6b21a8', '#fde047', '#ffffff', 22);
-        createButton('关闭', panel, 150, 66, 175, -175, () => modal.destroy(), '#27272a', '#71717a', '#e4e4e7', 22);
-    }
-
-    private openCodexModal(): void {
-        const save = SaveManager.inst.data;
-        const modal = createModalBackdrop(this._modalRoot, 'CodexModal');
-        const panel = createUINode('CodexPanel', modal, 660, 1020, 0, 0);
-        drawBox(panel, '#140f21', 252, '#fbbf24', 3, 20);
-        const allReds = LOOT_ITEMS.filter(l => l.isBigRed);
-        const msBonuses = SaveManager.inst.getCodexBonuses();
-        const curTitle = SaveManager.inst.getActiveTitle();
-        createLabel(`🏆 魔法学院·荣誉展馆 (${save.codexUnlocked.length}/${allReds.length})`, panel, 26, '#fde047', 600, 40, 0, 462, 'center', true);
-        createLabel(
-            `基础攻+${save.codexUnlocked.length * 3}% ｜ 里程碑：生命+${Math.round(msBonuses.hpPct * 100)}% 攻+${Math.round(msBonuses.atkPct * 100)}% 红率+${Math.round(msBonuses.redRatePct * 100)}% 撤速+${Math.round(msBonuses.extractSpdPct * 100)}%`,
-            panel,
-            15,
-            '#34d399',
-            620,
-            26,
-            0,
-            426,
-            'center',
-        );
-
-        // 图鉴里程碑与专属称号栏
-        createLabel('🎖️ 收集里程碑 · 永久加成 & 专属称号', panel, 18, '#fbbf24', 600, 26, 0, 388, 'left', true);
-        CODEX_MILESTONES.forEach((m, idx) => {
-            const reached = save.codexUnlocked.length >= m.count;
-            const equipped = curTitle && curTitle.id === m.id;
-            const y = 342 - idx * 54;
-            const row = createUINode('MS_' + idx, panel, 600, 46, 0, y);
-            drawBox(row, reached ? '#261438' : '#18181b', 235, equipped ? '#fde047' : reached ? m.colorHex : '#3f3f46', equipped ? 2.5 : 1.5, 10);
-            createLabel(`${m.badge} ${m.title} (${m.count}红)`, row, 17, reached ? m.colorHex : '#71717a', 230, 30, -172, 0, 'left', true);
-            createLabel(m.bonusDesc, row, 15, reached ? '#e4e4e7' : '#52525b', 220, 28, 35, 0, 'center');
-            createButton(
-                equipped ? '✅佩戴中' : reached ? '佩戴称号' : `差${m.count - save.codexUnlocked.length}红`,
-                row,
-                112,
-                34,
-                228,
-                0,
-                () => {
-                    if (!reached) {
-                        this._onToast(`收集满 ${m.count} 件大红即可解锁【${m.title}】与永久加成！`);
-                        return;
-                    }
-                    const r = SaveManager.inst.equipCodexTitle(m.id);
-                    this._onToast(r.msg);
-                    modal.destroy();
-                    this.render();
-                    this.openCodexModal();
-                },
-                equipped ? '#065f46' : reached ? '#4c1d95' : '#27272a',
-                equipped ? '#34d399' : reached ? '#fde047' : '#52525b',
-                '#ffffff',
-                14,
-            );
+                s.selectedBloodlineId=bl.id;m.save();p.parent!.destroy();this.render();this._onToast('已切换血脉 · '+bl.name);
+            },!active&&owned);
         });
-
-        // 14 件专属大红陈列柜（紧凑两列排布）
-        allReds.forEach((r, i) => {
-            const col = i % 2;
-            const row = Math.floor(i / 2);
-            const x = col === 0 ? -152 : 152;
-            const y = 30 - row * 64;
-            const box = createUINode('C_' + i, panel, 288, 56, x, y);
-            const lit = save.codexUnlocked.indexOf(r.id) !== -1;
-            drawBox(box, lit ? '#3b0a1a' : '#18181b', 240, lit ? '#ff3b4e' : '#3f3f46', 2, 10);
-            SpriteLoader.createSpriteNode(r.id, box, 42, 42, -110, 0, lit ? Color.WHITE : new Color(45, 45, 55, 190));
-            createLabel(r.name, box, 15, lit ? '#ff8095' : '#71717a', 200, 22, 30, 10, 'left', true);
-            createLabel(lit ? `🔒 仅第${r.chapterId}章 · ${formatGold(r.value)}` : `🔒 仅第${r.chapterId}章掉落`, box, 12, lit ? '#fde047' : '#fda4af', 200, 18, 30, -13, 'left');
-        });
-
-        createButton('关闭展馆', panel, 240, 56, 0, -456, () => modal.destroy(), '#334155', '#fbbf24', '#ffffff', 20);
-    }
-
-    private openBloodlineModal(): void {
-        const save = SaveManager.inst.data;
-        const modal = createModalBackdrop(this._modalRoot, 'BloodlineModal');
-        const panel = createUINode('BLPanel', modal, 660, 920, 0, 0);
-        drawBox(panel, '#151024', 252, '#c084fc', 3, 20);
-        createLabel('🧬 猎人血脉天赋（6 大职业流派 · 专属局内技）', panel, 24, '#e9d5ff', 610, 42, 0, 418, 'center', true);
-
-        BLOODLINES.forEach((bl, i) => {
-            const y = 316 - i * 120;
-            const unl = save.unlockedBloodlines.indexOf(bl.id) !== -1;
-            const active = save.selectedBloodlineId === bl.id;
-            const row = createUINode('BL_' + i, panel, 610, 108, 0, y);
-            drawBox(row, active ? '#2e1065' : '#1c182c', 245, active ? '#fde047' : bl.colorHex, 2, 14);
-            createLabel(bl.name, row, 21, bl.colorHex, 410, 28, -82, 32, 'left', true);
-            createLabel(bl.desc, row, 14, '#e4e4e7', 420, 26, -77, 4, 'left');
-            createLabel(bl.skillTag, row, 13, '#fef08a', 425, 34, -75, -28, 'left', true);
-            createButton(
-                active ? '使用中' : unl ? '切换' : `${formatGold(bl.unlockCostGold)}金`,
-                row,
-                126,
-                52,
-                222,
-                0,
-                () => {
-                    if (!unl) {
-                        if (save.gold < bl.unlockCostGold) {
-                            this._onToast('金币不足！');
-                            return;
-                        }
-                        save.gold -= bl.unlockCostGold;
-                        save.unlockedBloodlines.push(bl.id);
-                    }
-                    save.selectedBloodlineId = bl.id;
-                    SaveManager.inst.save();
-                    this._onToast(`已切换血脉：【${bl.name}】`);
-                    modal.destroy();
-                    this.render();
-                },
-                active ? '#065f46' : '#4c1d95',
-                '#fde047',
-                '#ffffff',
-                17,
-            );
-        });
-
-        createButton('关闭', panel, 220, 52, 0, -408, () => modal.destroy(), '#27272a', '#94a3b8', '#ffffff', 20);
+        this.confirmPanel(p,'关闭',0,-466,()=>p.parent!.destroy());
     }
 }

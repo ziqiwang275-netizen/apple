@@ -11,6 +11,9 @@ node_modules/
 *.log
 npm-debug.log*
 
+# Local handoff backups stay on their source machine
+/.local-preserve/
+
 # OS & editor junk
 .DS_Store
 Thumbs.db

@@ -1,11 +1,13 @@
+import { GameSfx } from '../core/GameSfx';
 import { Color, Component, Graphics, Node, UITransform } from 'cc';
 import { LootConfig, WeaponConfig } from '../config/GameConfig';
-import { SpriteLoader } from '../core/SpriteLoader';
+import { chapterIcon } from './ChapterOneIcons';
 import { createLabel, createUINode, createViewportNode, hexColor } from './UIHelper';
 
 export interface EpicFusionOptions {
     redCfg: LootConfig;
-    weaponCfg: WeaponConfig;
+    weaponCfg?: WeaponConfig;
+    materials?: string[];
     modeTitle: string;
     subTitle: string;
     accentHex?: string;
@@ -36,6 +38,7 @@ export class EpicFusionCinematic extends Component {
     private _shards: ShardItem[] = [];
 
     public static play(parent: Node, opts: EpicFusionOptions): Node {
+        GameSfx.fusion();
         const root = createViewportNode('EpicFusionCinematic', parent);
         const comp = root.addComponent(EpicFusionCinematic);
         comp.init(opts);
@@ -59,16 +62,24 @@ export class EpicFusionCinematic extends Component {
         this._gfx = gfxNode.addComponent(Graphics);
 
         // 阶段1 大红圣物手绘原画节点
-        this._redNode = SpriteLoader.createSpriteNode(opts.redCfg.id, this.node, 156, 156, 0, 50);
+        const inputs=opts.materials?.length ? opts.materials : [opts.redCfg.id];
+        this._redNode = createUINode('FusionMaterials',this.node,300,220,0,50);
+        const size=inputs.length===1 ? 156 : 108;
+        inputs.forEach((id,i)=>{
+            const angle=Math.PI/2+i*Math.PI*2/inputs.length;
+            const x=inputs.length===3 ? 83*Math.cos(angle) : (i-(inputs.length-1)/2)*116;
+            const y=inputs.length===3 ? 78*Math.sin(angle) : 0;
+            chapterIcon(this._redNode,id,size,x,y);
+        });
 
-        // 阶段2 神话武器手绘原画节点（初始隐藏）
-        this._weaponNode = SpriteLoader.createSpriteNode(opts.weaponCfg.id, this.node, 220, 220, 0, 60, undefined, 'contain');
+        // 阶段2 展示实际产物。熔炼只产出魔核，不改变当前主武。
+        this._weaponNode = chapterIcon(this.node,opts.weaponCfg?.id ?? opts.redCfg.id,220,0,60)!;
         this._weaponNode.active = false;
 
         // 底部觉醒横幅
         this._bannerNode = createUINode('Banner', this.node, 660, 168, 0, -255);
         createLabel(opts.modeTitle, this._bannerNode, 24, '#ff6b81', 620, 36, 0, 50, 'center', true);
-        createLabel(`【${opts.weaponCfg.mythicName}】`, this._bannerNode, 40, '#fde047', 620, 54, 0, 2, 'center', true);
+        createLabel(`【${opts.weaponCfg?.mythicName ?? opts.redCfg.name}】`, this._bannerNode, 40, '#fde047', 620, 54, 0, 2, 'center', true);
         createLabel(opts.subTitle, this._bannerNode, 21, '#f4f4f5', 620, 44, 0, -48, 'center');
         this._bannerNode.active = false;
 

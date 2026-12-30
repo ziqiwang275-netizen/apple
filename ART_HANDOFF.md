@@ -1,8 +1,21 @@
-# 《深渊秘境：暗黑史诗》第一章 Web 美术交接
+# 《深渊秘境：暗黑史诗》Creator 美术交接
 
-**当前为游戏 `v0.9.5-alpha.1` 首章第一批及竖屏地形专项。** 换机先核对下方源文件，再按第 2 节从仓库根目录启动 [首章 Web 预览](http://127.0.0.1:8920/preview/index.html?ui=ch01)。[Creator 3.8.8 工程](abyss-extraction/README.md) 独立运行。两端验证均为浏览器模拟，手机真机待验，第二批未启动。
+**当前只维护 [Creator 3.8.8 正式工程](abyss-extraction/README.md)，只预览 [8931 本机构建](http://127.0.0.1:8931/)。** 统一范围为现有 12 章。学院以主创图一为准，参考原先启用 ch01-ui/review.js、review.css、typography.css 时的画面和行为。preview 目录仅供只读比对，禁止作为运行依赖。旧版本的独立页面、路径与分工均为历史记录。
 
-**同步前注意**　`art/visual-overhaul` 的 `ec84214` 是 v0.9.4 整合基线。本次核对时第一批仍在工作区，单独克隆该提交会缺少新地形、引导和精灵帧。请确认收到包含本批修改和新增文件的完整源码，再以[开发日志](GAME_DEVLOG.md)核对版本。
+**Windows 接续**　Art v0.1.0，游戏 v0.9.5-alpha.1，分支 `art/visual-overhaul`。本轮自 `497627b` 继续开发。用最新交接提交核对远端，不要回退到该起点。按[恢复预览](abyss-extraction/README.md)检查工程，接着看[51 项验收清单](docs/creator-acceptance.csv)和[实测记录](GAME_DEVLOG.md)。清单中的编号对应 Mac 本地验收图，截图、原始参考图一和隔离存档未随 Git 传输。学院以现有 Creator 画面为准，涉及定稿的重大调整仍需主创确认。
+
+## 第 2–12 章手机战斗画面 · 2026-12-30
+
+- **生成或重绘前**，先查[美术规范](美术规范.md)的设计一致性、12 章制作索引和对应的最新定稿图。第 3、4、5 章按矿窟、海殿、魔城定稿取材，第 2、6–12 章现为提案方向的可玩版本，待主创审阅。保留首章定稿。
+- **手机端以清晰的轮廓和剪影为先。** 本轮按最初素材累计减少约 30% 的低对比衣甲、皮肤及环境细纹，保持主轮廓、眼睛、持械方向、盾面与施法点。该比例描述纹理强度，不能再逐批叠减。英雄只减少细纹锐化增益。不能使用模糊整层、缩小画布或删除危险边界替代。
+- 每章单独取用 `assets/resources/sprites/` 下的 `realm_N`、`masonry_N` 和 `fauna_N` 精灵帧及其 .meta。远景按地标调视差。墙身和平台按碰撞格连续裁切，暗室仅在显示副本上封墙。角色图集前 6 格为普通、精英、变种的两种姿态，单格 192。下方每行两格为领主常态和蓄力，单格 288，末章多一行展翼阶段。`chapter_lords.png` 保留为原始造型依据。
+- 验收时遮住名称看本体，再核对攻击方向、前摇、脚点、转阶段与破盾。关键姿态已接入，仍有共用动作节奏和特效。后续逐帧细化须沿用造型依据，禁止改变原有攻击时机。首章定稿动作、原图与历史交接保留。
+
+## 上批 Creator 统一版实战美术 · 2026-12-30
+
+- 首章沿用已确认的德鲁伊与猎手动作。第 2–12 章领主用 `chapter_lords.png`，4 列 × 3 行，单格 288 像素。前 11 格按章节顺序排列，末格为魔皇二阶段。由 `ChapterOneArt.lord` 按脚点绘制，图集尚未就绪时保留原精灵。原有受击、施法、预警、碰撞与伤害仍由战斗控制器处理。
+- `chapter_treasures.png` 为第 2–12 章 55 件常规战利品，5 列 × 11 行，单格 160 像素。地面与背包按 `ChapterOneIcons.ts` 的物品 ID 映射。两张图集及各自的 `.meta` 位于正式工程 `assets/resources/sprites/`，换机时一起保留。
+- 已接入章节窗饰、远景、潜行贴身轮廓、药品余量与冷却、满包大红指引。永久神铸和三合一熔炼分别显示实扣材料和实际产物。运行记录见[开发日志](GAME_DEVLOG.md)。以上为工程实测版本，待主创审阅。后续章节仍有共用石材、敌人及动作，未覆盖真机验收。
 
 ## 历史美术基线
 
@@ -49,7 +62,7 @@ git switch art/visual-overhaul
 git log --oneline --left-right HEAD...origin/art/visual-overhaul
 git diff --stat HEAD origin/art/visual-overhaul
 git merge --ff-only origin/art/visual-overhaul
-git merge-base --is-ancestor ece0c05 HEAD
+git merge-base --is-ancestor 497627b HEAD
 git rev-parse HEAD origin/art/visual-overhaul
 ```
 
@@ -60,44 +73,12 @@ git ls-files --cached --others --exclude-standard -- preview/ abyss-extraction/ 
 ```
 
 - Web 保留完整 `preview/`，包括 `index.html`、`terrain.js`、`typography.css`、`lobby_bg.jpg`、`ch01-ui/`、`fonts/` 与 `sprites/`。两端的地形图均为 `forest_scene.png`、`forest_terrain.png`、`ruin_stone.png`，保留文件名大小写。
-- Creator 保留 `abyss-extraction/` 下的工程配置、场景、脚本、资源和已有 `.meta`，尤其是 `TerrainLayout.ts`、`TerrainRenderer.ts` 及 `assets/resources/` 中与 36 张图配对的导入文件。构建产物、缓存、截图和存档无需同步。
-- 2026-12-30 核对时有 45 个未跟踪源文件，Web 4 个、Creator 41 个。单独传递已跟踪文件的差异会漏掉这些新增文件。
+- Creator 保留 `abyss-extraction/` 下的工程配置、场景、脚本、资源和已有 `.meta`，尤其是 `TerrainLayout.ts`、`TerrainRenderer.ts` 及 `assets/resources/` 中的全部导入文件。构建产物、缓存、截图和存档无需同步。
+- 统一版包含 AcademyArt、GameSfx、本地字体、章节美术及触控脚本。请核对完整工程，勿仅按旧版文件数量交接。
 
-## 2. 换机恢复 Web 预览
+## 2. 恢复 Creator 预览
 
-优先复用已有静态服务或工具。若已有 Python 3，从**仓库根目录**运行以下命令。仅服务本机，端口占用时换用其他空闲端口并同步替换下表地址。
-
-```bash
-python3 -B -m http.server 8920 --bind 127.0.0.1
-```
-
-Windows 如已有 Python 启动器，可在仓库根目录运行 `py -3 -B -m http.server 8920 --bind 127.0.0.1`。网页预览无需安装 npm 依赖。Git 不携带浏览器存档、临时测试脚本或本地服务。
-
-用独立访客会话打开下表首行，从学院点「开始探索」，选推荐的月神弓，按随机房间提示寻找黄金圣匣。`?ui=ch01` 仅在第一章启用本次学院与战斗界面。同源下切换参数会共用浏览器存档，请勿重置或覆盖原档。
-
-| 仓库内的入口 | 本机预览 |
-| --- | --- |
-| [Web 首章验收入口](preview/index.html?ui=ch01) | [本次学院与第一章](http://127.0.0.1:8920/preview/index.html?ui=ch01) |
-| [默认 Web 游戏](preview/index.html) | [无参数界面对照](http://127.0.0.1:8920/preview/index.html) |
-| [字体审阅 V1](docs/art/ch01-typography-v1.html) | [原版、方案 A、方案 B](http://127.0.0.1:8920/docs/art/ch01-typography-v1.html) |
-| [战利品第一批](docs/art/ch01-loot-v1.html) | [七件资源与六档品质框](http://127.0.0.1:8920/docs/art/ch01-loot-v1.html) |
-| [战利品第二批](docs/art/ch01-loot-v2.html) | [地面掉落、光柱与拾取](http://127.0.0.1:8920/docs/art/ch01-loot-v2.html) |
-| [战利品第三批](docs/art/ch01-loot-v3.html) | [背包、安全魔匣与附近物品](http://127.0.0.1:8920/docs/art/ch01-loot-v3.html) |
-| [战利品第四批](docs/art/ch01-loot-v4.html) | [快捷栏、冷却与炼金工坊](http://127.0.0.1:8920/docs/art/ch01-loot-v4.html) |
-| [战利品第五批](docs/art/ch01-loot-v5.html) | [圣物鉴定、撤离结算与仓库](http://127.0.0.1:8920/docs/art/ch01-loot-v5.html) |
-| [主角动画 V2](docs/art/hero-motion-v2.html) | [播放](http://127.0.0.1:8920/docs/art/hero-motion-v2.html) |
-| [怪物与 Boss 动画 V6](docs/art/ch01-monster-motion-v6.html) | [播放](http://127.0.0.1:8920/docs/art/ch01-monster-motion-v6.html) |
-| [陷阱与机关 V2](docs/art/ch01-traps-v2.html) | [播放](http://127.0.0.1:8920/docs/art/ch01-traps-v2.html) |
-| [五类交互物件 V1](docs/art/ch01-props-v1.html) | [播放](http://127.0.0.1:8920/docs/art/ch01-props-v1.html) |
-| [七件交互反馈 V2](docs/art/ch01-props-v2.html) | [播放](http://127.0.0.1:8920/docs/art/ch01-props-v2.html) |
-| [怪物击败与掉落 V1](docs/art/ch01-defeat-v1.html) | [播放](http://127.0.0.1:8920/docs/art/ch01-defeat-v1.html) |
-| [双猎手设定与拆件](docs/art/ch01-hunters-v1.html) | [打开](http://127.0.0.1:8920/docs/art/ch01-hunters-v1.html) |
-| [双猎手动作](docs/art/ch01-hunters-motion-v1.html) | [打开](http://127.0.0.1:8920/docs/art/ch01-hunters-motion-v1.html) |
-| [主角六组状态](docs/art/ch01-hero-states-v1.html) | [打开](http://127.0.0.1:8920/docs/art/ch01-hero-states-v1.html) |
-| [怪物受击对照](docs/art/ch01-monster-hit-v1.html) | [打开](http://127.0.0.1:8920/docs/art/ch01-monster-hit-v1.html) |
-| [眩晕、减速与德鲁伊无盾受击](docs/art/ch01-control-druid-v1.html) | [打开](http://127.0.0.1:8920/docs/art/ch01-control-druid-v1.html) |
-
-上表按仓库根目录提供服务，含独立样稿。若已有服务直接以 `preview/` 为根，使用 `/index.html?ui=ch01`，省去 `/preview/`。`preview/serve.ps1` 属于后一种，默认端口为 8899。源机的临时端口和测试数据无需迁移。
+按 [工程说明](abyss-extraction/README.md) 打开 Main.scene 并构建 Web Mobile。只服务构建输出目录。保留按章节区分的图集、已有存档键及原始设计文件。以下文档的 Web 实现状态仅供核对迁移范围，不代表 Creator 已全部验收。
 
 ## 3. 直接沿用的设计
 
@@ -146,7 +127,7 @@ Windows 如已有 Python 启动器，可在仓库根目录运行 `py -3 -B -m ht
 
 ### v0.0.14 方案 A 与实战
 
-第一批的字体对照页用 1、2、3 键切换原版、A、B。前三个场景用固定画面和示例飘字，后三个场景嵌入战利品第 3 至 5 批样稿。审阅页保留当时的原版对照，实际游戏以 `preview/index.html` 为准。
+第一批的字体对照页用 1、2、3 键切换原版、A、B。前三个场景用固定画面和示例飘字，后三个场景嵌入战利品第 3 至 5 批样稿。审阅页保留当时的原版对照，当时参考 `preview/index.html`，当前统一使用 Creator。
 
 第二批由实战入口加载 [typography.css](preview/typography.css)，按第一章启用 `data-ch01`，战斗画布使用同一组字体。采用思源宋体标题、思源黑体正文、Roboto 等宽数字。密集时按可用空间排布伤害数字，避让施法预警、名牌、武器栏、通知与脚下替换按钮。伤害值、颜色和持续时间沿用战斗事件。
 
@@ -179,12 +160,12 @@ Windows 如已有 Python 启动器，可在仓库根目录运行 `py -3 -B -m ht
 
 ## 6. 制作和验收边界
 
-每批先核对真实调用，再提针对性方案。已有设计直接复用，新造型先出设定图，新动画先出独立可播放样稿。经确认后接入 Web，以实际事件驱动表现，分别报告正常游玩、定向验证和未覆盖情形。正式规范及版本记录经主创确认后再更新。
+每批先核对真实调用，再提针对性方案。已有设计直接复用，新造型先出设定图，新动画先出独立可播放样稿。只接入 Creator 正式工程，以实际事件驱动表现，分别报告正常游玩、定向验证和未覆盖情形。正式规范及版本记录经主创确认后再更新。
 
 动画沿用主角 V2 与怪物 V6 节奏，强调蓄力、爆发、命中、收势与重量感。视觉范围服从真实判定，关键预警、角色脚点和操作热区必须清楚。竖屏检查 320×568、360×640、393×852、430×932，必要时加测 280 宽，区分模拟与真机。
 
 保留地图、碰撞、移动、AI、数值、伤害、时序、随机序列、掉落、成长、经济、背包、撤离及存档规则。魔怪可击碎纵向封印、裂纹墙可能出现负耐久、传送石碑激活与计数的距离差异属于既有玩法问题，单独记录，不借美术迭代修改。
 
-Creator 已接入本批地形与运行时贴图，其余 Web 专项美术尚未完整迁移。未经授权不扩展迁移范围、不安装依赖、不提交或推送 Git、不发布，不覆盖已有工作。
+Creator 已接入学院、战斗界面、章节地形和运行时贴图。迁移范围、已验证项和遗留项见开发日志顶部。原始美术和历史样稿均保留。
 
-**接手首次回复**请简报分支、提交号、工作区、预览入口、实际显示结果和遗留，等待主创确认。
+**接手时**先核对分支、提交号、工作区和预览目录。按当前授权逐批实测，记录实机与模拟的区别。不要用历史双端说明恢复旧 Web 预览。

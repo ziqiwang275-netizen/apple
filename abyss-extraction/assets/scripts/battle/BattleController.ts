@@ -1,3 +1,5 @@
+import { GameSfx } from '../core/GameSfx';
+import {action, chapelWindow, crest, distantSpires, enamel, ink, nightPanel, scrollRows, wash} from '../ui/AcademyArt';
 import {
     Color,
     Component,
@@ -8,7 +10,7 @@ import {
     Label,
     Node,
     Sprite,
-    input,
+    input, sys, view,
 } from 'cc';
 import {
     BLOODLINES,
@@ -32,6 +34,8 @@ import { SaveManager } from '../core/SaveManager';
 import { SpriteLoader } from '../core/SpriteLoader';
 import { EpicFusionCinematic } from '../ui/EpicFusionCinematic';
 import { createButton, createLabel, createModalBackdrop, createUINode, drawBox, formatGold, hexColor } from '../ui/UIHelper';
+import { ChapterControls } from './ChapterControls';
+import { watchChapterFrames } from './ChapterFrameSync';
 import { BattleOverlays, ThreeChoiceOption } from './BattleOverlays';
 import {
     BiomeCorridor,
@@ -47,16 +51,19 @@ import {
 } from './DeadCellsBiomeGenerator';
 import { BagItemInstance, GridBag } from './GridBag';
 import { buildTerrain, terrainMask } from './TerrainLayout';
+import { chapterIcon } from '../ui/ChapterOneIcons';
+import { ChapterOneArt, ForestLabels, ForestWarnings } from './ChapterOneArt';
 import { TerrainRenderer } from './TerrainRenderer';
 
+const SCROLL_SECONDS = 2.5;
 const GRAV = 1280;
 const JUMP_V = -525;
 
 const WEAPON_TAGLINES: Record<string, string> = {
     sword_dragon: '近战重劈\n广角火浪',
     staff_arcane: '远程高频\n奥术飞弹',
-    bow_elf: '超远狙杀\n全殿穿透',
-    whip_crimson: '双向横扫\n击退吸血',
+    bow_elf: '远程狙击\n穿墙贯穿',
+    whip_crimson: '近身横扫\n击退吸血',
     tome_necro: '常驻亡灵\n自主追杀',
     shield_holy: '圣盾环绕\n贴身护体',
     dagger_shadow: '极速飞刃\n25%暴击',
@@ -237,6 +244,7 @@ interface GroundLootEntity {
     y: number;
     lootId: string;
     bobPhase: number;
+    red?: boolean;
     noAuto?: boolean;
     sprNode?: Node;
 }
@@ -253,6 +261,9 @@ interface SlashVfx {
 }
 
 interface FloatingText {
+    burst?: {key:string;count:number;label:Label};
+    width?: number;
+    priority?: number;
     node: Node;
     wx: number;
     wy: number;
@@ -270,11 +281,28 @@ export class BattleController extends Component {
     private _onToast: (msg: string) => void = () => {};
 
     private _worldGfx!: Graphics;
+    private _forestArt?: ChapterOneArt;
+    private _stopFrameWatch?: () => void;
+    private _labels?: ForestLabels;
+    private _warnings?: ForestWarnings;
+    private _worldLayer?: Node;
+    private _distantSpires?: Node;
+    private _weaponBarKey = '';
+    private _controls?: ChapterControls;
+    private _xpFill?: Node;
+    private _objectiveTag?: Label;
+    private _runeNodes: Node[] = [];
     private _terrain!: TerrainRenderer;
     private _surfaceGfx!: Graphics;
     private _spriteLayer!: Node;
     private _fxGfx!: Graphics;
     private _minimapGfx!: Graphics;
+    private _hudTop!: Node;
+    private _hudBottom!: Node;
+    private _health?: Graphics;
+    private _extractionBar?: Graphics;
+    private _nextMapPaint = 0;
+    private _lifePainted = -1;
     private _hudRoot!: Node;
     private _modalRoot!: Node;
 
@@ -294,6 +322,8 @@ export class BattleController extends Component {
     private _hpLabel!: Label;
     private _lvLabel!: Label;
     private _bagValLabel!: Label;
+    private _bagTitle!: Label;
+    private _bagFullHint=false;
     private _bagBtnNode!: Node;
     private _statusBanner!: Label;
     private _skipGuide!: Node;
@@ -392,6 +422,7 @@ export class BattleController extends Component {
     private _nextId = 1;
     private _grid: Uint8Array[] = [];
     private _rooms: BiomeRoom[] = [];
+    private _interiors=new Map<number,Node>();
     private _corridors: BiomeCorridor[] = [];
     private _runes: BiomeRune[] = [];
     private _bossRoom!: BiomeRoom;
@@ -451,6 +482,7 @@ export class BattleController extends Component {
         onExit: () => void,
         onToast: (msg: string) => void,
     ): void {
+        this.node.on(Node.EventType.TOUCH_START,GameSfx.unlock,this,true);
         this._chapter = getChapterById(chapterId);
         this._isNightmare = isNightmare;
         this._isCoopPreview = isCoopPreview;
@@ -509,6 +541,7 @@ export class BattleController extends Component {
         this.buildBiomeDungeon();
         this.rebuildTerrain();
         this.bindInputs();
+        this._hudRoot.active=false;
         this.openInitialWeaponChoice();
     }
 
@@ -539,14 +572,29 @@ export class BattleController extends Component {
     }
 
     private buildLayers(): void {
-        const worldNode = createUINode('SanctumWorld', this.node, 720, 1280, 0, 0);
+        // 统一缩放地形、实体、战斗特效和飘字，保持实际坐标、判定与 HUD 独立。
+        // 通用角色动作、界面和指引沿用首章实现。地形、首章领主及新手保底仍按章节选择。
+        const stage=createUINode(this._chapter.id===1?'ForestView':'DungeonView',this.node,720,1280);
+        this._worldLayer=stage;
+        stage.setScale(1.38,1.38,1);
+        this._forestArt=new ChapterOneArt(this._chapter.id);
+        this._stopFrameWatch=watchChapterFrames();
+        this._labels=new ForestLabels();
+        if(this._chapter.id!==1){
+            const sky=createUINode('RuinSky',stage,720,1280);
+            const color=sky.addComponent(Graphics);
+            color.fillColor=hexColor(this._chapter.wallHex);
+            color.rect(-1100,-1550,2200,3100);color.fill();
+            this._distantSpires=distantSpires(stage);
+        }
+        const worldNode = createUINode('SanctumWorld', stage, 720, 1280, 0, 0);
         this._worldGfx = worldNode.addComponent(Graphics);
-        this._terrain = new TerrainRenderer(this.node,this._chapter.id===1);
-        this._surfaceGfx = createUINode('Surface',this.node,720,1280).addComponent(Graphics);
+        this._terrain = new TerrainRenderer(stage,this._chapter.id);
+        this._surfaceGfx = createUINode('Surface',stage,720,1280).addComponent(Graphics);
 
-        this._spriteLayer = createUINode('SpriteEntityLayer', this.node, 720, 1280, 0, 0);
+        this._spriteLayer = createUINode('SpriteEntityLayer', stage, 720, 1280, 0, 0);
 
-        const fxNode = createUINode('BattleFxLayer', this.node, 720, 1280, 0, 0);
+        const fxNode = createUINode('BattleFxLayer', stage, 720, 1280, 0, 0);
         this._fxGfx = fxNode.addComponent(Graphics);
 
         this._heroNode = SpriteLoader.createSpriteNode('hero', this._spriteLayer, 86, 108, 0, 0);
@@ -558,94 +606,131 @@ export class BattleController extends Component {
             this._ally = { x: 160, y: 400, vy: 0, onGround: false, faceDir: 1, walkPhase: 0, atkCd: 0.4, wardCd: 4, reviveUsed: false, sprNode: allyNode };
         }
 
+        if (this._worldLayer) {
+            const tag=createUINode('Objective',this._worldLayer,106,24);
+            drawBox(tag,'#1a101e',235,'#be8857',1.3,8);
+            this._objectiveTag=createLabel('',tag,16,'#ffdc9c',102,24,0,0,'center',true);
+            tag.active=false;
+        }
         this._hudRoot = createUINode('HudRoot', this.node, 720, 1280, 0, 0);
         this._modalRoot = createUINode('ModalRoot', this.node, 720, 1280, 0, 0);
 
-        const topPanel = createUINode('TopPanel', this._hudRoot, 700, 134, 0, 568);
-        drawBox(topPanel, '#110d1a', 238, '#d4af37', 2, 16);
+        const forest=!!this._forestArt;
+        this._hudTop=createUINode('HudTop',this._hudRoot,720,1280);
+        this._hudBottom=createUINode('HudBottom',this._hudRoot,720,1280);
+        if (forest) {
+            this.fitHud();
+            view.on('design-resolution-changed',this.fitHud,this);
+        }
+        const topPanel = createUINode('TopPanel', this._hudTop, 700, 134, 0, 568);
+        drawBox(topPanel, forest?'#171226':'#110d1a', 238, forest?'#ab8156':'#d4af37', 2, 16);
+        if (forest) {
+            chapterIcon(topPanel,'compass',35,157,31);
+            this._health=createUINode('Life',topPanel,242,36,-203,36).addComponent(Graphics);
+            const xp=createUINode('Experience',topPanel,238,9,-203,9);
+            drawBox(xp,'#0d0b18',253,'#96744c',1.5,4);
+            this._xpFill=createUINode('Fill',xp,236,6,-118,0);
+            const bar=this._xpFill.addComponent(Graphics);
+            bar.fillColor=hexColor('#ffd47b');bar.rect(0,-3,236,6);bar.fill();
+        }
 
-        this._timerLabel = createLabel('🌑W1·潜行 04:00', topPanel, 22, '#f43f5e', 220, 32, -225, 44, 'left', true);
-        this._lvLabel = createLabel('Lv.1 · 归途星门圣所', topPanel, 20, '#fde047', 250, 32, 0, 44, 'center', true);
-        this._hpLabel = createLabel('❤️ 1000/1000', topPanel, 21, '#fb7185', 200, 32, 232, 44, 'right', true);
-        this._weaponsBar = createUINode('WeaponsBar', topPanel, 660, 44, 0, -24);
+        this._timerLabel = createLabel('🌑W1·潜行 04:00', topPanel, forest?26:22, forest?'#ffde9d':'#f43f5e', forest?163:220, forest?40:32, forest?256:-225, forest?31:44, 'left', true);
+        this._lvLabel = createLabel('Lv.1 · 归途星门圣所', topPanel, forest?22:20, forest?'#ffebcc':'#fde047', forest?200:250, forest?68:32, forest?29:0, forest?31:44, 'center', true);
+        this._hpLabel = createLabel('❤️ 1000/1000', topPanel, forest?24:21, '#fb7185', 200, forest?36:32, forest?-203:232, forest?36:44, 'right', true);
+        this._weaponsBar = createUINode('WeaponsBar', topPanel, 660, 44, 0, forest?-30:-24);
 
-        const bannerBg = createUINode('BannerBg', this._hudRoot, 420, 38, 0, 476);
-        drawBox(bannerBg, '#160d24', 220, '#8b5cf6', 1.5, 19);
-        this._statusBanner = createLabel('💠 符石:0 | ✨ 魔尘:60', bannerBg, 18, '#e9d5ff', 400, 32, 0, 0, 'center', true);
+        const bannerBg = createUINode('BannerBg', this._hudTop, forest?552:420, forest?56:38, forest?69:0, forest?465:476);
+        drawBox(bannerBg, '#160d24', 220, forest?'#ab8156':'#8b5cf6', 1.5, 19);
+        if (forest) this._extractionBar=createUINode('GuardProgress',bannerBg,510,6,0,-25).addComponent(Graphics);
+        this._statusBanner = createLabel('💠 符石:0 | ✨ 魔尘:60', bannerBg, forest?24:18, forest?'#ffe7af':'#e9d5ff', forest?432:400, forest?42:32, 0, 0, 'center', true);
 
-        this._skipGuide = createButton('跳过', bannerBg, 76, 34, 162, 0, () => {
+        this._skipGuide = createButton('跳过', bannerBg, forest?92:76, forest?54:34, forest?226:162, 0, () => {
             const save = SaveManager.inst.data;
             save.onboardingDismissed = true;
             save.reviewGuide = false;
             SaveManager.inst.save();
             this.refreshHud();
-        }, '#27272a', '#71717a', '#cbd5e1', 16);
+        }, '#27272a', '#71717a', forest?'#e4d9eb':'#cbd5e1', forest?21:16);
         this._skipGuide.active = false;
 
-        createButton('⏸ 暂停', this._hudRoot, 106, 40, -290, 476, () => {
+        createButton(forest?'Ⅱ 暂停':'⏸ 暂停', this._hudTop, forest?122:106, forest?60:40, forest?-286:-290, forest?465:476, () => {
             this.openPauseModal();
-        }, '#1e1b2e', '#64748b', '#e2e8f0', 18);
+        }, '#1e1b2e', forest?'#bb9366':'#64748b', '#e2e8f0', forest?22:18);
 
-        this._bagBtnNode = createUINode('BagFloatBtn', this._hudRoot, 148, 86, 275, 420);
-        drawBox(this._bagBtnNode, '#231636', 242, '#fbbf24', 2.5, 14);
-        createLabel('🎒 背包(B)', this._bagBtnNode, 18, '#fef08a', 136, 28, 0, 20, 'center', true);
-        this._bagValLabel = createLabel('💰 0', this._bagBtnNode, 20, '#fde047', 136, 30, 0, -14, 'center', true);
+        this._bagBtnNode = createUINode('BagFloatBtn', this._hudTop, 148, 86, 275, forest?384:420);
+        drawBox(this._bagBtnNode, '#231636', 242, forest?'#d3a76e':'#fbbf24', 2.5, 14);
+        if (forest) chapterIcon(this._bagBtnNode,'crate',36,-24,19);
+        this._bagTitle=createLabel(forest?'背包':'🎒 背包(B)', this._bagBtnNode, forest?22:18, '#fef08a', 136, 28, forest?18:0, 20, 'center', true);
+        this._bagValLabel = createLabel('💰 0', this._bagBtnNode, forest?24:20, forest?'#ffdc86':'#fde047', 136, forest?34:30, 0, -14, 'center', true);
         this._bagBtnNode.on(Node.EventType.TOUCH_END, (ev: any) => {
             if (ev) ev.propagationStopped = true;
             this.openBagModal();
         });
 
         // 死亡细胞式可点击地牢小地图
-        const mmBox = createUINode('MiniMapBox', this._hudRoot, 186, 126, 256, 302);
+        const mmBox = createUINode('MiniMapBox', this._hudTop, 186, 126, 256, forest?268:302);
         drawBox(mmBox, '#0b0812', 235, '#8a6d3b', 2, 10);
         const mmDraw = createUINode('MiniMapGfx', mmBox, 170, 96, 0, 10);
         this._minimapGfx = mmDraw.addComponent(Graphics);
-        createLabel('🗺️ 秘境地图 (M)', mmBox, 13, '#f7d277', 170, 20, 0, -50, 'center', true);
+        createLabel(forest?'秘境地图':'🗺️ 秘境地图 (M)', mmBox, forest?20:13, '#f7d277', 170, forest?28:20, 0, forest?-47:-50, 'center', true);
         mmBox.on(Node.EventType.TOUCH_END, (ev: any) => {
             if (ev) ev.propagationStopped = true;
             this.openDungeonMapModal();
         });
 
-        const compBox = createUINode('ExtractCompass', this._hudRoot, 356, 38, -168, 426);
+        const compBox = createUINode('ExtractCompass', this._hudTop, forest?502:356, forest?54:38, forest?-95:-168, forest?400:426);
         drawBox(compBox, '#082a20', 238, '#34d399', 2, 10);
-        this._extractCompassLabel = createLabel('🌌 撤离点指引 · 点地图(M)直传', compBox, 15, '#a7f3d0', 340, 30, 0, 0, 'left', true);
+        this._extractCompassLabel = createLabel('🌌 撤离点指引 · 点地图(M)直传', compBox, forest?23:15, '#a7f3d0', forest?464:340, forest?38:30, 0, 0, 'left', true);
         compBox.on(Node.EventType.TOUCH_END, (ev: any) => {
             if (ev) ev.propagationStopped = true;
             this.openDungeonMapModal();
         });
 
-        const blBadgeBox = createUINode('BloodlineBadge', this._hudRoot, 356, 32, -168, 386);
+        const blBadgeBox = createUINode('BloodlineBadge', this._hudTop, forest?400:356, forest?36:32, forest?-146:-168, forest?348:386);
         drawBox(blBadgeBox, '#140c24', 236, this._bloodlineColor, 1.5, 9);
-        this._bloodlineHudLabel = createLabel('🧬 血脉天赋', blBadgeBox, 14, this._bloodlineColor, 340, 26, 0, 0, 'left', true);
+        if(forest)chapterIcon(blBadgeBox,'blood',32,-178,0);
+        this._bloodlineHudLabel = createLabel('血脉天赋', blBadgeBox, forest?21:14, this._bloodlineColor, forest?348:340, forest?32:26, forest?18:0, 0, 'left', true);
 
-        const curseBox = createUINode('CurseBadge', this._hudRoot, 310, 36, -190, 348);
+        const curseBox = createUINode('CurseBadge', this._hudTop, forest?485:310, 36, forest?-103:-190, forest?305:348);
         drawBox(curseBox, '#3b0917', 225, '#ff4d6d', 1.5, 10);
-        this._curseLabel = createLabel('', curseBox, 15, '#fecdd3', 294, 30, 0, 0, 'left', true);
+        this._curseLabel = createLabel('', curseBox, forest?20:15, '#fecdd3', forest?464:294, 30, 0, 0, 'left', true);
         curseBox.active = false;
 
-        this._bossBarBox = createUINode('BossBarBox', this._hudRoot, 440, 56, -70, 294);
+        this._bossBarBox = createUINode('BossBarBox', this._hudTop, 440, 56, -70, 294);
         drawBox(this._bossBarBox, '#1a0814', 242, '#fb923c', 2, 12);
-        this._bossBarLabel = createLabel('', this._bossBarBox, 16, '#fde047', 420, 24, 0, 14, 'center', true);
+        this._bossBarLabel = createLabel('', this._bossBarBox, forest?20:16, '#fde047', 420, forest?28:24, 0, 14, 'center', true);
         const bossBarDraw = createUINode('BossBarGfx', this._bossBarBox, 412, 16, 0, -12);
         this._bossBarGfx = bossBarDraw.addComponent(Graphics);
         this._bossBarBox.active = false;
+        if(forest) this._warnings=new ForestWarnings(this._hudTop);
+
+        if (forest) {
+            this._controls = new ChapterControls(this._hudBottom,SaveManager.inst.data.equippedConsumables,{
+                moveLeft:on=>{this._moveLeft=on;}, moveRight:on=>{this._moveRight=on;},
+                jump:()=>this.tryJump(), dash:()=>this.tryDash(), drop:()=>this.tryDropThrough(),
+                context:()=>this.tryContextInteract(), drink:i=>this.useConsumable(i),
+            });
+            this._consumableLabels=this._controls.consumables;
+            this._contextBtnLabel=this._controls.context;
+            return;
+        }
 
         // 底部左侧：左右奔跑 + 下穿平台 (S)
-        const leftBtn = createUINode('BtnLeft', this._hudRoot, 104, 86, -278, -482);
-        drawBox(leftBtn, '#1e182e', 235, '#a78bfa', 2.5, 16);
+        const leftBtn = createUINode('BtnLeft', this._hudBottom, 104, 86, -278, -482);
+        drawBox(leftBtn, '#1e182e', 235, forest?'#d3a76e':'#a78bfa', 2.5, forest?34:16);
         createLabel('◀', leftBtn, 36, '#fde047', 90, 60, 0, 0, 'center', true);
         leftBtn.on(Node.EventType.TOUCH_START, () => { this._moveLeft = true; });
         leftBtn.on(Node.EventType.TOUCH_END, () => { this._moveLeft = false; });
         leftBtn.on(Node.EventType.TOUCH_CANCEL, () => { this._moveLeft = false; });
 
-        const rightBtn = createUINode('BtnRight', this._hudRoot, 104, 86, -158, -482);
-        drawBox(rightBtn, '#1e182e', 235, '#a78bfa', 2.5, 16);
+        const rightBtn = createUINode('BtnRight', this._hudBottom, 104, 86, -158, -482);
+        drawBox(rightBtn, '#1e182e', 235, forest?'#d3a76e':'#a78bfa', 2.5, forest?34:16);
         createLabel('▶', rightBtn, 36, '#fde047', 90, 60, 0, 0, 'center', true);
         rightBtn.on(Node.EventType.TOUCH_START, () => { this._moveRight = true; });
         rightBtn.on(Node.EventType.TOUCH_END, () => { this._moveRight = false; });
         rightBtn.on(Node.EventType.TOUCH_CANCEL, () => { this._moveRight = false; });
 
-        createButton('▼ 下穿平台 (S)', this._hudRoot, 224, 54, -218, -568, () => this.tryDropThrough(), '#311552', '#c084fc', '#f3e8ff', 19);
+        createButton(forest?'▼   下穿':'▼ 下穿平台 (S)', this._hudBottom, 224, forest?80:54, -218, forest?-574:-568, () => this.tryDropThrough(), forest?'#241931':'#311552', forest?'#cea069':'#c084fc', '#f3e8ff', 19);
 
         // 底部右侧：3 个快捷魔药 + 翻滚 + 二段跳 + 交互
         const eqCons = SaveManager.inst.data.equippedConsumables;
@@ -653,9 +738,10 @@ export class BattleController extends Component {
         for (let i = 0; i < 3; i++) {
             const cid = eqCons[i];
             const cfg = getConsumableById(cid);
-            const btn = createUINode('ConsBtn_' + i, this._hudRoot, 76, 76, 108 + i * 88, -422);
+            const btn = createUINode('ConsBtn_' + i, this._hudBottom, 76, 76, 108 + i * 88, -422);
             drawBox(btn, '#181426', 235, '#94a3b8', 2, 38);
-            const lb = createLabel(`${cfg.icon}\nx${SaveManager.inst.data.consumables[cid] || 0}`, btn, 16, '#fef08a', 68, 62, 0, 0, 'center', true);
+            if(forest) chapterIcon(btn,cid,46,0,9);
+            const lb = createLabel(`${cfg.icon}\nx${SaveManager.inst.data.consumables[cid] || 0}`, btn, forest?19:16, '#fef08a', 68, forest?26:62, 0, forest?-21:0, 'center', true);
             this._consumableLabels.push(lb);
             const idx = i;
             btn.on(Node.EventType.TOUCH_END, (ev: any) => {
@@ -664,24 +750,50 @@ export class BattleController extends Component {
             });
         }
 
-        createButton('⚡\n翻滚\nSpace', this._hudRoot, 102, 102, 62, -545, () => this.tryDash(), '#122c4a', '#38bdf8', '#e0f2fe', 17);
-        createButton('🦘\n二段跳\n(W键)', this._hudRoot, 114, 114, 178, -545, () => this.tryJump(), '#0b3d2e', '#4ade80', '#ecfdf5', 18);
+        createButton(forest?'翻滚':'⚡\n翻滚\nSpace', this._hudBottom, 102, 102, 62, -545, () => this.tryDash(), forest?'#302039':'#122c4a', forest?'#d3a76e':'#38bdf8', forest?'#fff0cb':'#e0f2fe', forest?25:17);
+        createButton(forest?'跳跃':'🦘\n二段跳\n(W键)', this._hudBottom, 114, 114, 178, -545, () => this.tryJump(), forest?'#362743':'#0b3d2e', forest?'#e3b675':'#4ade80', forest?'#ffecbe':'#ecfdf5', forest?26:18);
 
-        const ctxBtn = createUINode('CtxActionBtn', this._hudRoot, 112, 112, 294, -545);
-        drawBox(ctxBtn, '#4c1d95', 245, '#d8b4fe', 3, 56);
-        this._contextBtnLabel = createLabel('🔮\n交互\n(E键)', ctxBtn, 18, '#f3e8ff', 100, 96, 0, 0, 'center', true);
+        const ctxBtn = createUINode('CtxActionBtn', this._hudBottom, 112, 112, 294, -545);
+        drawBox(ctxBtn, forest?'#442039':'#4c1d95', 245, forest?'#ecc586':'#d8b4fe', 3, 56);
+        this._contextBtnLabel = createLabel('🔮\n交互\n(E键)', ctxBtn, forest?21:18, '#f3e8ff', 100, 96, 0, 0, 'center', true);
         ctxBtn.on(Node.EventType.TOUCH_END, (ev: any) => {
             if (ev) ev.propagationStopped = true;
             this.tryContextInteract();
         });
     }
 
+    private fitHud() {
+        const {width,height}=view.getVisibleSize();
+        const safe=sys.getSafeAreaRect(false);
+        const k=Math.min(1,safe.width/720,safe.height/1280);
+        const cx=safe.x+(safe.width-width)/2;
+        // 仅移动界面，保持世界摄像机、实体比例和触控事件不变。
+        this._hudTop.setScale(k,k);
+        this._hudBottom.setScale(k,k);
+        this._hudTop.setPosition(cx,safe.y+safe.height-height/2-640*k);
+        this._hudBottom.setPosition(cx,safe.y-height/2+640*k);
+    }
+
     private buildBiomeDungeon(): void {
         const gen = generateDeadCellsBiome(this._chapter.bossName, this._chapter.id === 1 && !SaveManager.inst.data.tutorialHeartClaimed, this._chapter.id);
         this._grid = gen.grid;
         this._rooms = gen.rooms;
+        // 仅填写展示名。保留房间 ID、生成顺序及特殊房间的原名。
+        const roles:Record<string,string>={hall:'主殿',corridor:'长廊',shaft:'竖井',treasure:'藏阁'};
+        const zones=this._chapter.floorNames;
+        for(const room of this._rooms){
+            if(!roles[room.role])continue;
+            const zone=zones[Math.min(zones.length-1,Math.floor(room.gx/2))].replace(/^第[0-9]+域·/,'');
+            room.name=zone.slice(0,2)+'·'+roles[room.role];
+        }
         this._corridors = gen.corridors;
         this._runes = gen.runes;
+        if (this._forestArt) this._runeNodes=this._runes.map(()=>{
+            const node=createUINode('RuneStone',this._spriteLayer);
+            node.addComponent(Sprite).sizeMode=Sprite.SizeMode.CUSTOM;
+            node.setSiblingIndex(0);
+            return node;
+        });
         this._extractGates = gen.extractGates;
         this._starGateNodes = this._extractGates.map(() => {
             const n = SpriteLoader.createSpriteNode('prop_star_gate', this._spriteLayer, 108, 118, -9999, -9999);
@@ -786,7 +898,11 @@ export class BattleController extends Component {
         else if (p.kind === 'blood_altar') { sprKey = 'prop_blood_altar'; w = 80; h = 80; }
         else if (p.kind === 'golden_reliquary' || p.kind === 'cursed_reliquary' || p.kind === 'coffin') { sprKey = 'prop_chest'; w = 68; h = 58; }
 
-        if (sprKey) {
+        if (this._forestArt && (p.kind==='blood_seal'||p.kind==='trial_monolith')) {
+            p.sprNode=createUINode(p.kind,this._spriteLayer);
+            p.sprNode.addComponent(Sprite).sizeMode=Sprite.SizeMode.CUSTOM;
+            p.sprNode.setSiblingIndex(0);
+        } else if (sprKey) {
             p.sprNode = SpriteLoader.createSpriteNode(sprKey, this._spriteLayer, w, h, -9999, -9999);
             p.sprNode.setSiblingIndex(0);
         }
@@ -799,6 +915,9 @@ export class BattleController extends Component {
     }
 
     protected onDestroy(): void {
+        view.off('design-resolution-changed',this.fitHud,this);
+        this._stopFrameWatch?.();
+        this._forestArt?.dispose();
         this._terrain?.dispose();
         input.off(Input.EventType.KEY_DOWN, this.onKeyDown, this);
         input.off(Input.EventType.KEY_UP, this.onKeyUp, this);
@@ -808,6 +927,11 @@ export class BattleController extends Component {
         const repeat = !!this._keysPressed[ev.keyCode];
         this._keysPressed[ev.keyCode] = true;
         if (this._modalRoot && this._modalRoot.children.length > 0) {
+            if (!repeat && ev.keyCode === KeyCode.KEY_R) {
+                const top=this._modalRoot.children[this._modalRoot.children.length-1];
+                if(top.name==='BagModal')top.emit('rotate-selected');
+                return;
+            }
             if (!repeat && (ev.keyCode === KeyCode.ESCAPE || ev.keyCode === KeyCode.KEY_M || ev.keyCode === KeyCode.KEY_B)) {
                 const top = this._modalRoot.children[this._modalRoot.children.length - 1];
                 if (ev.keyCode === KeyCode.ESCAPE && top && (top.name === 'FusionConfirmation' || top.name === 'WeaponInfo')) {
@@ -927,6 +1051,7 @@ export class BattleController extends Component {
     private executeJumpIfReady(): void {
         if (this._jumpBuf <= 0) return;
         if (this._onGround || this._coyote > 0) {
+            this._forestArt?.burst(this._px,this._py,'#c3f3cb',26);
             this._guide.jumped = true;
             this._vy = JUMP_V;
             this._onGround = false;
@@ -934,6 +1059,7 @@ export class BattleController extends Component {
             this._jumpsLeft = 1;
             this._jumpBuf = 0;
         } else if (this._jumpsLeft > 0) {
+            this._forestArt?.burst(this._px,this._py,'#81dcff',37);
             this._vy = JUMP_V * 0.93;
             this._jumpsLeft = 0;
             this._jumpBuf = 0;
@@ -974,7 +1100,7 @@ export class BattleController extends Component {
         if (this._onGround) {
             const underSeal = this._wards.find(w => w.horizontal && w.sealed && !w.shattered && Math.abs(this._px - w.x) < (w.w || 120) * 0.5 + 12 && Math.abs(this._py - w.y) <= 14);
             if (underSeal) {
-                this._onToast('🩸 脚下为【古神血印封印】，需用【秘境符石】按 E 破除后方可下穿！');
+                this._onToast('密藏已封印 · 使用秘境符石解封后下穿');
                 return;
             }
             const footTy = Math.floor(this._py / DC_TILE);
@@ -1018,6 +1144,7 @@ export class BattleController extends Component {
             this._slashes.push({ x: this._px, y: this._py - 28, radius: 120, dir: 1, full: true, colorHex: '#fde047', life: 0.35, maxLife: 0.35 });
             this.spawnFloatingText(this._px, this._py - 84, '⚡完美闪避·子弹时间!', '#fde047');
         }
+        this._forestArt?.dash(this._px);
         this._dashTimer = isAstral ? 0.30 : 0.26;
         this._invulnTimer = Math.max(this._invulnTimer, isAstral ? 0.50 : 0.38);
         this._dashCd = Math.max(0.45, this._dashCdBase - (threat ? 0.45 : 0));
@@ -1080,15 +1207,23 @@ export class BattleController extends Component {
             false,
             picked => {
                 picked.forEach(p => this.applyChoiceOption(p));
+                this._hudRoot.active=true;
                 this._paused = false;
                 this.refreshHud();
-                if (this._chapter.id !== 1) this._onToast('W 二段跳、S 下穿石台、Space 翻滚、M 打开传送地图！');
             },
             () => {},
+            true,this._chapter.name,
         );
     }
 
+    // 同一帧多次升级时依次发放选择，避免叠窗、提前恢复或重复全拿。
+    private _pendingChoices = 0;
+    private _choosing = false;
     private triggerLevelUpChoice(): void {
+        if (this._ended) return;
+        if (this._choosing) { this._pendingChoices++; return; }
+        this._choosing = true;
+        GameSfx.levelUp();
         this._paused = true;
         const opts = this.generateThreeOptions();
         BattleOverlays.showThreeChoiceModal(
@@ -1098,16 +1233,49 @@ export class BattleController extends Component {
             this._hasTakeAll,
             picked => {
                 if (picked.length > 1) this._hasTakeAll = false;
+                const synergyCount=this._activeSynergies.length;
                 picked.forEach(o => this.applyChoiceOption(o));
+                const evolved=picked.find(o=>o.kind==='mythic_red') || picked.find(o=>o.kind==='super_evolve');
+                this.showGrowth(picked,evolved);
+                this._choosing = false;
+                if (this._pendingChoices > 0) {
+                    this._pendingChoices--;
+                    this.triggerLevelUpChoice();
+                    return;
+                }
                 this._paused = false;
                 this._invulnTimer = Math.max(this._invulnTimer, 0.85);
                 this.refreshHud();
+                if(evolved){
+                    this._onToast((picked.length>1?'全取 · ':'')+(evolved.kind==='mythic_red'?'神话觉醒 · ':'超武觉醒 · ')+evolved.title);
+                }else if(synergyCount===this._activeSynergies.length){
+                    const opt=picked[0];
+                    if(picked.length>1)this._onToast('已获得全部 '+picked.length+' 项强化');
+                    else if(opt.kind==='new_weapon')this._onToast('新魔器 · '+opt.title);
+                    else if(opt.kind==='weapon_branch')this._onToast(opt.title+' · '+opt.tagText);
+                }
             },
             () => {
                 this._hasRefresh = false;
+                this._choosing = false;
                 this.triggerLevelUpChoice();
             },
+            false,'Lv.'+this._level,
         );
+    }
+
+    private _growthSlots: {index:number;start:number;duration:number;color:string}[]=[];
+
+    private showGrowth(picked:ThreeChoiceOption[],evolved?:ThreeChoiceOption):void {
+        const art=this._forestArt;
+        if (!art) return;
+        const color=evolved ? (evolved.kind==='super_evolve'?'#ffbe50':'#ff6985') : picked[0].borderHex;
+        art.burst(this._px,this._py-34,color,evolved?94:65);
+        this._weapons.forEach((w,index)=>{
+            if(!picked.some(o=>o.weaponId===w.id))return;
+            this._growthSlots=this._growthSlots.filter(p=>p.index!==index);
+            this._growthSlots.push({index,start:art.clock,duration:evolved ? .83 : .52,color});
+        });
     }
 
     private hasSynergy(id: string): boolean {
@@ -1123,7 +1291,7 @@ export class BattleController extends Component {
                 this._shakeTimer = 0.25;
                 this._slashes.push({ x: this._px, y: this._py - 28, radius: 170, dir: 1, full: true, colorHex: s.colorHex, life: 0.45, maxLife: 0.45 });
                 this.spawnFloatingText(this._px, this._py - 92, `${s.icon} 羁绊激活：${s.name}!`, '#fde047');
-                this._onToast(`✨ 激活双魔器羁绊【${s.icon} ${s.name}】：${s.desc}`);
+                this._onToast(s.name+' · '+s.desc);
             }
         }
     }
@@ -1146,7 +1314,9 @@ export class BattleController extends Component {
                 cands.push({ key: `mythic_${rw.id}`, kind: 'mythic_red', tagText: '红 · 神话', title: rw.cfg.mythicSkillName, desc: '攻击+100%\n神话技觉醒', borderHex: '#ff3b4e', bgHex: '#3b0918', weaponId: rw.id });
             }
             if (!rw.isSuper && rw.level >= 3) {
-                cands.push({ key: `super_${rw.id}`, kind: 'super_evolve', tagText: '金 · 超武', title: rw.cfg.superName, desc: '攻击+70%\n范围+25% +1弹', borderHex: '#fbbf24', bgHex: '#2e1d0b', weaponId: rw.id });
+                const extra = rw.id === 'tome_necro' ? '亡灵+2' : rw.id === 'shield_holy' ? '盾环强化'
+                    : (rw.id === 'sword_dragon' || rw.id === 'whip_crimson') ? '环扫' : '+1弹';
+                cands.push({ key: `super_${rw.id}`, kind: 'super_evolve', tagText: '金 · 超武', title: rw.cfg.superName, desc: '攻击+70%\n范围+25% ' + extra, borderHex: '#fbbf24', bgHex: '#2e1d0b', weaponId: rw.id });
             } else {
                 const brPool = rw.cfg.branches.filter(b => this._lastChoiceKeys.indexOf(`br_${rw.id}_${b.statKey}`) === -1);
                 const br = (brPool.length ? brPool : rw.cfg.branches)[Math.floor(Math.random() * (brPool.length ? brPool.length : rw.cfg.branches.length))];
@@ -1267,9 +1437,9 @@ export class BattleController extends Component {
             const k = opt.perk.effectKey;
             this._perkStacks[opt.perk.id] = (this._perkStacks[opt.perk.id] || 0) + 1;
             if (k === 'bag_expand') { this._bag.expandOneRow(); this._onToast('虚空行囊：本局背包扩充 +1 行！'); }
-            else if (k === 'chest_radar') { this._wardMult *= 2.0; this._wardThorns = 38; this._wardHeal = true; this._onToast('结界宗师：符文结界翻倍+强力反伤+注魔回血！'); }
-            else if (k === 'greed_luck') { this._greedLuckBonus += 0.35; this._monsterSpeedMult += 0.15; this._onToast('贪婪契约：大红与大金爆率提升！'); }
-            else if (k === 'fast_extract') { this._extractSpeedMult += 1.0; this._onToast('星门共鸣：归途星门吟唱时间减半！'); }
+            else if (k === 'chest_radar') { this._wardMult *= 2.0; this._wardThorns = 38; this._wardHeal = true; this._onToast('结界宗师：修复量翻倍，注魔回复 12% 生命'); }
+            else if (k === 'greed_luck') { this._greedLuckBonus += 0.35; this._monsterSpeedMult += 0.15; this._onToast('贪婪契约：幸运 +0.35，怪物加速'); }
+            else if (k === 'fast_extract') { this._extractSpeedMult += 1.0; this._onToast('星门共鸣：星门读条速度增加 100% 基础值'); }
             else if (k === 'stealth') { this._baseSpeed *= 1.18; this._immuneSlow = true; this._onToast('暗影疾步：移速大幅提升且免疫荆棘减速！'); }
             else if (k === 'glass_cannon') { this._perkGlassDmg *= 1.42; this._maxHp = Math.max(300, Math.round(this._maxHp * 0.80)); this._hp = Math.min(this._hp, this._maxHp); this._onToast('💀 玻璃大炮：全伤害+42%，最大生命-20%！'); }
             else if (k === 'hoarder_might') { this._perkHoarderLv += 1; this._onToast('💰 嗜宝狂魔：背包越满战力与移速越强！'); }
@@ -1329,6 +1499,16 @@ export class BattleController extends Component {
         return this._props.find(p => !p.opened && p.kind === kind && Math.hypot(p.x - this._px, p.y - this._py) < maxDist) || null;
     }
 
+    private activateRune(rune: BiomeRune): void {
+        if (rune.active) return;
+        rune.active = true;
+        GameSfx.warp();
+        if (rune.roomId !== 0) this._wildRunesLit++;
+        const progress = this._gateCharged ? '' : ` · 充能 ${this._wildRunesLit}/2`;
+        this._onToast(`已激活【${rune.name}】${progress}`);
+        if (this._wildRunesLit >= 2 && !this._gateCharged) this.awakenExtractGates('点亮2座野外传送石碑');
+    }
+
     private findNearRune(maxDist = 72): BiomeRune | null {
         return this._runes.find(r => Math.hypot(r.x - this._px, r.y - this._py) < maxDist) || null;
     }
@@ -1369,60 +1549,74 @@ export class BattleController extends Component {
         return true;
     }
 
-    private openDungeonMapModal(): void {
+    private openDungeonMapModal(fromRune = false): void {
         if (this._ended || this._modalRoot.children.length > 0) return;
         this._paused = true;
         const modal = createModalBackdrop(this._modalRoot, 'DungeonMapModal');
-        const panel = createUINode('MapPanel', modal, 640, 720, 0, 10);
-        drawBox(panel, '#130e1c', 252, '#d4af37', 3, 20);
-
-        const visitedCnt = this._rooms.filter(r => r.visited).length;
-        createLabel(`🗺️ ${this._chapter.name} · 地牢全图 (${visitedCnt}/${this._rooms.length})`, panel, 24, '#fde047', 580, 40, 0, 316, 'center', true);
-
-        const mapBg = createUINode('FullMapBg', panel, 580, 310, 0, 128);
-        drawBox(mapBg, '#07050b', 255, '#6b5336', 2, 12);
-        const mapGfx = createUINode('FullMapGfx', mapBg, 560, 290, 0, 0).addComponent(Graphics);
-        this.drawDungeonMapToGfx(mapGfx, 560, 290, true);
-
-        const activeRunes = this._runes.filter(r => r.active);
-        const lootNote = this._groundLoots.length > 0 ? `  |  ◆ 遗落战利品: ${this._groundLoots.length}件` : '';
-        createLabel(`🔷 已激活【秘法传送石碑】(${activeRunes.length}/${this._runes.length})${lootNote}`, panel, 17, '#7dd3fc', 580, 30, 0, -52, 'left', true);
-
-        activeRunes.forEach((r, idx) => {
-            const col = idx % 2;
-            const row = Math.floor(idx / 2);
-            const near = Math.hypot(r.x - this._px, r.y - this._py) < 90;
-            createButton(
-                near ? `📍 ${r.name} (当前)` : `🔷 传送至 ${r.name}`,
-                panel,
-                278,
-                56,
-                col === 0 ? -148 : 148,
-                -108 - row * 68,
-                () => {
-                    if (near) return;
-                    modal.destroy();
-                    this._px = r.x;
-                    this._py = r.y;
-                    this._vy = 0;
-                    this._onGround = true;
-                    this._jumpsLeft = 2;
-                    if (this._ally) { this._ally.x = this._px - 36; this._ally.y = this._py; this._ally.vy = 0; }
-                    this._invulnTimer = Math.max(this._invulnTimer, 1.0);
-                    this._paused = false;
-                    this._onToast(`🔷 秘法石碑瞬移至【${r.name}】！`);
-                },
-                near ? '#27272a' : '#0e4a5c',
-                near ? '#52525b' : '#38bdf8',
-                near ? '#a1a1aa' : '#e0f2fe',
-                18,
-            );
+        const panel = createUINode('MapPanel', modal, 648, 1050);
+        drawBox(panel, '#171225', 253, '#c69763', 3, 22);
+        nightPanel(panel);
+        const resume = () => { modal.destroy(); this._paused = false; };
+        const visited = this._rooms.filter(r => r.visited).length;
+        crest(panel,'compass',74,-251,451);
+        ink(panel,fromRune?'传送石碑':'地牢地图',-10,474,33,358);
+        ink(panel,this._chapter.name+' · 探索 '+visited+'/'+this._rooms.length,-10,425,21,401,'#e8cfb1','sans');
+        createButton('×',panel,75,75,253,453,resume,'#372039','#b88868','#ffe1bf',34);
+        const missed=this.nearestDroppedRed();
+        const text=missed ? getLootById(missed.lootId).name+'还在地上 · 拾取并撤离才计入试炼' : this._bossKilled?'领主已败，成功撤离才计入试炼':this._bossSpawned?'领主已醒，前往王座挑战 · 击败后撤离':'破除血印可唤醒领主，符石用于解封密藏';
+        ink(panel,text,0,372,23,592,'#ffdf9f','sans');
+        const chart=createUINode('FullMapBg',panel,592,324,0,182);
+        drawBox(chart,'#080611',255,'#724a40',2,12);
+        const gfx=createUINode('FullMapGfx',chart,566,298).addComponent(Graphics);
+        this.drawDungeonMapToGfx(gfx,566,298,true);
+        const drops=this._groundLoots.map(g=>({g,item:getLootById(g.lootId)}))
+            .sort((a,b)=>Number(!!b.item.isBigRed)-Number(!!a.item.isBigRed)||b.item.value-a.item.value);
+        const listed=drops.slice(0,8);
+        ['你的位置',this._gateCharged?'星门已唤醒':'星门休眠','血印 '+this._bossSealsBroken+'/'+this._bossSealsTotal,
+            '传送石碑','试炼厅','遗落 '+drops.length+' 件'].forEach((t,i)=>{
+            const x=i%3*196-196,y=i<3?-10:-51;
+            const color=['#8df4a9','#7ceaca','#ffb764','#90c7ff','#ff9cb1','#ffdc89'][i];
+            createLabel(['●','◎','◆','◆','■','◆'][i],panel,20,color,36,36,x-76,y);
+            ink(panel,t,x+14,y,21,155,color,'sans');
         });
-
-        createButton('▶ 返回地牢继续探索', panel, 460, 62, 0, -304, () => {
-            modal.destroy();
-            this._paused = false;
-        }, '#b45309', '#fbbf24', '#ffffff', 22);
+        const runes=this._runes.filter(r=>r.active);
+        const rows=Math.ceil(runes.length/2);
+        const list=scrollRows(panel,'Destinations',602,320,-240,68+rows*84+(listed.length?70+listed.length*93:56));
+        ink(list,'传送石碑   ·   已激活 '+runes.length+'/'+this._runes.length,0,-28,24,560,'#a2d2ff');
+        const nearby=(r:BiomeRune)=>Math.hypot(r.x-this._px,r.y-this._py)<90;
+        runes.forEach((r,i)=>{
+            const near=nearby(r);
+            const button=action(list,'Warp_'+r.id,282,74,i%2?148:-148,-100-Math.floor(i/2)*84,()=>{
+                if(near||!modal.isValid||this._ended)return;
+                this._px=r.x; this._py=r.y; GameSfx.warp(); this._vy=0; this._onGround=true; this._jumpsLeft=2;
+                if(this._ally){this._ally.x=this._px-36;this._ally.y=this._py;this._ally.vy=0}
+                this._invulnTimer=Math.max(this._invulnTimer,1.0);
+                resume();
+                this._onToast('已传送至'+r.name);
+            });
+            drawBox(button,near?'#272332':'#233451',248,near?'#595062':'#bc945f',2,12);
+            ink(button,r.name,0,15,22,267,near?'#d7c9c3':'#ffdfa8','sans');
+            ink(button,(near?'当前所在':'传送')+(r.roomId===0?' · 星门旁':''),0,-17,19,260,'#bcbcdf','sans');
+        });
+        const y=-90-rows*84;
+        if(listed.length){
+            ink(list,'地面战利品  ·  '+(drops.length>8?'仅列前 8 件，共':'共')+drops.length+' 件',0,y,23,568);
+            listed.forEach(({g,item},i)=>{
+                const row=createUINode('Lost_'+item.id,list,580,84,0,y-73-i*93);
+                drawBox(row,'#2d2038',236,'#634353',1,10);
+                if(!chapterIcon(row,item.id,64,-243,0))ink(row,item.iconText,-243,0,21,76,RARITY_COLORS[item.rarity],'sans');
+                ink(row,item.name,-62,17,23,278,RARITY_COLORS[item.rarity],'sans','left');
+                const meters=Math.max(1,Math.round(Math.hypot(g.x-this._px,g.y-this._py)/24));
+                ink(row,this.roomAtPos(g.x,g.y).name+' · '+meters+' 米',-44,-18,20,314,'#e2cee1','sans','left');
+                chapterIcon(row,'coin',30,115,0);
+                ink(row,item.value.toLocaleString(),202,0,22,143,'#ffce7e','sans','right');
+            });
+        }else if(runes.every(nearby)){
+            ink(list,'靠近其他石碑即可激活传送',0,y,21,570,'#d2c7e1','sans');
+        }
+        const back=action(panel,'ResumeMap',434,84,0,-459,resume);
+        enamel(back,434,84,true);
+        ink(back,'继续探索',0,0,30,351);
     }
 
     private tryContextInteract(fromKeyboard = false): void {
@@ -1437,7 +1631,7 @@ export class BattleController extends Component {
         const seal = this.findNearProp('blood_seal', 76);
         if (seal) {
             seal.opened = true;
-            this._bossSealsBroken += 1;
+            this._bossSealsBroken += 1; GameSfx.shoot();
             this._manaDust += Math.round(45 * this._bloodlineGoldDustMult);
             this._shakeTimer = 0.32;
             const srm = this._rooms[seal.roomId];
@@ -1448,7 +1642,7 @@ export class BattleController extends Component {
                 this.awakenChapterBoss('全部深渊血印已破除');
             } else {
                 this.spawnEnemyAt('variant', seal.x + (this._px >= seal.x ? -85 : 85), seal.y);
-                this._onToast(`🔑 击碎深渊血印 (${this._bossSealsBroken}/${this._bossSealsTotal})！还差 ${this._bossSealsTotal - this._bossSealsBroken} 枚即可唤醒领主 Boss！`);
+                this._onToast(`血印 ${this._bossSealsBroken}/${this._bossSealsTotal} · 再破 ${this._bossSealsTotal - this._bossSealsBroken} 枚唤醒领主`);
             }
             return;
         }
@@ -1461,11 +1655,8 @@ export class BattleController extends Component {
 
         const rune = this.findNearRune(72);
         if (rune) {
-            if (!rune.active) {
-                rune.active = true;
-                this._onToast(`🔷 已激活【${rune.name}】！可随时与其他已激活石碑互传！`);
-            }
-            this.openDungeonMapModal();
+            this.activateRune(rune);
+            this.openDungeonMapModal(true);
             return;
         }
 
@@ -1478,25 +1669,27 @@ export class BattleController extends Component {
             this.dropLoot(obelisk.x, obelisk.y, 'loot_unid_chest');
             const hX = Math.max(DC_TILE * 2 + 40, Math.min(DC_WORLD_W - DC_TILE * 2 - 40, obelisk.x + (this._px >= obelisk.x ? -130 : 130)));
             this.spawnEnemyAt('hunter', hX, obelisk.y);
-            this.spawnFloatingText(obelisk.x, obelisk.y - 78, '🎲深渊契约：大红率+45%!', '#f472b6');
-            this._onToast('🎲 签订【深渊双刃契约】：大红率+45% + 未鉴定匣×1！代价：时间-35s 并惊醒堕落猎人！');
+            this.spawnFloatingText(obelisk.x, obelisk.y - 78, '🎲深渊契约：幸运+0.45!', '#f472b6');
+            this._onToast('契约 · 幸运 +0.45、宝匣 +1，时间 −35 秒，猎人来袭');
             return;
         }
 
         const altar = this.findNearProp('blood_altar', 76);
         if (altar) {
-            if (this._hp <= this._maxHp * 0.3) {
+            const costRatio = this._perkVampPact ? 0.15 : 0.25;
+            if (this._hp <= this._maxHp * (costRatio + 0.05)) {
                 this._onToast('生命过低，无法进行猩红血祭！');
                 return;
             }
-            this._hp -= this._maxHp * 0.25;
+            this._hp -= this._maxHp * costRatio;
             altar.opened = true;
             if (altar.sprNode && altar.sprNode.isValid) altar.sprNode.active = false;
             this._shakeTimer = 0.3;
             this.spawnFloatingText(altar.x, altar.y - 68, '🩸血祭回应！', '#ff3b4e');
             const altarRedRate = (0.045 + this._chapter.id * 0.006) * (this._isNightmare ? 1.45 : 1) * (this._isCoopPreview ? 1.15 : 1) * (1 + this._codexRedRatePct);
             this.dropLoot(altar.x, altar.y, Math.random() < altarRedRate ? this.pickChapterBigRed() : getChapterLootByRarity(this._chapter.id, 'gold'));
-            this._onToast('🩸 猩红血祭成功！献祭 25% 生命换取秘宝与一次三选一！');
+            this.refreshHud();
+            this._onToast(`血祭 · 消耗 ${Math.round(costRatio * 100)}% 生命，获得秘宝与一次三选一`);
             this.triggerLevelUpChoice();
             return;
         }
@@ -1508,7 +1701,7 @@ export class BattleController extends Component {
                     this._runestones -= 1;
                     ward.sealed = false;
                     if (ward.horizontal) ward.shattered = true;
-                    this._onToast('💠 秘境符石共鸣！击碎【古神血印封印】！');
+                    this._onToast('已消耗 1 枚符石 · 密藏解封');
                 } else {
                     this._onToast('🩸 古神封印无法强穿，请先寻找【秘境符石】！');
                 }
@@ -1521,9 +1714,15 @@ export class BattleController extends Component {
                 }
                 this._manaDust -= 15;
                 ward.shattered = false;
-                const gain = Math.round(115 * this._wardMult);
-                ward.hp = Math.min(ward.maxHp, ward.hp + gain);
-                this.spawnFloatingText(ward.x, ward.y - 76, `🔮结界+${gain}`, '#d8b4fe');
+                const gain = Math.min(ward.maxHp - ward.hp, Math.round(115 * this._wardMult));
+                ward.hp = Math.min(ward.maxHp, ward.hp + gain); GameSfx.wardCast();
+                this.spawnFloatingText(ward.x, ward.y - 76, `🔮结界+${Math.round(gain)}`, '#d8b4fe');
+                if (this._wardHeal && this._hp < this._maxHp) {
+                    const heal = Math.min(this._maxHp - this._hp, this._maxHp * 0.12);
+                    this._hp += heal;
+                    if (Math.round(heal)) this.spawnFloatingText(this._px, this._py - 110, '注魔回血 +' + Math.round(heal), '#86efac');
+                }
+                this.refreshHud();
                 return;
             }
             this._onToast('符文结界已满溢，撞击的魔怪将受到奥术反伤！');
@@ -1539,32 +1738,43 @@ export class BattleController extends Component {
         if (this._ended || this._modalRoot.children.length > 0) return;
         this._paused = true;
         const modal = createModalBackdrop(this._modalRoot, 'PauseModal');
-        const panel = createUINode('PausePanel', modal, 560, 510, 0, 20);
-        drawBox(panel, '#130e1c', 252, '#d4af37', 3, 20);
-        createLabel('⏸ 探索已暂停', panel, 32, '#fde047', 500, 46, 0, 198, 'center', true);
-        createLabel(`${this._chapter.name} · ${this._currentRoomName}`, panel, 20, '#a69b8d', 500, 32, 0, 152, 'center');
-        const safeCnt = this._bag.items.filter(i => i.inSafeBox).length;
-        // destroy() 到帧末才移除节点。切换菜单时先移出弹窗层，全程保持暂停。
-        const detachPause = () => {
-            modal.removeFromParent();
-            modal.destroy();
+        const panel = createUINode('PausePanel',modal,614,688);
+        drawBox(panel,'#191429',254,'#c79963',3,22);
+        nightPanel(panel);
+        ink(panel,'暂停探索',0,268,39,300);
+        const sound=action(panel,'Sound',132,76,214,268,()=>{
+            GameSfx.toggle();
+            soundText.string=GameSfx.enabled?'音效 开':'音效 关';
+            if(GameSfx.enabled)GameSfx.loot();
+        });
+        drawBox(sound,'#34223b',245,'#ad865b',2,19);
+        const soundText=ink(sound,GameSfx.enabled?'音效 开':'音效 关',0,0,22,119,'#ffdc9b','sans');
+        const depth=this.getDepthTier(this._currentRoomDepth);
+        const tier=depth.tier>1?' · '+depth.tag.replace(/^[🔥💎]/u,''):'';
+        ink(panel,this._chapter.name+' · '+this._currentRoomName+tier,0,202,23,562,'#dbc5ad','sans');
+        // 先脱离弹窗层，切换地图或背包不恢复战斗。
+        const open=(id:string,title:string,hint:string,x:number,show:()=>void)=>{
+            const link=action(panel,id,252,196,x,59,()=>{
+                modal.removeFromParent();
+                modal.destroy();
+                show();
+            });
+            drawBox(link,'#32233c',247,'#ab825b',2,15);
+            crest(link,id,86,0,43);
+            ink(link,title,0,-21,27,228);
+            ink(link,hint,0,-63,20,238,'#f1c686','sans');
         };
-        createButton('▶ 继续探索', panel, 460, 64, 0, 76, () => {
+        open('compass','地牢地图','查看路线与传送',-135,()=>this.openDungeonMapModal());
+        open('safe','探险背包','估值 '+this._bag.getTotalValue().toLocaleString()+' 金',135,()=>this.openBagModal());
+        const back=action(panel,'ResumePause',482,94,0,-112,()=>{modal.destroy();this._paused=false});
+        enamel(back,482,94,true);
+        ink(back,'继续探索',0,0,32,402);
+        createButton('放弃本局',panel,298,71,0,-227,()=>{
             modal.destroy();
-            this._paused = false;
-        }, '#b45309', '#fbbf24', '#ffffff', 23);
-        createButton('🗺️ 地牢全图与传送石碑', panel, 460, 64, 0, -4, () => {
-            detachPause();
-            this.openDungeonMapModal();
-        }, '#0e4a5c', '#38bdf8', '#e0f2fe', 21);
-        createButton(`🎒 打开网格背包 (💰 ${this._bag.getTotalValue().toLocaleString()})`, panel, 460, 64, 0, -84, () => {
-            detachPause();
-            this.openBagModal();
-        }, '#065f46', '#34d399', '#ecfdf5', 21);
-        createButton(`放弃本局 · 魔匣保留 ${safeCnt} 件，试炼不计`, panel, 460, 64, 0, -164, () => {
-            modal.destroy();
-            this.finishBattle(false, '主动放弃探索');
-        }, '#7f1d1d', '#f43f5e', '#fecdd3', 20);
+            this.finishBattle(false,'主动放弃探索');
+        },'#3b1c2f','#9d5b61','#ffc4b8',24);
+        const safe=this._bag.items.filter(i=>i.inSafeBox).length;
+        ink(panel,'放弃不计试炼 · 魔匣保留 '+safe+' 件，遗失 '+(this._bag.items.length-safe)+' 件',0,-299,22,568,'#e3c7bc','sans');
     }
 
     private canPickUpFromBag(gl: GroundLootEntity): boolean {
@@ -1591,6 +1801,7 @@ export class BattleController extends Component {
             () => {
                 this._paused = false;
                 this._invulnTimer = Math.max(this._invulnTimer, 0.85);
+                this._fullBagToastCd = 0;
                 this.refreshHud();
             },
             (inst, wid) => this.executeInMatchFusion(inst, wid),
@@ -1619,6 +1830,7 @@ export class BattleController extends Component {
             },
             this._chapter.conquestGoldGoal,
             this._bonusGold,
+            !!this._forestArt,
         );
     }
 
@@ -1627,6 +1839,7 @@ export class BattleController extends Component {
         // 一键入匣可能重排并重建物品对象，以 UID 读取最终保护位置。
         const inst = this._bag.items.find(item => item.uid === picked.uid);
         if (!inst) return false;
+        GameSfx.bigRed();
         const cfg = getLootById(inst.lootId);
         const eqIds = this._weapons.map(w => w.id);
         let matchWid: string | null = null;
@@ -1657,7 +1870,7 @@ export class BattleController extends Component {
                     this._paused = false;
                     this._onToast(hint);
                 },
-                limit,
+                limit, !!this._forestArt,
             );
             return true;
         }
@@ -1715,13 +1928,13 @@ export class BattleController extends Component {
         if (cid === 'item_heal') { this._hp = Math.min(this._maxHp, this._hp + this._maxHp * 0.4); this._onToast('🧪 精灵甘露：生命恢复 40%！'); }
         else if (cid === 'item_smoke') { this._stealthTimer = 5.0; this._onToast('💨 暗影隐雾：5秒隐身加速，免疫监控魔眼！'); }
         else if (cid === 'item_ward' || cid === 'item_torch') {
-            this._manaDust += 120;
+            this._manaDust += 120; GameSfx.wardCast();
             const nw = this.findNearWard(160);
             if (nw && !nw.sealed) { nw.shattered = false; nw.hp = nw.maxHp; }
             this._onToast('🔮 结界圣石：奥术魔尘 +120 并注满附近符文结界！');
         } else if (cid === 'item_escape') {
-            this._escapeScrollTimer = 2.5;
-            this._onToast('📜 归途卷轴吟唱中（2.5秒后星门直达学院）...');
+            this._escapeScrollTimer = SCROLL_SECONDS;
+            this._onToast('归途卷轴 · 存活 2.5 秒后撤离');
         }
         this.refreshHud();
     }
@@ -1735,7 +1948,11 @@ export class BattleController extends Component {
             else this.stepBattle(Math.min(0.05, dt));
         }
         this.renderBiomeWorld();
-        this.drawDungeonMapToGfx(this._minimapGfx, 170, 96, false);
+        // 只对 HUD 缩略图限频，打开地图时仍即时重绘。
+        if (!this._forestArt || this._timeAcc>=this._nextMapPaint) {
+            this.drawDungeonMapToGfx(this._minimapGfx, 170, 96, false);
+            this._nextMapPaint=this._timeAcc+1/15;
+        }
     }
 
     private getBigRedCarryState() {
@@ -1746,12 +1963,12 @@ export class BattleController extends Component {
             if (!c.isBigRed || seen[c.id]) continue;
             seen[c.id] = true;
             st.count += 1;
-            if (c.id === 'red_tree_heart') { st.regen += 8; st.spdMult *= 0.95; st.labels.push('树心+8回血/-5%速'); }
-            else if (c.id === 'red_dragon_egg') { st.monSpdAdd += 0.12; st.luckAdd += 0.2; st.labels.push('龙蛋+20%红运/怪狂暴'); }
-            else if (c.id === 'red_forbidden_tome' || c.id === 'red_abyss_crown' || c.id === 'red_dracula_grail') { st.monSpdAdd += 0.1; st.xpMult += 0.25; st.labels.push('魔语+25%经验/引怪'); }
-            else if (c.id === 'red_philosopher_stone' || c.id === 'red_dwarf_heart' || c.id === 'red_genesis_core' || c.id === 'red_night_sovereign_seal') { st.killGold += Math.round(60 * this._chapter.id); st.labels.push('圣辉击杀掉金'); }
+            if (c.id === 'red_tree_heart') { st.regen += 8; st.spdMult *= 0.95; st.labels.push('树心 +8血/秒 移速-5%'); }
+            else if (c.id === 'red_dragon_egg') { st.monSpdAdd += 0.12; st.luckAdd += 0.2; st.labels.push('龙蛋 开箱增运/怪加速'); }
+            else if (c.id === 'red_forbidden_tome' || c.id === 'red_abyss_crown' || c.id === 'red_dracula_grail') { st.monSpdAdd += 0.1; st.xpMult += 0.25; st.labels.push('经验+25%/怪加速'); }
+            else if (c.id === 'red_philosopher_stone' || c.id === 'red_dwarf_heart' || c.id === 'red_genesis_core' || c.id === 'red_night_sovereign_seal') { st.killGold += Math.round(60 * this._chapter.id); st.labels.push('击杀加金'); }
             else if (c.id === 'red_tide_tear' || c.id === 'red_seraph_wing' || c.id === 'red_frost_crystal') { st.dmgMult *= 0.86; st.labels.push('神佑减伤14%'); }
-            else if (c.id === 'red_fallen_halo') { st.monSpdAdd += 0.12; st.luckAdd += 0.18; st.labels.push('圣环+18%红运/精英追猎'); }
+            else if (c.id === 'red_fallen_halo') { st.monSpdAdd += 0.12; st.luckAdd += 0.18; st.labels.push('圣环 开箱增运/怪加速'); }
             else if (c.id === 'red_chrono_astrolabe') { st.spdMult *= 1.10; st.labels.push('星盘+10%速'); }
         }
         return st;
@@ -1784,7 +2001,7 @@ export class BattleController extends Component {
         if (this._gateCharged) return;
         this._gateCharged = true;
         this.spawnFloatingText(this._px, this._py - 88, '🌌 归途星门已唤醒!', '#34d399');
-        this._onToast(`🌌 归途星门充能完毕（${reason}）！全部 3 处撤离点已开放！`);
+        this._onToast(`${reason} · 星门已唤醒`);
     }
 
     private awakenChapterBoss(reason: string): void {
@@ -1793,7 +2010,7 @@ export class BattleController extends Component {
         this._bossRoom.visited = true;
         this.spawnEnemyAt('boss', this._bossRoom.cx, this._bossRoom.floorY);
         this._shakeTimer = 0.35;
-        this._onToast(`👹 ${reason}！顶域 Boss【${this._chapter.bossName}】已在【${this._bossRoom.name}】苏醒！`);
+        this._onToast(`${reason} · 领主现身${this._bossRoom.name}`);
     }
 
     private spawnArenaWave(rm: BiomeRoom, waveIdx: number): void {
@@ -1840,6 +2057,7 @@ export class BattleController extends Component {
     }
 
     private stepBattle(dt: number): void {
+        if (this._forestArt) this._forestArt.clock+=dt;
         this._remainSec -= dt;
         this._orbitAngle += dt * 4.2;
         if (this._invulnTimer > 0) this._invulnTimer -= dt;
@@ -1889,7 +2107,7 @@ export class BattleController extends Component {
         if (this._escapeScrollTimer > 0) {
             this._escapeScrollTimer -= dt;
             if (this._escapeScrollTimer <= 0) {
-                this.finishBattle(true, '使用【归途卷轴】召唤星门安全撤离！');
+                this.finishBattle(true, '归途卷轴 · 安全撤离');
                 return;
             }
         }
@@ -1986,6 +2204,7 @@ export class BattleController extends Component {
         pEnt.vy = this._dashTimer > 0 ? 0 : Math.min(720, pEnt.vy + effGrav * dt);
         const ignorePlat = this._dropTimer > 0 || !!this._keysPressed[KeyCode.KEY_S] || !!this._keysPressed[KeyCode.ARROW_DOWN];
         this.moveEntityY(pEnt, pEnt.vy * dt, 13, 48, ignorePlat);
+        if (!this._onGround && pEnt.onGround && this._vy>150) this._forestArt?.burst(pEnt.x,pEnt.y,'#e3c38e',19);
         this._px = pEnt.x; this._py = pEnt.y; this._vy = pEnt.vy; this._onGround = pEnt.onGround;
         if (this._arenaTrial) {
             const trRm = this._rooms[this._arenaTrial.roomId];
@@ -2018,10 +2237,7 @@ export class BattleController extends Component {
         }
         for (const r of this._runes) {
             if (!r.active && Math.hypot(r.x - this._px, r.y - this._py) < 62) {
-                r.active = true;
-                this._wildRunesLit += 1;
-                this._onToast(`🔷 已激活传送石碑【${r.name}】(${this._wildRunesLit}/2 充能)！`);
-                if (this._wildRunesLit >= 2 && !this._gateCharged) this.awakenExtractGates('点亮2座野外传送石碑');
+                this.activateRune(r);
             }
         }
 
@@ -2054,7 +2270,7 @@ export class BattleController extends Component {
                 this.spawnFloatingText(gx, gy - 118, '🔥 伏击第2波·精英现身!', '#fb923c');
             } else if (waveIdx === 3) {
                 spawnNear(this._chapter.id >= 2 ? 'hunter' : 'elite', -160); spawnNear('variant', 160); spawnNear('normal', 110);
-                this.spawnFloatingText(gx, gy - 118, '🔴 最终截杀·守住最后3秒!', '#ff3352');
+                this.spawnFloatingText(gx, gy - 118, '🔴 最终截杀·守住星门!', '#ff3352');
             }
             this._shakeTimer = 0.22;
         };
@@ -2077,7 +2293,7 @@ export class BattleController extends Component {
             this._extractProgress = 0.05;
             this._shakeTimer = 0.42;
             this._slashes.push({ x: gate.x, y: gate.y - 36, radius: 140, dir: 1, full: true, colorHex: '#ff3352', life: 0.5, maxLife: 0.5 });
-            this._onToast(`🚨 携红引爆星门共鸣！死守【${gate.name}】${effDur.toFixed(1)} 秒抵御深渊伏击！`);
+            this._onToast(`携红伏击 · 在${gate.name}守住红圈 ${effDur.toFixed(1)} 秒`);
         };
 
         // 若已触发一处星门后改去其他任意撤离点，立刻解除原星门锁定并无缝切换至当前星门！
@@ -2115,7 +2331,7 @@ export class BattleController extends Component {
                     const prevName = this._ambush.gateName;
                     this._ambush.active = false;
                     this._ambush.gateIdx = -1;
-                    this._onToast(`🌌 已脱离【${prevName}】撤离防区，全图任意星门均可重新撤离！`);
+                    this._onToast(`已离开${prevName} · 可前往其他星门`);
                 }
             }
         } else {
@@ -2123,7 +2339,7 @@ export class BattleController extends Component {
                 this._extractProgress = 0;
                 if (this._gateHintCd <= 0) {
                     this._gateHintCd = 3.2;
-                    this._onToast(`🔒 归途星门充能休眠中！点亮 2 座野外石碑 (${this._wildRunesLit}/2)、斩杀 1 只精英或进第 2 波即可唤醒！`);
+                    this._onToast(`唤醒星门 · 野外石碑 ${this._wildRunesLit}/2、击败精英或坚持到第 2 波`);
                 }
             } else if (nearGate && this._bag.items.length > 0) {
                 if (carry.count > 0 && this._ambush.clearedGateIdxs.indexOf(gateIdx) === -1) {
@@ -2132,7 +2348,7 @@ export class BattleController extends Component {
                     const need = this._chapter.extractSec / this._extractSpeedMult;
                     this._extractProgress += dt;
                     if (this._extractProgress >= need) {
-                        this.finishBattle(true, `成功激活【${nearGate.name}·归途星门】，携暗黑秘宝返回魔法学院！`);
+                        this.finishBattle(true, `${nearGate.name} · 星门撤离`);
                         return;
                     }
                 }
@@ -2165,7 +2381,7 @@ export class BattleController extends Component {
                 if (this._stealthTimer <= 0 && tr.alertCd <= 0 && this._py <= tr.y + 12 && this._py >= tr.ceilY) {
                     const beamX = tr.x + Math.sin(tr.angle) * 95;
                     if (Math.abs(this._px - beamX) < 34) {
-                        tr.alertCd = 7.5;
+                        tr.alertCd = 7.5; GameSfx.trapWarn();
                         this._onToast('👁️ 被【奥术监控魔眼】发现！招来秘境守卫！');
                         this.spawnEnemyAt('normal', tr.x + (this._px > tr.x ? -120 : 120), tr.y);
                     }
@@ -2201,7 +2417,7 @@ export class BattleController extends Component {
                 if (tr.state === 'idle') {
                     const pStep = Math.abs(this._px - tr.x) < 28 && Math.abs(this._py - tr.y) < 18;
                     const eStep = this._enemies.some(e => Math.abs(e.x - tr.x) < 26 && Math.abs(e.y - tr.y) < 18);
-                    if (pStep || eStep) { tr.state = 'arming'; tr.timer = 0.55; }
+                    if (pStep || eStep) { tr.state = 'arming'; tr.timer = 0.55; GameSfx.trapWarn(); }
                 } else if (tr.state === 'arming') {
                     tr.timer -= dt;
                     if (tr.timer <= 0) {
@@ -2302,7 +2518,7 @@ export class BattleController extends Component {
             if (!best) continue;
 
             rw.timer = rw.cfg.cooldown;
-            rw.attackCounter += 1;
+            rw.attackCounter += 1; GameSfx.shoot();
             this._swingAnim = 0.22;
             const dx = best.x - this._px;
             const dy = (best.y - 24) - (this._py - 26);
@@ -2310,6 +2526,7 @@ export class BattleController extends Component {
             const ux = dx / dist2;
             const uy = dy / dist2;
             const shootDir = dx >= 0 ? 1 : -1;
+            if (rw===this._weapons[0]) this._forestArt?.attack(shootDir);
             this._faceDir = shootDir;
             const eclipseBoost = this._biomeEventKind === 'blood_eclipse' ? 1.25 : 1;
             const dmg = rw.cfg.baseDamage * rw.damageMult * (this._curseBuffTimer > 0 ? 1.22 : 1) * eclipseBoost * globalDmgMult;
@@ -2347,7 +2564,10 @@ export class BattleController extends Component {
                 }
                 if (hitN > 0 && (rw.vampPerHit > 0 || rw.cfg.attackType === 'whip_arc')) {
                     const synVamp = rw.cfg.attackType === 'whip_arc' && this.hasSynergy('syn_blood_legion') ? 1.5 : 1.0;
+                    const before = this._hp;
                     this._hp = Math.min(this._maxHp, this._hp + Math.round((rw.vampPerHit + (rw.isMythicAwakened ? 12 : 3)) * Math.min(3, hitN) * synVamp));
+                    const healed = Math.round(this._hp - before);
+                    if (healed > 0) this.spawnFloatingText(this._px, this._py - 72, '吸血 +' + healed, '#86efac');
                 }
                 if (rw.id === 'sword_dragon' && hitN > 0 && this.hasSynergy('syn_magma_storm')) {
                     const nearPool = this._projectiles.find(pp => pp.isPool && Math.hypot(pp.x - this._px, pp.y - this._py) < rng + pp.radius + 40);
@@ -2595,7 +2815,7 @@ export class BattleController extends Component {
             const dw = this._wards.find(w => !w.sealed && (w.shattered || w.hp < w.maxHp * 0.7) && Math.hypot(w.x - al.x, w.y - al.y) < 130);
             if (dw) {
                 al.wardCd = 10; dw.shattered = false; dw.hp = Math.min(dw.maxHp, dw.hp + Math.round(90 * this._wardMult));
-                this.spawnFloatingText(dw.x, dw.y - 84, '👥队友注魔!', '#38bdf8');
+                this.spawnFloatingText(dw.x, dw.y - 84, '猎手注魔', '#38bdf8');
             }
         }
     }
@@ -2680,7 +2900,7 @@ export class BattleController extends Component {
                                 this.spawnEnemyAt('variant', e.x + (s === 0 ? -90 : 90), e.y);
                             }
                             this._slashes.push({ x: e.x, y: e.y - 30, radius: 150, dir: 1, full: true, colorHex: '#c084fc', life: 0.4, maxLife: 0.4 });
-                            this._onToast(`🔥 【${e.name}】召唤了本章专属魔仆助战！`);
+                            this._onToast(canAdd ? `魔仆现身 × ${canAdd}` : '召唤结束 · 未出现新的魔仆');
                         } else {
                             const rad = isP2 ? 305 : 275;
                             this._shakeTimer = 0.35;
@@ -2697,7 +2917,7 @@ export class BattleController extends Component {
                         const isP2 = e.phase >= 2;
                         if (isP2 && e.summonCount < 2 && this._enemies.length < wv.maxMob - 1 && Math.random() < 0.32) {
                             e.castKind = 'summon';
-                            e.castTimer = 0.85;
+                            e.castTimer = 0.85; GameSfx.trapWarn();
                             this.spawnFloatingText(e.x, e.y - 108, '👹深渊召仆!', '#e879f9');
                         } else if (dist >= 180 && dist <= 480 && Math.random() < (isP2 ? 0.42 : 0.32)) {
                             e.castKind = 'lunge';
@@ -2767,7 +2987,7 @@ export class BattleController extends Component {
                 } else {
                     e.skillCd -= dt;
                     if (e.variantId === 'soul_bomber' && dist < 82) {
-                        e.castKind = 'explode'; e.castTimer = 0.78;
+                        e.castKind = 'explode'; e.castTimer = 0.78; GameSfx.trapWarn();
                         this.spawnFloatingText(e.x, e.y - 64, '💀冥火自爆!', '#34d399');
                         continue;
                     } else if (e.skillCd <= 0 && dist < 360) {
@@ -2777,15 +2997,15 @@ export class BattleController extends Component {
                             this._enemyProjs.push({ x: e.x, y: e.y - 24, vx: Math.cos(ang) * 220, vy: Math.sin(ang) * 220, damage: Math.round(e.damage * 0.85), radius: 7, life: 2.2, colorHex: '#4ade80', srcName: e.name, slowSec: 1.8 });
                         } else if (e.variantId === 'blink_mage' || e.variantId === 'void_weaver' || e.variantId === 'chrono_acolyte') {
                             e.skillCd = e.variantId === 'chrono_acolyte' ? 3.4 : e.variantId === 'void_weaver' ? 3.6 : 4.2;
-                            e.castKind = 'blink'; e.castTimer = 0.52;
+                            e.castKind = 'blink'; e.castTimer = 0.52; GameSfx.trapWarn();
                             this.spawnFloatingText(e.x, e.y - 64, e.variantId === 'chrono_acolyte' ? '⏳时空跃迁!' : e.variantId === 'void_weaver' ? '👁️虚空跃迁!' : '🔮奥术闪现!', e.colorHex);
                             continue;
                         } else if (e.variantId === 'frost_wraith') {
-                            e.skillCd = 3.5; e.castKind = 'frost_nova'; e.castTimer = 0.48;
+                            e.skillCd = 3.5; e.castKind = 'frost_nova'; e.castTimer = 0.48; GameSfx.trapWarn();
                             this.spawnFloatingText(e.x, e.y - 64, '❄️冰霜新星!', '#38bdf8');
                             continue;
                         } else if (e.variantId === 'fallen_templar') {
-                            e.skillCd = 4.0; e.castKind = 'holy_wave'; e.castTimer = 0.50;
+                            e.skillCd = 4.0; e.castKind = 'holy_wave'; e.castTimer = 0.50; GameSfx.trapWarn();
                             this.spawnFloatingText(e.x, e.y - 64, '⚔️审判剑气!', '#facc15');
                             continue;
                         } else if (e.variantId === 'tide_priest') {
@@ -2801,7 +3021,7 @@ export class BattleController extends Component {
                             if (healed > 0) this.spawnFloatingText(e.x, e.y - 64, '🌊潮汐治愈!', '#38bdf8');
                         } else if (e.variantId === 'lava_drake' || e.variantId === 'night_lord_guard') {
                             e.skillCd = e.variantId === 'night_lord_guard' ? 3.3 : 3.8;
-                            e.castKind = 'breath'; e.castTimer = 0.48;
+                            e.castKind = 'breath'; e.castTimer = 0.48; GameSfx.trapWarn();
                             this.spawnFloatingText(e.x, e.y - 64, e.variantId === 'night_lord_guard' ? '👑猩红三连斩!' : '🔥龙炎喷吐!', e.colorHex);
                             continue;
                         }
@@ -2819,8 +3039,8 @@ export class BattleController extends Component {
                     const hit = this.moveEntityX(e, (dx / dd) * moveSpd * dt, e.size * 0.7, 44, true);
                     if (hit && typeof hit === 'object') {
                         if (e.hitWardCd <= 0) {
-                            e.hitWardCd = 0.85; hit.hp -= e.wardDamage; hit.hitFlash = 0.18;
-                            this.damageEnemy(e, this._wardThorns, this._chapter.accentHex);
+                            e.hitWardCd = 0.85; hit.hp -= e.wardDamage; hit.hitFlash = 0.18; GameSfx.wardHit();
+                            this.damageEnemy(e, this._wardThorns, this._chapter.wardHex);
                             if (hit.hp <= 0) { hit.hp = 0; hit.shattered = true; this._onToast('⚡ 一道符文结界崩碎了！'); }
                         }
                     } else {
@@ -2832,8 +3052,8 @@ export class BattleController extends Component {
                     const hit = Math.abs(dx) > e.size + 10 ? this.moveEntityX(e, dirToP * moveSpd * dt, e.size * 0.7, 44, true) : null;
                     if (hit && typeof hit === 'object') {
                         if (e.hitWardCd <= 0) {
-                            e.hitWardCd = 0.85; hit.hp -= e.wardDamage; hit.hitFlash = 0.18;
-                            this.damageEnemy(e, this._wardThorns, this._chapter.accentHex);
+                            e.hitWardCd = 0.85; hit.hp -= e.wardDamage; hit.hitFlash = 0.18; GameSfx.wardHit();
+                            this.damageEnemy(e, this._wardThorns, this._chapter.wardHex);
                             if (hit.hp <= 0) { hit.hp = 0; hit.shattered = true; this._onToast('⚡ 一道符文结界崩碎了！'); }
                         }
                     } else if ((hit === 'wall' || dy < -52) && e.onGround && e.jumpCd <= 0) {
@@ -2847,6 +3067,9 @@ export class BattleController extends Component {
                     const prevInv = this._invulnTimer;
                     this.damagePlayer(e.damage, e.name);
                     if (prevInv <= 0 && !this._ended) {
+                        if (this._chapter.id>1 && (e.kind==='normal'||e.kind==='elite'||e.variantId==='blood_bat')) {
+                            this._forestArt?.burst(this._px,this._py-22,e.kind==='elite'?'#ffba56':'#ff6090',e.kind==='elite'?32:22);
+                        }
                         if (e.variantId === 'blood_bat' || e.variantId === 'night_lord_guard') {
                             e.hp = Math.min(e.maxHp, e.hp + e.maxHp * (e.variantId === 'night_lord_guard' ? 0.25 : 0.20));
                             this.spawnFloatingText(e.x, e.y - 54, '🩸嗜血回血!', '#fb7185');
@@ -2890,7 +3113,9 @@ export class BattleController extends Component {
                     if (pr.sprNode && pr.sprNode.isValid) pr.sprNode.active = false;
                     if (this._bloodlineKey === 'chest_speed') {
                         this._blShadowHaste = 2.5; this._dashCd = 0;
-                        this.spawnFloatingText(this._px, this._py - 68, '💨影步疾风·翻滚刷新!', '#d8b4fe');
+                        const plunder = this._blCards['blc_shadow_2'];
+                        if (plunder) this._manaDust += 25;
+                        this.spawnFloatingText(this._px, this._py - 68, plunder ? '影步疾风 · +25魔尘' : '💨影步疾风·翻滚刷新!', '#d8b4fe');
                     }
                     if (SaveManager.inst.data.onboardingStep === 1 && pr.kind === 'golden_reliquary') {
                         const ob = SaveManager.inst.advanceOnboarding(2);
@@ -2902,7 +3127,7 @@ export class BattleController extends Component {
                         this.triggerLevelUpChoice();
                     } else if (pr.kind === 'runestone_pedestal') {
                         this._runestones += 1;
-                        this._onToast('💠 拾取【秘境符石】x1！可击碎古神血印封印！');
+                        this._onToast('秘境符石 +1 · 可用于解封密藏');
                     } else if (pr.kind === 'cursed_reliquary') {
                         const carry = this.getBigRedCarryState();
                         const reqKills = this._chapter.id <= 2 ? 5 : this._chapter.id <= 5 ? 7 : 9;
@@ -2966,10 +3191,11 @@ export class BattleController extends Component {
                     if (gl.sprNode && gl.sprNode.isValid) gl.sprNode.destroy();
                     this._groundLoots.splice(i, 1);
                     this.spawnFloatingText(this._px, this._py - 64, `+${cfg.name}`, RARITY_COLORS[cfg.rarity]);
-                    if (cfg.isBigRed) this.onPickupBigRed(added);
+                    if (cfg.isBigRed) this.onPickupBigRed(added); else GameSfx.loot();
                 } else if (this._fullBagToastCd <= 0) {
                     this._fullBagToastCd = 2.8;
-                    this._onToast('🎒 背包已满！按 B 打开背包，直接拖入地面战利品替换！');
+                    if (!this._forestArt) this._onToast('🎒 背包已满！按 B 打开背包，直接拖入地面战利品替换！');
+                    else if (!this._bagFullHint) this._onToast('背包空间不足 · 打开背包可用高价替换');
                 }
             }
         }
@@ -3031,7 +3257,7 @@ export class BattleController extends Component {
     }
 
     private damagePlayer(dmg: number, source: string): void {
-        if (this._invulnTimer > 0) return;
+        if (this._ended || this._invulnTimer > 0) return;
         const bl = BLOODLINES.find(b => b.id === SaveManager.inst.data.selectedBloodlineId);
         const carry = this.getBigRedCarryState();
         const isCursed = this._curseKillsLeft > 0;
@@ -3057,7 +3283,8 @@ export class BattleController extends Component {
             return;
         }
         const taken = isCursed ? this._maxHp * 9 : dmg * carry.dmgMult * (this._extractProgress > 0 && bl && bl.bonusKey === 'extract_shield' ? 0.70 : 1);
-        this._hp -= taken;
+        this._forestArt?.hurt();
+        this._hp -= taken; GameSfx.hit();
         this._invulnTimer = 0.48;
         this._shakeTimer = isCursed ? 0.42 : 0.18;
         this.spawnFloatingText(this._px, this._py - 60, isCursed ? '☠️血咒致命!' : `-${Math.round(taken)}`, '#ff4d6d');
@@ -3070,7 +3297,7 @@ export class BattleController extends Component {
             for (const e of this._enemies) {
                 if (Math.hypot(e.x - this._px, e.y - this._py) < 190) e.x += (e.x >= this._px ? 1 : -1) * 90;
             }
-            this._onToast(isCursed ? '👥 队友【银月猎手】拼死驱散血咒并拉起你！' : '👥 队友【银月猎手】极限拉起！回复 50% 生命并震退四周魔怪！');
+            this._onToast(isCursed ? '银月猎手 · 拼死驱散血咒并拉起你！' : '银月猎手 · 极限拉起！回复 50% 生命并震退四周魔怪！');
             return;
         }
         if (this._hp <= 0 && this._weapons.some(w => w.id === 'shield_holy' && w.isMythicAwakened) && !this._shieldReviveUsed) {
@@ -3082,11 +3309,13 @@ export class BattleController extends Component {
     }
 
     private damageEnemy(e: EnemyEntity, dmg: number, colHex: string, srcTag = '', srcX?: number): void {
-        if (e.phaseTransTimer > 0) return;
+        // 范围攻击的快照中可能仍有刚被连锁爆发击杀的目标。
+        if (this._ended || e.hp <= 0 || e.phaseTransTimer > 0) return;
         let finalDmg = dmg;
         // 黑铁盾卫 / 堕落审判骑士正面格挡减伤
         if ((e.variantId === 'iron_guard' || e.variantId === 'fallen_templar') && srcX !== undefined && (srcX - e.x) * e.faceDir > 0) {
             finalDmg *= e.variantId === 'fallen_templar' ? 0.55 : 0.45;
+            this._forestArt?.guardFlash(e);
             if (Math.random() < 0.45) this.spawnFloatingText(e.x, e.y - 68, e.variantId === 'fallen_templar' ? '⚔️圣盾减伤!' : '🛡️格挡!', '#fbbf24');
         }
         // Boss 破防虚弱期受到 1.45× 易伤！
@@ -3109,6 +3338,8 @@ export class BattleController extends Component {
             }
         }
 
+        // 电弧击杀引发的升级震爆可能已经结算当前目标。
+        if (e.hp <= 0) return;
         // Boss P2 魔能护盾吸收与击破虚弱晕眩
         if (e.shield > 0) {
             e.shield -= finalDmg;
@@ -3127,7 +3358,8 @@ export class BattleController extends Component {
             return;
         }
 
-        e.hp -= finalDmg;
+        this._forestArt?.burst(e.x,e.y-26,colHex,finalDmg>=e.hp?54:isCritHit?32:18);
+        e.hp -= finalDmg; GameSfx.hit();
         e.hitFlash = 0.12;
         if (Math.random() < 0.55 || isCritHit) this.spawnFloatingText(e.x, e.y - 54, `${isCritHit ? '💥' : ''}${Math.round(finalDmg)}${e.stunTimer > 0 || isCritHit ? '!' : ''}`, isCritHit || e.stunTimer > 0 ? '#fde047' : colHex);
 
@@ -3144,7 +3376,7 @@ export class BattleController extends Component {
             this._shakeTimer = 0.48;
             this._slashes.push({ x: e.x, y: e.y - 36, radius: 240, dir: 1, full: true, colorHex: '#ff2a4b', life: 0.55, maxLife: 0.55 });
             this.spawnFloatingText(e.x, e.y - 110, '🔥 P2狂暴 · 厚盾展开!', '#ff3b4e');
-            this._onToast(`🔥 【${e.name}】血量跌破 55%！进入 P2 狂暴形态并展开强力魔能护盾！`);
+            this._onToast(`${e.name}进入狂暴 · 击破护盾可使其虚弱`);
             return;
         }
 
@@ -3232,12 +3464,17 @@ export class BattleController extends Component {
                 this._xp -= this._xpNeed; this._level += 1; this._xpNeed = Math.round(this._xpNeed * 1.36 + 35);
                 if (this._bloodlineKey === 'exp') {
                     const heal = Math.round(this._maxHp * 0.15);
+                    const recovered = Math.round(Math.min(heal, this._maxHp - this._hp));
                     this._hp = Math.min(this._maxHp, this._hp + heal);
+                    const main = this._weapons[0];
+                    const burst = Math.round((main ? main.cfg.baseDamage * main.damageMult : 50) * (this._blCards['blc_arcane_2'] ? 1.5 : 0.75));
                     this._slashes.push({ x: this._px, y: this._py - 28, radius: 165, dir: 1, full: true, colorHex: '#60a5fa', life: 0.42, maxLife: 0.42 });
-                    for (const en of this._enemies) {
-                        if (Math.hypot(en.x - this._px, en.y - this._py) < 165) this.moveEntityX(en, (en.x >= this._px ? 1 : -1) * 65, en.size * 0.7, 44, true);
+                    for (const en of [...this._enemies]) {
+                        if (en.hp <= 0 || Math.hypot(en.x - this._px, en.y - this._py) >= 165) continue;
+                        this.damageEnemy(en, burst, '#60a5fa', 'arcane_lv', this._px);
+                        if (en.hp > 0) this.moveEntityX(en, (en.x >= this._px ? 1 : -1) * 65, en.size * 0.7, 44, true);
                     }
-                    this.spawnFloatingText(this._px, this._py - 84, `✨奥术涌流 +${heal}血!`, '#93c5fd');
+                    this.spawnFloatingText(this._px, this._py - 84, recovered > 0 ? `✨奥术涌流 +${recovered}血` : '奥术涌流', '#93c5fd');
                 }
                 this.triggerLevelUpChoice();
             }
@@ -3245,7 +3482,7 @@ export class BattleController extends Component {
                 this._hp = Math.min(this._maxHp, this._hp + this._maxHp * 0.18);
             }
             if (e.kind === 'boss') {
-                this._bossKilled = true;
+                this._bossKilled = true; GameSfx.bigRed();
                 const bossRedRate = (0.14 + this._chapter.id * 0.018) * (this._isNightmare ? 1.38 : 1) * (this._isCoopPreview ? 1.15 : 1) * (1 + this._codexRedRatePct);
                 if (Math.random() < bossRedRate) {
                     this._onToast(`领主掉落本章大红，成功撤离才计入试炼`);
@@ -3258,7 +3495,7 @@ export class BattleController extends Component {
                 this.dropLoot(e.x + 34, e.y, 'loot_unid_chest');
             } else if (e.kind === 'hunter') {
                 this._runestones += 1;
-                this._onToast('💥 击杀【堕落猎人】！缴获秘境符石与本章珍宝！');
+                this._onToast('击败堕落猎人 · 获得秘境符石与珍宝');
                 const hunterRedRate = (0.045 + this._chapter.id * 0.008) * (this._isNightmare ? 1.4 : 1) * (this._isCoopPreview ? 1.15 : 1) * (1 + this._codexRedRatePct);
                 this.dropLoot(e.x - 16, e.y, getChapterLootByRarity(this._chapter.id, 'gold'));
                 this.dropLoot(e.x + 16, e.y, Math.random() < hunterRedRate ? this.pickChapterBigRed() : 'loot_unid_chest');
@@ -3270,6 +3507,7 @@ export class BattleController extends Component {
                 }
                 const eliteRedRate = (0.014 + this._chapter.id * 0.003 + this._greedLuckBonus * 0.012) * (this._isNightmare ? 1.4 : 1) * (this._isCoopPreview ? 1.15 : 1) * (1 + this._codexRedRatePct);
                 this.dropLoot(e.x, e.y, Math.random() < eliteRedRate ? this.pickChapterBigRed() : getChapterLootByRarity(this._chapter.id, 'purple'));
+                if (this._blCards['blc_alch_2']) this.dropLoot(e.x - 18, e.y, this.rollRegularLoot(true, false));
                 if (Math.random() < 0.22) this.dropLoot(e.x + 20, e.y, 'loot_unid_chest');
             } else if (e.kind === 'variant') {
                 if (Math.random() < 0.32) this.dropLoot(e.x, e.y, this.rollRegularLoot(false, true));
@@ -3309,24 +3547,194 @@ export class BattleController extends Component {
         if (ty < DC_MAP_H - 1 && this.tileAt(tx, ty) !== 0) ly = ty * DC_TILE;
         const cfg = getLootById(lootId);
         let sprNode: Node | undefined;
-        if (cfg.isBigRed) sprNode = SpriteLoader.createSpriteNode(lootId, this._spriteLayer, 54, 54, -9999, -9999);
+        if (this._forestArt) {
+            const size=cfg.isBigRed?54:cfg.rarity==='gold'?46:36;
+            sprNode=chapterIcon(this._spriteLayer,lootId,size,-9999,-9999);
+        }
+        if (!sprNode && cfg.isBigRed) sprNode = SpriteLoader.createSpriteNode(lootId, this._spriteLayer, 54, 54, -9999, -9999);
         const entity: GroundLootEntity = {
             id: this._nextId++, x: Math.max(DC_TILE * 2 + 16, Math.min(DC_WORLD_W - DC_TILE * 2 - 16, x)), y: ly,
-            lootId, bobPhase: Math.random() * 6, noAuto, sprNode,
+            lootId, red: !!cfg.isBigRed, bobPhase: Math.random() * 6, noAuto, sprNode,
         };
         this._groundLoots.push(entity);
         return entity;
     }
 
     private spawnFloatingText(wx: number, wy: number, text: string, colorHex: string): void {
-        const lb = createLabel(text, this._hudRoot, 20, colorHex, 200, 32, 0, 0, 'center', true);
-        this._floats.push({ node: lb.node, wx, wy, life: 0.72 });
+        const forest=!!this._forestArt;
+        if (forest && /伏击第|最终截杀|P2狂暴|震荡波!跳跃|血月突袭!跳|魔能弹幕!|深渊召仆!/.test(text)) return;
+        const hurt=forest && /^-\d/.test(text);
+        const amount=forest && /^(💥)?\d/.test(text);
+        // 同帧且同色同值的邻近伤害只占用一个文本节点，保留命中次数和暴击。
+        const key=amount?colorHex+text:'';
+        if (key) {
+            const prev=this._floats.find(f=>f.life===.72 && f.burst?.key===key &&
+                Math.abs(f.wx-wx)<75 && Math.abs(f.wy-wy)<42);
+            if (prev?.burst) {
+                const burst=prev.burst;
+                burst.label.string=text.replace(/^💥/,'')+' ×'+(++burst.count);
+                prev.width=Math.min(238,Math.ceil(burst.label.string.length*13)+12);
+                return;
+            }
+        }
+        const caption=forest?text.replace(/^⚡完美闪避.*$/,'完美闪避')
+            .replace(/^🛡️-/,'盾 −').replace(/^[\u{1f300}-\u{1faff}\u2600-\u27bf\ufe0f]+ */u,''):text;
+        const size=forest?(hurt?22:amount?19:17):20;
+        const width=forest?Math.ceil([...caption].reduce((n,ch)=>n+(ch.charCodeAt(0)<128 ? .66 : 1.04),0)*size)+14:200;
+        const lb = createLabel(caption, this._worldLayer || this._hudRoot, size, hurt?'#ff837b':colorHex, width, 32, 0, 0, 'center', true);
+        if(forest) {
+            // 让 Cocos 按实际字形生成单行纹理。SHRINK 在 WebKit 上会把带描边的中文缩成小点。
+            lb.overflow=Label.Overflow.NONE;
+            lb.enableWrapText=false;
+            lb.enableOutline=true;
+            lb.outlineWidth=2;
+            lb.outlineColor=hexColor('#100c1a');
+        }
+        this._floats.push({node:lb.node,wx,wy,life:.72,width,burst:key?{key,count:1,label:lb}:undefined,priority:hurt?0:amount?2:1});
     }
 
     // ==================== 地形布局、视口裁剪与精灵同步 ====================
     private rebuildTerrain(): void {
-        const grid = this._chapter.id === 1 ? terrainMask(this._grid,this._rooms,this._crackedWalls) : this._grid;
-        this._terrain.setLayout(buildTerrain(grid,DC_TILE,this._chapter.id,this._chapter.accentHex));
+        const grid = terrainMask(this._grid,this._rooms,this._crackedWalls);
+        this._terrain.setLayout(buildTerrain(grid,DC_TILE,this._chapter.id,this._chapter.accentHex,this._rooms));
+    }
+
+    // 普通章节沿用石材图集。砖缝、玻璃与灯架只在房间首次可见时绘制一次。
+    private roomInterior(rm:BiomeRoom,w:number,h:number):Node {
+        const root=createUINode('Interior_'+rm.id,this._worldGfx.node,w,h);
+        const g=root.addComponent(Graphics);
+        g.lineWidth=1;
+        g.strokeColor=hexColor('#03020a',76);
+        for(let y=0;y<h;y+=32){
+            g.moveTo(0,-y);g.lineTo(w,-y);
+            for(let x=(y/32%2)*28;x<w;x+=56){g.moveTo(x,-y);g.lineTo(x,-Math.min(y+32,h))}
+        }
+        g.stroke();
+        const danger=rm.role==='vault'||rm.role==='boss'||rm.role==='arena';
+        const windows=Math.max(1,Math.floor(rm.tw/3));
+        const top=-Math.min(85,h*.38);
+        for(let i=0;i<windows;i++){
+            const x=(i+.5)*w/windows;
+            chapelWindow(root,x,top,this._chapter.id,this._chapter.accentHex,danger);
+        }
+        g.strokeColor=hexColor('#090712',224);
+        g.lineWidth=2;
+        const count=rm.tw>=16?3:1;
+        for(let i=0;i<count;i++){
+            const x=(i+.5)*w/count,y=-29;
+            wash(root,184,184,x,y,danger?'garnet':'lantern').name='Flame'+i;
+            g.moveTo(x,0);g.lineTo(x,y+7);g.stroke();
+            g.fillColor=hexColor('#170d16');
+            g.moveTo(x,y+12);g.lineTo(x+8,y+3);g.lineTo(x+5,y-8);
+            g.lineTo(x,y-12);g.lineTo(x-5,y-8);g.lineTo(x-8,y+3);g.close();g.fill();
+            g.fillColor=hexColor(danger?'#ff7993':'#ffb546');
+            g.ellipse(x,y,4,6);g.fill();
+            g.fillColor=hexColor('#ffe9ac');g.circle(x,y,2);g.fill();
+        }
+        this._interiors.set(rm.id,root);
+        return root;
+    }
+
+    // 机关共用原有战斗时钟。地面镶边标示触发宽度，亮芯只在判定期出现。
+    private drawTrap(fx:Graphics,tr:TrapEntity,x:number,y:number,top:number):void {
+        const time=this._forestArt?.clock || 0;
+        const pulse=.5+.5*Math.sin(time*8);
+        if(tr.kind==='watcher_eye'){
+            const beam=x+Math.sin(tr.angle)*95;
+            const alert=tr.alertCd>5, ready=tr.alertCd<=0;
+            const color=alert?'#ff7069':ready?'#d29aff':'#907caa';
+            // 检测取所在列，不随高度收窄。冷却时熄灭光柱。
+            if(ready){
+                fx.fillColor=hexColor(color,38);
+                fx.rect(beam-34,y,68,top-y);fx.fill();
+                fx.strokeColor=hexColor(color,126);fx.lineWidth=1.5;
+                for(const d of [-1,1]){
+                    fx.moveTo(beam+d*34,y);fx.lineTo(beam+d*34,top);
+                    fx.lineTo(x,top+5);fx.stroke();
+                }
+                fx.fillColor=hexColor('#e9cafa',176);fx.ellipse(beam,y+2,34,3);fx.fill();
+            }
+            fx.fillColor=hexColor('#1a0e2a',244);fx.ellipse(x,top,23,14);fx.fill();
+            fx.strokeColor=hexColor('#dfb775');fx.lineWidth=2;
+            fx.moveTo(x-24,top);fx.quadraticCurveTo(x,top+24,x+24,top);
+            fx.quadraticCurveTo(x,top-24,x-24,top);fx.stroke();
+            fx.fillColor=hexColor(color);fx.ellipse(x+tr.angle*8,top,7,ready||alert?9:2);fx.fill();
+            if(ready||alert){fx.fillColor=hexColor('#fff2de');fx.ellipse(x+tr.angle*8,top,2,6);fx.fill()}
+            return;
+        }
+        if(tr.kind==='void_vortex'){
+            const active=tr.phase>tr.cycle-2.2;
+            const r=active?155:30;
+            const a=time*(active?2.6:.6);
+            fx.fillColor=hexColor('#311539',200);fx.circle(x,y,active?30:17);fx.fill();
+            fx.strokeColor=hexColor('#e3aeff',active?217:113);fx.lineWidth=2;
+            fx.circle(x,y,active?30:17);fx.stroke();
+            for(let i=0;i<4;i++){
+                const angle=a+i*Math.PI/2;
+                fx.lineWidth=active?3:1.5;
+                fx.strokeColor=hexColor('#c992ff',active?159:122);
+                fx.arc(x,y,r,angle,angle+.73,false);fx.stroke();
+                if(active){
+                    const t=(time*1.3+i*.25)%1,d=145-108*t;
+                    fx.lineWidth=1+2*t;fx.strokeColor=hexColor('#eaadff',Math.round(206*Math.sin(t*Math.PI)));
+                    fx.arc(x,y,d,angle-.66,angle+.08,false);fx.stroke();
+                }
+            }
+            fx.fillColor=hexColor('#a073dc',150);fx.ellipse(x,y,9,4);fx.fill();
+            return;
+        }
+        if(tr.kind==='thorns'){
+            const fire=tr.state==='sprung', warn=tr.state==='arming';
+            const color=fire?'#d894f9':warn?'#ff6356':'#9e7db6';
+            const width=warn||fire?32:28;
+            fx.fillColor=hexColor('#211127',239);fx.ellipse(x,y+2,width,5);fx.fill();
+            fx.strokeColor=hexColor(color,warn?255:186);fx.lineWidth=2;
+            fx.ellipse(x,y+3,width,5);fx.stroke();
+            if(warn){
+                fx.strokeColor=hexColor('#ffd99b');fx.lineWidth=3;
+                fx.arc(x,y+14,13,Math.PI*.5,Math.PI*(.5+2*(1-tr.timer/.55)),false);fx.stroke();
+            }
+            for(let i=-2;i<=2;i++){
+                const dx=x+i*12,h=(fire?30:warn?14+pulse*5:10)-Math.abs(i)*2;
+                fx.fillColor=hexColor(color);fx.moveTo(dx-6,y+4);fx.lineTo(dx+i*2,y+h);
+                fx.lineTo(dx+6,y+4);fx.close();fx.fill();
+                fx.strokeColor=hexColor('#ffe2c1',195);fx.lineWidth=1;
+                fx.moveTo(dx-5,y+4);fx.lineTo(dx+i*2,y+h);fx.stroke();
+            }
+            return;
+        }
+        const ice=tr.kind==='frost_beam';
+        const remaining=tr.cycle-tr.phase;
+        const activeFor=ice?1.15:1.25;
+        const fire=remaining<activeFor,warn=!fire&&remaining<activeFor+1.1;
+        const w=ice?22:26,h=ice?top-y:120;
+        const color=ice?'#76e7ff':'#ff873e',hot=ice?'#e2fbff':'#fff2a6';
+        fx.fillColor=hexColor('#180e23',235);fx.ellipse(x,y+3,w+3,8);fx.fill();
+        fx.strokeColor=hexColor(color,fire||warn?250:135);fx.lineWidth=2;
+        fx.ellipse(x,y+3,w,6);fx.stroke();
+        if(ice){fx.ellipse(x,top,w,5);fx.stroke()}
+        if(!warn&&!fire)return;
+        fx.fillColor=hexColor(color,fire?93:32);fx.rect(x-w,y,w*2,h);fx.fill();
+        fx.strokeColor=hexColor(color,fire?207:Math.round(122+111*pulse));fx.lineWidth=2;
+        for(const d of [-1,1]){
+            fx.moveTo(x+w*d,y);fx.lineTo(x+w*d,y+h);fx.lineTo(x+(w-8)*d,y+h);fx.stroke();
+        }
+        const progress=fire?1:1-(remaining-activeFor)/1.1;
+        fx.fillColor=hexColor(hot,247);fx.ellipse(x,y+3,w*progress,3);fx.fill();
+        if(fire){
+            for(let i=-1;i<=1;i++){
+                const cx=x+i*w*.53;
+                const height=ice?h:h*(1-.21*Math.abs(i)-.085*Math.sin(time*19+i));
+                fx.fillColor=hexColor(i===0?hot:color,208);
+                fx.moveTo(cx-6,y+4);fx.lineTo(cx+(ice?0:Math.sin(time*20+i)*6),y+height);
+                fx.lineTo(cx+6,y+4);fx.close();fx.fill();
+            }
+        }
+        for(let i=0;i<5;i++){
+            const t=(i*.2+time*(fire?1.3:.65))%1;
+            const px=x+Math.sin(i*5+time)*w*.74,py=y+h*(ice?1-t:t);
+            fx.fillColor=hexColor(hot,191);fx.ellipse(px,py,1.7,fire?5:3);fx.fill();
+        }
     }
 
     private renderBiomeWorld(): void {
@@ -3340,27 +3748,67 @@ export class BattleController extends Component {
         const toSX = (wx: number) => (wx - this._camX) + shkX;
         const toSY = (wy: number) => -(wy - this._camY) - 60 + shkY; // 世界 Y 向下转 Cocos Y 向上
 
-        g.fillColor = hexColor(this._bloodMoonTriggered ? '#20060e' : '#09070f', 255);
-        g.rect(-360, -640, 720, 1280);
-        g.fill();
-
-        // 房间内壁底色
-        for (const rm of this._rooms) {
-            const x0 = toSX(rm.tx * DC_TILE);
-            const yBot = toSY((rm.ty + rm.th) * DC_TILE);
-            const rw = rm.tw * DC_TILE;
-            const rh = rm.th * DC_TILE;
-            if (x0 + rw < -400 || x0 > 400 || yBot + rh < -680 || yBot > 680) continue;
-            g.fillColor = hexColor(rm.role === 'vault' ? '#2c0a16' : rm.role === 'boss' ? '#24101d' : rm.role === 'arena' ? '#261224' : this._chapter.bgHex, 255);
-            g.rect(x0, yBot, rw, rh);
-            g.fill();
+        // 屏外节点仅停止绘制。寻路、碰撞、战斗时钟和掉落照常更新。
+        const viewport=view.getVisibleSize();
+        const halfWidth=this._worldLayer?viewport.width/(2*this._worldLayer.scale.x):Infinity;
+        const halfHeight=this._worldLayer?viewport.height/(2*this._worldLayer.scale.y):Infinity;
+        const inView=(x:number,y:number,pad:number)=>Math.abs(x)<=halfWidth+pad && Math.abs(y)<=halfHeight+pad;
+        if (this._terrain.hasBackdrop && this._distantSpires?.active) {
+            this._distantSpires.active=false;
+            for (const room of this._interiors.values()) room.active=false;
         }
-        for (const c of this._corridors) {
-            const x0 = toSX(c.x0 * DC_TILE);
-            const yBot = toSY((c.y0 + c.h) * DC_TILE);
-            g.fillColor = hexColor(this._chapter.bgHex, 255);
-            g.rect(x0, yBot, c.w * DC_TILE, c.h * DC_TILE);
-            g.fill();
+        if (!this._terrain.hasBackdrop) {
+            const hw=halfWidth+4,hh=halfHeight+4;
+            if(this._distantSpires){
+                const scale=Math.max(1,hw/388,hh/715);
+                this._distantSpires.setScale(scale,scale,1);
+                this._distantSpires.setPosition((DC_WORLD_W/2-this._camX)*.049,(this._camY-DC_MAP_H*DC_TILE/2)*.038);
+                if(this._bloodMoonTriggered){
+                    g.fillColor=hexColor('#49041c',115);
+                    g.rect(-hw,-hh,hw*2,hh*2);g.fill();
+                }
+            }else{
+                g.fillColor=hexColor(this._bloodMoonTriggered?'#240610':this._chapter.wallHex);
+                g.rect(-hw,-hh,hw*2,hh*2);g.fill();
+                g.fillColor=hexColor('#03020a',95);
+                for(let x=-(this._camX*.16)%160-hw;x<hw;x+=160){
+                    g.moveTo(x,-hh);g.lineTo(x+24,hh*.32);g.lineTo(x+48,hh*.64);
+                    g.lineTo(x+72,hh*.32);g.lineTo(x+96,-hh);g.close();g.fill();
+                }
+            }
+            // 房间内壁底色
+            for (const rm of this._rooms) {
+                const x0 = toSX(rm.tx * DC_TILE);
+                const yBot = toSY((rm.ty + rm.th) * DC_TILE);
+                const rw = rm.tw * DC_TILE;
+                const rh = rm.th * DC_TILE;
+                const cached=this._interiors.get(rm.id);
+                if(x0+rw < -hw||x0>hw||yBot+rh < -hh||yBot>hh){
+                    if(cached?.active)cached.active=false;
+                    continue;
+                }
+                if(this._chapter.id!==1){
+                    const decor=cached||this.roomInterior(rm,rw,rh);
+                    if(!decor.active)decor.active=true;
+                    decor.setPosition(x0,yBot+rh);
+                    const time=this._forestArt?.clock || 0;
+                    for(let i=0;i<(rm.tw>=16?3:1);i++){
+                        const light=decor.getChildByName('Flame'+i);
+                        const scale=1+.06*Math.sin(time*7+rm.id+i);
+                        light?.setScale(scale,scale,1);
+                    }
+                }
+                g.fillColor = hexColor(rm.role === 'vault' ? '#2c0a16' : rm.role === 'boss' ? '#24101d' : rm.role === 'arena' ? '#261224' : this._chapter.bgHex, 255);
+                g.rect(x0, yBot, rw, rh);
+                g.fill();
+            }
+            for (const c of this._corridors) {
+                const x0 = toSX(c.x0 * DC_TILE);
+                const yBot = toSY((c.y0 + c.h) * DC_TILE);
+                g.fillColor = hexColor(this._chapter.bgHex, 255);
+                g.rect(x0, yBot, c.w * DC_TILE, c.h * DC_TILE);
+                g.fill();
+            }
         }
 
         g = this._surfaceGfx;
@@ -3376,34 +3824,66 @@ export class BattleController extends Component {
             g.moveTo(x+3,y); g.lineTo(x+19,y+14); g.stroke();
         }
 
+        // 角斗厅封室与星门是否在视野内无关。
+        if(this._arenaTrial){
+            const arena=this._rooms[this._arenaTrial.roomId];
+            const alpha=Math.round(181+60*Math.sin((this._forestArt?.clock||0)*8));
+            fx.strokeColor=hexColor('#ff3959',alpha);fx.lineWidth=3;
+            fx.rect(toSX(arena.tx*DC_TILE)+2,toSY(arena.floorY)+2,arena.tw*DC_TILE-4,arena.th*DC_TILE-4);
+            fx.stroke();
+        }
+
         // 全图 3 处撤离点（脉冲翡翠光圈 / 携红伏击战红色防御圈 + 精灵）
         this._extractGates.forEach((gate, i) => {
             const gx = toSX(gate.x);
             const gy = toSY(gate.y);
             const node = this._starGateNodes[i];
-            if (node && node.isValid) node.setPosition(gx, gy + 56, 0);
+            if (this._rooms[gate.roomId]?.hidden) {
+                if (node?.isValid) node.active=false;
+                return;
+            }
+            if (node && node.isValid) {
+                if(this._forestArt) node.active=inView(gx,gy,135);
+                const painted=this._forestArt?.prop(node,this._gateCharged?'awake':'gate');
+                node.setPosition(gx,gy+(painted?0:56),0);
+            }
             const isAmbushGate = this._ambush.active && this._ambush.gateIdx === i;
             if (gx >= -480 && gx <= 480 && gy >= -700 && gy <= 700) {
-                if (this._arenaTrial) {
-                    const trRm = this._rooms[this._arenaTrial.roomId];
-                    if (trRm) {
-                        fx.strokeColor = hexColor('#ff2a4b', 225); fx.lineWidth = 4;
-                        fx.rect(toSX(trRm.tx * DC_TILE), toSY((trRm.ty + trRm.th) * DC_TILE), trRm.tw * DC_TILE, trRm.th * DC_TILE);
-                        fx.stroke();
-                    }
-                }
                 if (isAmbushGate) {
-                    fx.strokeColor = hexColor('#ff3352', 235);
-                    fx.lineWidth = 3;
-                    fx.circle(gx, gy + 24, 122);
-                    fx.stroke();
+                    if(this._forestArt) {
+                        // 半径与守点距离完全相同，中心落在角色脚底的判定平面。
+                        const t=this._forestArt.clock;
+                        fx.strokeColor=hexColor('#ff3745',68);fx.lineWidth=9;
+                        fx.circle(gx,gy,122);fx.stroke();
+                        fx.strokeColor=hexColor('#ff7667',230);fx.lineWidth=2.2;
+                        for(let i=0;i<32;i++) {
+                            const a=i*Math.PI/16+t*.21;
+                            fx.moveTo(gx+122*Math.cos(a),gy+122*Math.sin(a));
+                            fx.lineTo(gx+122*Math.cos(a+.134),gy+122*Math.sin(a+.134));
+                        }
+                        fx.stroke();
+                    } else {
+                        fx.strokeColor=hexColor('#ff3352',235);fx.lineWidth=3;
+                        fx.circle(gx,gy+24,122);fx.stroke();
+                    }
                 }
                 fx.strokeColor = hexColor(isAmbushGate ? '#ff4d6d' : '#34d399', 230);
                 fx.lineWidth = 2.5;
-                fx.ellipse(gx, gy + 4, 42 + Math.sin(this._timeAcc * 4) * 5, 10);
+                fx.ellipse(gx, gy + 4, 42 + Math.sin((this._forestArt?.clock ?? this._timeAcc) * 4) * 5, 10);
                 fx.stroke();
-                if ((isAmbushGate && this._extractProgress > 0) || (this._extractProgress > 0 && Math.hypot(this._px - gate.x, this._py - gate.y) < 72)) {
+                if (!(this._forestArt && isAmbushGate) && this._extractProgress > 0 && (isAmbushGate || Math.hypot(this._px - gate.x, this._py - gate.y) < 72)) {
                     const need = isAmbushGate ? this._ambush.duration : (this._chapter.extractSec / this._extractSpeedMult);
+                    if (this._forestArt && !isAmbushGate) {
+                        const progress=Math.min(1,this._extractProgress/need);
+                        for (let n=0;n<12;n++) {
+                            const t=(this._forestArt.clock*.84+n/12)%1;
+                            const x=gx+Math.sin(n*2.4+t*1.6)*(46-t*19);
+                            const y=gy+7+t*100;
+                            fx.strokeColor=hexColor(n%3?'#adffed':'#ffde95',Math.round(245*Math.sin(t*Math.PI)));
+                            fx.lineWidth=1.5;
+                            fx.moveTo(x,y);fx.lineTo(x,y+4+progress*9);fx.stroke();
+                        }
+                    }
                     fx.fillColor = hexColor('#0c0812', 230); fx.rect(gx - 42, gy + 124, 84, 9); fx.fill();
                     fx.fillColor = hexColor(isAmbushGate ? '#ff3352' : '#f7d277', 255); fx.rect(gx - 42, gy + 124, 84 * Math.min(1, this._extractProgress / need), 9); fx.fill();
                 }
@@ -3411,9 +3891,23 @@ export class BattleController extends Component {
         });
 
         // 传送石碑
-        for (const r of this._runes) {
+        for (const [i,r] of this._runes.entries()) {
             const sx = toSX(r.x);
             const sy = toSY(r.y);
+            const stone=this._runeNodes[i];
+            if (this._rooms[r.roomId]?.hidden) {
+                if (stone?.isValid) stone.active=false;
+                continue;
+            }
+            if (stone) {
+                stone.active=inView(sx,sy,90);
+                if (!stone.active) continue;
+            }
+            if (stone && this._forestArt?.prop(stone,'rune')) {
+                stone.setPosition(sx,sy);
+                stone.getComponent(Sprite)!.color=r.active?Color.WHITE:hexColor('#736486');
+                continue;
+            }
             if (sx < -420 || sx > 420 || sy < -700 || sy > 700) continue;
             fx.fillColor = hexColor(r.active ? '#164e63' : '#272233', 245);
             fx.roundRect(sx - 14, sy, 28, 56, 6);
@@ -3423,54 +3917,26 @@ export class BattleController extends Component {
             fx.fill();
         }
 
-        // 陷阱
         for (const tr of this._traps) {
-            const sx = toSX(tr.x);
-            const sy = toSY(tr.y);
-            if (sx < -420 || sx > 420 || sy < -700 || sy > 700) continue;
-            if (tr.kind === 'dragon_vent') {
-                const fire = tr.phase > tr.cycle - 1.25;
-                const warn = tr.phase > tr.cycle - 2.35 && !fire;
-                g.fillColor = hexColor(fire ? '#ff3352' : warn ? '#f59e0b' : '#3a221c', 255);
-                g.ellipse(sx, sy + 4, 24, 7); g.fill();
-                if (warn || fire) {
-                    fx.fillColor = hexColor('#fb923c', fire ? 215 : 105);
-                    fx.rect(sx - 20, sy + 4, 40, fire ? 124 : 96); fx.fill();
-                }
-            } else if (tr.kind === 'watcher_eye') {
-                const eyTop = toSY(tr.ceilY);
-                const beamX = sx + Math.sin(tr.angle) * 95;
-                fx.fillColor = hexColor(tr.alertCd > 5 ? '#ff2846' : '#b074f7', 65);
-                fx.moveTo(sx, eyTop); fx.lineTo(beamX - 34, sy); fx.lineTo(beamX + 34, sy); fx.close(); fx.fill();
-            } else if (tr.kind === 'frost_beam') {
-                const fire = tr.phase > tr.cycle - 1.15;
-                const warn = tr.phase > tr.cycle - 2.25 && !fire;
-                const eyTop = toSY(tr.ceilY);
-                if (warn || fire) {
-                    fx.fillColor = hexColor('#38bdf8', fire ? 215 : 80);
-                    fx.rect(sx - (fire ? 18 : 6), sy, fire ? 36 : 12, Math.max(40, eyTop - sy)); fx.fill();
-                }
-            } else if (tr.kind === 'void_vortex') {
-                const active = tr.phase > tr.cycle - 2.2;
-                fx.strokeColor = hexColor('#c084fc', active ? 235 : 95);
-                fx.lineWidth = active ? 3 : 1.5;
-                fx.circle(sx, sy, active ? 52 : 24); fx.stroke();
-                fx.fillColor = hexColor('#581c87', active ? 190 : 90);
-                fx.circle(sx, sy, active ? 18 : 10); fx.fill();
-            } else if (tr.kind === 'thorns') {
-                fx.fillColor = hexColor(tr.state === 'sprung' ? '#a855f7' : tr.state === 'arming' ? '#ff3352' : '#4a236e', 240);
-                fx.roundRect(sx - 22, sy, 44, tr.state === 'sprung' ? 30 : 8, 4); fx.fill();
-            }
+            const sx=toSX(tr.x),sy=toSY(tr.y),top=toSY(tr.ceilY);
+            if(Math.abs(sx)>halfWidth+160 || sy>halfHeight+160 || Math.max(top,sy+160)<-halfHeight)continue;
+            this.drawTrap(fx,tr,sx,sy,top);
         }
 
         // 交互物精灵
         for (const pr of this._props) {
-            const vis = !pr.opened && !(this._chapter.id===1 && this._rooms[pr.roomId]?.hidden);
             const sx = toSX(pr.x);
             const sy = toSY(pr.y);
+            const vis = !pr.opened && !this._rooms[pr.roomId]?.hidden && inView(sx,sy,100);
             if (pr.sprNode && pr.sprNode.isValid) {
                 pr.sprNode.active = vis;
-                if (vis) pr.sprNode.setPosition(sx, sy + (pr.kind === 'blood_altar' ? 40 : 32), 0);
+                if (vis) {
+                    const painted=this._forestArt?.prop(pr.sprNode,pr.kind);
+                    pr.sprNode.setPosition(sx,sy+(painted?0:pr.kind==='blood_altar'?40:32),0);
+                    if (!painted && (pr.kind==='blood_seal'||pr.kind==='trial_monolith')) {
+                        g.fillColor=hexColor('#9f1239');g.roundRect(sx-16,sy,32,36,5);g.fill();
+                    }
+                }
             } else if (vis) {
                 g.fillColor = hexColor(pr.kind === 'arcane_shrine' ? '#6b21a8' : '#9f1239', 240);
                 g.roundRect(sx - 16, sy, 32, 36, 5); g.fill();
@@ -3481,13 +3947,28 @@ export class BattleController extends Component {
             }
         }
 
+        if (this._objectiveTag) {
+            // 同一时刻只标最近的关键物件，给敌人血条留出空间。
+            const tag=this._objectiveTag.node.parent!;
+            const wall=this.findNearCrackedWall(98);
+            const seal=this.findNearProp('blood_seal',225);
+            const trial=this.findNearProp('trial_monolith',180);
+            const target=seal || trial;
+            const obj=wall || (target && this._rooms[target.roomId]?.visited && !this._rooms[target.roomId].hidden ? target : null);
+            tag.active=!!obj;
+            if (obj) {
+                this._objectiveTag.string=wall?'暗壁 · 击碎':seal?'深渊血印':'试炼石碑';
+                tag.setPosition(Math.max(-202,Math.min(202,toSX(obj.x))),toSY(obj.y)+144);
+            }
+        }
+
         // 符文结界与古神封印（支持水平/垂直）
         for (const w of this._wards) {
             const sx = toSX(w.x);
             const sy = toSY(w.y);
             if (sx < -460 || sx > 460 || sy < -700 || sy > 700) continue;
             if (!w.shattered) {
-                const col = w.hitFlash > 0 ? '#ffffff' : w.sealed ? '#e62e49' : this._chapter.accentHex;
+                const col = w.hitFlash > 0 ? '#ffffff' : w.sealed ? '#e62e49' : this._chapter.wardHex;
                 if (w.horizontal) {
                     const halfW = (w.w || 120) * 0.5;
                     fx.fillColor = hexColor(col, 110); fx.rect(sx - halfW, sy - 10, halfW * 2, 20); fx.fill();
@@ -3505,20 +3986,41 @@ export class BattleController extends Component {
             const sx = toSX(gl.x);
             const sy = toSY(gl.y) + 22 + Math.sin(gl.bobPhase) * 4;
             const col = RARITY_COLORS[cfg.rarity];
-            if (cfg.isBigRed || cfg.rarity === 'gold' || cfg.rarity === 'purple') {
+            if(this._forestArt) {
+                if(gl.sprNode?.isValid) gl.sprNode.active=inView(sx,sy,125);
+                if (!inView(sx,sy,125)) continue;
+                const floor=toSY(gl.y);
+                const length=cfg.isBigRed?105:cfg.rarity==='gold'?72:cfg.rarity==='purple'?49:0;
+                g.fillColor=hexColor('#0e0a1d',168);g.ellipse(sx,floor,17,4);g.fill();
+                g.strokeColor=hexColor(col,230);g.lineWidth=2;g.ellipse(sx,floor+1,16,4);g.stroke();
+                if(length) {
+                    for(let j=0;j<5;j++) {
+                        g.fillColor=hexColor(col,20+j*6);
+                        g.moveTo(sx-13+j*2,floor);g.lineTo(sx,floor+length+j*4);g.lineTo(sx+13-j*2,floor);g.close();g.fill();
+                    }
+                }
+            } else if (cfg.isBigRed || cfg.rarity === 'gold' || cfg.rarity === 'purple') {
                 fx.fillColor = hexColor(col, cfg.isBigRed ? 95 : 55);
                 fx.rect(sx - (cfg.isBigRed ? 14 : 7), sy, cfg.isBigRed ? 28 : 14, cfg.isBigRed ? 115 : 64); fx.fill();
             }
-            if (gl.sprNode && gl.sprNode.isValid) gl.sprNode.setPosition(sx, sy, 0);
+            if (gl.sprNode && gl.sprNode.isValid) gl.sprNode.setPosition(sx, sy+(this._forestArt?6:0), 0);
             else { fx.fillColor = hexColor(col, 255); fx.circle(sx, sy, cfg.isBigRed ? 15 : 10); fx.fill(); }
         }
 
         // 挥砍与子弹
         for (const s of this._slashes) {
+            if (this._forestArt) {
+                this._forestArt.slash(fx,toSX(s.x),toSY(s.y),s.dir,s.radius,s.full,s.colorHex,s.life/s.maxLife);
+                continue;
+            }
             fx.fillColor = hexColor(s.colorHex, Math.round(145 * (s.life / s.maxLife)));
             fx.ellipse(s.full ? toSX(s.x) : toSX(s.x) + s.dir * s.radius * 0.45, toSY(s.y), s.full ? s.radius : s.radius * 0.55, 34); fx.fill();
         }
         for (const p of this._projectiles) {
+            if (this._forestArt && !p.isPool) {
+                this._forestArt.bolt(fx,toSX(p.x),toSY(p.y),p.vx,-p.vy,p.radius,p.colorHex,false);
+                continue;
+            }
             fx.fillColor = hexColor(p.colorHex, p.isPool ? 90 : 240);
             if (p.isPool) fx.ellipse(toSX(p.x), toSY(p.y), p.radius, 14);
             else fx.circle(toSX(p.x), toSY(p.y), p.radius);
@@ -3527,24 +4029,61 @@ export class BattleController extends Component {
 
         for (const ep of this._enemyProjs) {
             const ex = toSX(ep.x), ey = toSY(ep.y);
+            if (this._forestArt) {
+                this._forestArt.bolt(fx,ex,ey,ep.vx,-ep.vy,ep.radius,ep.colorHex,true);
+                continue;
+            }
             fx.fillColor = hexColor(ep.colorHex, 95); fx.circle(ex, ey, ep.radius + 5); fx.fill();
             fx.fillColor = hexColor(ep.colorHex, 255); fx.circle(ex, ey, ep.radius); fx.fill();
         }
 
+        this._forestArt?.particles(fx,toSX,toSY);
         // 魔怪精灵
+        const labels=this._labels;
+        this._warnings?.begin();
+        const closeEnemies=labels?this._enemies.reduce((n,e)=>
+            Math.abs(e.x-this._px)<78 && Math.abs(e.y-this._py)<84 ? n+1 : n,0):0;
+        const markHunter=closeEnemies>=3 || (closeEnemies>0 && this._stealthTimer>0 && this._hp>0);
+        if(labels) {
+            labels.begin(halfWidth-5,Math.max(195,halfHeight-238),toSX(this._px),toSY(this._py));
+            if (markHunter) labels.reserve(toSX(this._px),toSY(this._py)+105,24,16);
+            const objective=this._objectiveTag?.node.parent;
+            if(objective?.active) labels.reserve(objective.position.x,objective.position.y,110,27);
+            if(this._ally) labels.reserve(toSX(this._ally.x),toSY(this._ally.y)+37,69,77);
+        }
         for (const e of this._enemies) {
             const sx = toSX(e.x);
             const sy = toSY(e.y);
+            if (this._forestArt) {
+                const visible=inView(sx,sy,e.kind==='boss'?190:130);
+                if (e.sprNode.active!==visible) e.sprNode.active=visible;
+                if (!visible && (e.castTimer<=0 || !inView(sx,sy,e.kind==='boss'?560:320))) continue;
+            }
             const halfH = e.kind === 'boss' ? 70 : e.kind === 'elite' ? 48 : 38;
             if (e.kind === 'variant') {
                 fx.strokeColor = hexColor(e.colorHex, 210); fx.lineWidth = 2.2;
                 fx.ellipse(sx, sy + 6, e.size + 8, 8); fx.stroke();
             }
-            if (e.variantId === 'iron_guard') {
-                fx.fillColor = hexColor('#f59e0b', 180);
-                fx.rect(sx + e.faceDir * 22 - 4, sy + 12, 8, 44); fx.fill();
+            if (e.castKind==='blink' && e.castTimer>0) {
+                // 仅标示此刻可用的闪现落点。角色换侧、移动、目标格变实墙时逐帧重算。
+                const tx=this._px+(this._px>e.x?96:-96);
+                if (!this.isSolid(Math.floor(tx/DC_TILE),Math.floor((this._py-24)/DC_TILE))) {
+                    const x=toSX(tx), y=toSY(this._py);
+                    const r=23+Math.min(1,e.castTimer/.52)*13;
+                    fx.lineWidth=2.4;fx.strokeColor=hexColor(e.colorHex,238);
+                    fx.ellipse(x,y+3,r,8);fx.stroke();
+                    fx.strokeColor=hexColor('#fff3d1',230);
+                    fx.moveTo(x-7,y+20);fx.lineTo(x,y+13);fx.lineTo(x+7,y+20);fx.stroke();
+                }
             }
-            if (e.kind === 'boss' && e.castTimer > 0 && e.castKind === 'shockwave') {
+            if (this._warnings && e.kind==='boss' && e.castTimer>0) {
+                const slots=e.castKind==='summon'?this.getTimeWaveInfo().maxMob-this._enemies.length:0;
+                this._warnings.draw(g,fx,e,sx,sy,toSX(this._px),toSY(this._py),halfWidth,slots,this._chapter.id);
+                if (e.castKind==='shockwave') {
+                    const w=e.phase>=2?610:550;
+                    for (const dy of [-58,58]) labels?.reserve(sx,sy+dy,w,10);
+                }
+            } else if (e.kind === 'boss' && e.castTimer > 0 && e.castKind === 'shockwave') {
                 const rad = e.phase >= 2 ? 305 : 275;
                 fx.fillColor = hexColor('#ff2a4b', 85); fx.rect(sx - rad, sy, rad * 2, 54); fx.fill();
                 fx.strokeColor = hexColor('#fde047', 230); fx.lineWidth = 2.2; fx.rect(sx - rad, sy, rad * 2, 54); fx.stroke();
@@ -3556,24 +4095,60 @@ export class BattleController extends Component {
             }
             if (e.castKind === 'explode' && e.castTimer > 0) {
                 fx.strokeColor = hexColor('#ff3b4e', 235); fx.lineWidth = 2.5;
-                fx.circle(sx, sy + 26, 95); fx.stroke();
+                fx.circle(sx, sy + 24, 98); fx.stroke();
             }
             if (e.kind === 'boss' && e.shield > 0) {
                 fx.strokeColor = hexColor('#38bdf8', 225); fx.lineWidth = 3;
                 fx.circle(sx, sy + 64, 72); fx.stroke();
             }
-            e.sprNode.setPosition(sx, sy + halfH + Math.abs(Math.sin(e.animPhase)) * 4, 0);
-            e.sprNode.setScale(this._px > e.x ? -1 : 1, 1, 1);
+            const charge=e.castKind==='shockwave' && e.castTimer>0 ? Math.max(.001,1-e.castTimer/(e.phase>=2 ? .90 : 1.12)) : 0;
+            const useGalleryFoe=this._chapter.id===1 || e.kind==='hunter';
+            const distance=Math.hypot(this._px-e.x,this._py-e.y);
+            const posed=useGalleryFoe?this._forestArt?.enemy(e.sprNode,e.kind,e.animPhase,e.phase,charge)
+                :this._forestArt?.realmEnemy(e.sprNode,e,distance);
+            const face=useGalleryFoe?(this._px>e.x?1:-1):e.lungeTimer>0?e.lungeDir:e.faceDir;
+            const flying=posed && !useGalleryFoe && e.flying;
+            const lift=flying ? 5+Math.sin(e.animPhase*2.7)*4 : posed?0:halfH;
+            const pull=!useGalleryFoe && posed && e.castTimer>0 && e.kind==='boss'?
+                Math.min(1,e.castTimer*4)*(this._chapter.id===3?3:6):0;
+            e.sprNode.setPosition(sx-face*pull,sy+lift,0);
+            if (posed && !e.flying) {
+                g.fillColor=hexColor('#09081c',130);g.ellipse(sx,sy+1,e.size,4);g.fill();
+            }
+            e.sprNode.setScale(-face,1,1);
+            if (posed && !useGalleryFoe && e.kind==='boss' && e.phase>=2 && !e.shield && e.stunTimer<=0 && e.castTimer<=0) {
+                // 破盾后的二阶段仍可凭肩侧赤光辨认，不盖住落脚点。
+                g.strokeColor=hexColor('#ff5267',160);g.lineWidth=3;
+                for(const side of [-1,1]){
+                    const flicker=6*Math.sin(e.animPhase+side);
+                    g.moveTo(sx+side*42,sy+54);g.lineTo(sx+side*65,sy+78);
+                    g.lineTo(sx+side*55,sy+107+flicker);g.stroke();
+                }
+            }
+            if (posed && !useGalleryFoe && (e.kind==='boss'||e.kind==='variant')) {
+                this._forestArt?.realmLight(fx,e,sx-face*pull,sy+lift,face);
+            }
             const sp = e.sprNode.getComponent(Sprite);
-            if (sp) sp.color = e.hitFlash > 0 ? new Color(255, 180, 180, 255) : e.stunTimer > 0 ? new Color(255, 240, 150, 255) : e.kind === 'variant' ? hexColor(e.colorHex, 255) : Color.WHITE;
+            const overlap=Math.abs(e.x-this._px)<44 && Math.abs(e.y-this._py)<65;
+            if (sp) sp.color = e.hitFlash > 0 ? new Color(255, 180, 180, 255) : e.stunTimer > 0 ? new Color(255, 240, 150, 255) : e.kind === 'variant' && !posed ? hexColor(e.colorHex, 255)
+                : overlap && e.kind!=='boss' ? hexColor('#b7b3cf')
+                : overlap && this._chapter.id>1 && this._stealthTimer>0 ? hexColor('#bdb4d4') : Color.WHITE;
+            if (labels && (posed || this._chapter.id!==1)) {
+                const top=sy+(!posed?halfH*2+6:e.kind==='boss'?162:e.kind==='elite'?(useGalleryFoe?118:99):e.kind==='hunter'?94:e.kind==='variant'?82:70);
+                labels.queueHealth(e,sx,top);
+                continue;
+            }
             const bw = e.kind === 'boss' ? 92 : e.size * 2.4;
-            fx.fillColor = hexColor('#0d0912', 235); fx.rect(sx - bw / 2, sy + halfH * 2 + 6, bw, 6); fx.fill();
-            fx.fillColor = hexColor('#e62e49', 255); fx.rect(sx - bw / 2, sy + halfH * 2 + 6, bw * Math.max(0, e.hp / e.maxHp), 6); fx.fill();
+            const barY=sy+halfH*2+6;
+            fx.fillColor = hexColor('#0d0912', 235); fx.rect(sx - bw / 2, barY, bw, 6); fx.fill();
+            fx.fillColor = hexColor('#e62e49', 255); fx.rect(sx - bw / 2, barY, bw * Math.max(0, e.hp / e.maxHp), 6); fx.fill();
             if (e.shield > 0 && e.maxShield > 0) {
-                fx.fillColor = hexColor('#38bdf8', 255); fx.rect(sx - bw / 2, sy + halfH * 2 + 13, bw * Math.max(0, e.shield / e.maxShield), 4); fx.fill();
+                fx.fillColor = hexColor('#38bdf8', 255); fx.rect(sx - bw / 2, barY+7, bw * Math.max(0, e.shield / e.maxShield), 4); fx.fill();
             }
         }
 
+        this._warnings?.end();
+        labels?.drawHealth(fx);
         // 常驻亡灵大军（死灵魔典）渲染
         if (this._minions.length > 0) {
             const necroW = this._weapons.find(w => w.cfg.attackType === 'summon_skull');
@@ -3592,7 +4167,8 @@ export class BattleController extends Component {
 
         // 双排队友与主角
         if (this._ally && this._ally.sprNode.isValid) {
-            this._ally.sprNode.setPosition(toSX(this._ally.x), toSY(this._ally.y) + 48, 0);
+            const posed=this._forestArt?.enemy(this._ally.sprNode,'ally',this._ally.walkPhase);
+            this._ally.sprNode.setPosition(toSX(this._ally.x),toSY(this._ally.y)+(posed?0:48),0);
             this._ally.sprNode.setScale(this._ally.faceDir, 1, 1);
         }
         this._heroNode.setPosition(toSX(this._px), toSY(this._py) + 52 + (this._onGround ? Math.abs(Math.sin(this._walkPhase)) * 4 : 0), 0);
@@ -3600,6 +4176,14 @@ export class BattleController extends Component {
         const hSp = this._heroNode.getComponent(Sprite);
         if (hSp) hSp.color = this._stealthTimer > 0 ? new Color(200, 200, 255, 115) : Color.WHITE;
         this._heroWeaponNode.angle = this._swingAnim > 0 ? -75 + (this._swingAnim / 0.22) * 110 : 14 + Math.sin(this._walkPhase) * 6;
+        if (this._forestArt) {
+            const ready=this._forestArt.hero(this._heroNode,this._heroWeaponKey,g,toSX(this._px),toSY(this._py),this._px,
+                this._faceDir,this._walkPhase,this._onGround,this._vy,this._dashTimer,this._bloodlineKey==='astral_extract',
+                this._stealthTimer>0,this._hp<=0,closeEnemies>0);
+            this._heroWeaponNode.active=!ready;
+            if(ready && this._heroNode.getSiblingIndex()!==this._spriteLayer.children.length-1)
+                this._heroNode.setSiblingIndex(this._spriteLayer.children.length-1);
+        }
         // 6 大血脉周身专属可见光环
         const hsx = toSX(this._px);
         const hsy = toSY(this._py);
@@ -3614,24 +4198,116 @@ export class BattleController extends Component {
             fx.ellipse(hsx, hsy + 4, 28, 8); fx.stroke();
         }
 
-        // 未探索房间迷雾
-        for (const rm of this._rooms) {
-            if (rm.visited) continue;
-            fx.fillColor = hexColor('#06040a', 232);
-            fx.rect(toSX(rm.tx * DC_TILE), toSY((rm.ty + rm.th) * DC_TILE), rm.tw * DC_TILE, rm.th * DC_TILE);
-            fx.fill();
+        // 混战中在帽尖上方画小金标，指向玩家，队友和召唤物不使用这个标记。
+        if (labels && markHunter) {
+            const y=hsy+105;
+            for (const r of [11,8]) {
+                fx.fillColor=hexColor(r===11?'#31172a':'#ffe598');
+                fx.moveTo(hsx-r,y+r*.45);fx.lineTo(hsx,y-r*.58);
+                fx.lineTo(hsx+r,y+r*.45);fx.lineTo(hsx,y+r*.17);fx.close();fx.fill();
+            }
         }
 
-        for (const fl of this._floats) fl.node.setPosition(toSX(fl.wx), toSY(fl.wy), 0);
+        // 未探索房间迷雾
+        for (const rm of this._rooms) {
+            // 封闭暗室已经由连续墙材遮住，另叠矩形迷雾会泄漏位置。
+            if (rm.visited || rm.hidden) continue;
+            if (Math.abs(toSX(rm.cx))>halfWidth+rm.tw*DC_TILE/2 || Math.abs(toSY(rm.cy))>halfHeight+rm.th*DC_TILE/2) continue;
+            const left=toSX(rm.tx*DC_TILE),bottom=toSY((rm.ty+rm.th)*DC_TILE);
+            const w=rm.tw*DC_TILE,h=rm.th*DC_TILE;
+            // 保持原有雾心不透明度，沿外沿向墙内过渡，弱化房间的矩形拼缝。
+            for (let i=3;i>=0;i--) {
+                const pad=i*4;
+                fx.fillColor=hexColor('#06040a',i===0?211:i===1?83:i===2?43:19);
+                fx.rect(left-pad,bottom-pad,w+2*pad,h+2*pad);fx.fill();
+            }
+        }
+
+        if (labels) {
+            // 按受击、拾取/状态、输出分层。超过一屏的尾段数字先淡出。
+            for(let priority=0;priority<3;priority++) {
+                for(let i=this._floats.length-1;i>=0;i--) {
+                    const fl=this._floats[i];
+                    if(fl.priority!==priority) continue;
+                    fl.node.active=!(priority===2 && this._floats.length>9 && fl.life<.27)
+                        && labels.float(fl.node,toSX(fl.wx),toSY(fl.wy),fl.width!);
+                }
+            }
+            if (this._worldLayer && this._groundLoots.length) {
+                const nearby=this._groundLoots.filter(gl=>Math.abs(toSX(gl.x))<halfWidth && Math.abs(toSY(gl.y))<halfHeight-110);
+                nearby.sort((a,b)=>getLootById(b.lootId).value-getLootById(a.lootId).value ||
+                    Math.abs(a.x-this._px)-Math.abs(b.x-this._px));
+                const shown:GroundLootEntity[]=[];
+                for(const gl of nearby) {
+                    if(shown.length>=3) break;
+                    const cfg=getLootById(gl.lootId);
+                    if (!cfg.isBigRed && cfg.rarity!=='gold' && closeEnemies>=3) continue;
+                    if (shown.some(p=>p.lootId===gl.lootId && Math.abs(p.x-gl.x)<185 && Math.abs(p.y-gl.y)<48)) continue;
+                    labels.loot(this._worldLayer,toSX(gl.x),toSY(gl.y),cfg.name+'  '+formatGold(cfg.value)+'金',
+                        cfg.isBigRed?'#ff9991':cfg.rarity==='gold'?'#ffda8f':'#ebe1fa');
+                    shown.push(gl);
+                }
+            }
+            if (this._worldLayer && closeEnemies===0 && !this._ambush.active && !this._extractProgress &&
+                !this._enemies.some(e=>e.kind==='boss' && inView(toSX(e.x),toSY(e.y),320))) {
+                for(const gate of this._extractGates) {
+                    if(this._rooms[gate.roomId]?.visited && Math.abs(gate.y-this._py)<145)
+                        labels.landmark(this._worldLayer,toSX(gate.x),toSY(gate.y)+144,gate.name,'#a7ffdf');
+                }
+                const stone=this.findNearRune(92);
+                if(stone && this._rooms[stone.roomId]?.visited)
+                    labels.landmark(this._worldLayer,toSX(stone.x),toSY(stone.y)+109,'传送石碑','#ffdd9c');
+                for(const pr of this._props) {
+                    if(pr.opened || !this._rooms[pr.roomId]?.visited || this._rooms[pr.roomId].hidden ||
+                        Math.abs(pr.y-this._py)>135 || Math.abs(pr.x-this._px)>240) continue;
+                    if(pr.kind==='moon_spring')
+                        labels.landmark(this._worldLayer,toSX(pr.x),toSY(pr.y)+75,'月光泉','#a9eeff');
+                    else if(pr.kind==='golden_reliquary')
+                        labels.landmark(this._worldLayer,toSX(pr.x),toSY(pr.y)+100,'黄金圣匣','#ffdc8c');
+                }
+                // 只提示脚下实际可下穿的竖井口，封印、起跳和实心台上不显示。
+                const tx=Math.floor(this._px/DC_TILE), ty=Math.floor(this._py/DC_TILE);
+                if (this._onGround && this.isPlat(tx,ty) &&
+                    !this._wards.some(w=>w.horizontal && w.sealed && !w.shattered &&
+                        Math.abs(this._px-w.x)<(w.w||120)*.5+12 && Math.abs(this._py-w.y)<=14)) {
+                    const shaft=this._corridors.find(c=>c.w===3 && c.y0+1===ty && tx>=c.x0 && tx<c.x0+3 &&
+                        this._rooms[c.aId].gy<this._rooms[c.bId].gy);
+                    if (shaft) labels.landmark(this._worldLayer,toSX((shaft.x0+1.5)*DC_TILE),toSY(ty*DC_TILE)-37,
+                        '▼ 下穿','#a2dbf9',true);
+                }
+            }
+            labels.end();
+        } else for (const fl of this._floats) fl.node.setPosition(toSX(fl.wx), toSY(fl.wy), 0);
     }
 
     private drawDungeonMapToGfx(g: Graphics, W: number, H: number, isFull: boolean): void {
         if (!g) return;
         g.clear();
         const pad = isFull ? 10 : 4;
-        const scale = Math.min((W - pad * 2) / DC_MAP_W, (H - pad * 2) / DC_MAP_H);
-        const ox = -DC_MAP_W * scale / 2;
-        const oy = DC_MAP_H * scale / 2;
+        const local=!!this._forestArt && !isFull;
+        let scale = Math.min((W - pad * 2) / DC_MAP_W, (H - pad * 2) / DC_MAP_H);
+        let ox = -DC_MAP_W * scale / 2;
+        let oy = DC_MAP_H * scale / 2;
+        // 只放大原本允许显示的范围。全图、迷雾、传送和目标发现规则维持原样。
+        if(local) {
+            let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity;
+            const include=(x:number,y:number)=>{
+                x0=Math.min(x0,x); x1=Math.max(x1,x);
+                y0=Math.min(y0,y); y1=Math.max(y1,y);
+            };
+            include(this._px/DC_TILE,this._py/DC_TILE);
+            for(const rm of this._rooms) {
+                if(rm.hidden || (!rm.visited && !rm.neighbors.some(id=>this._rooms[id].visited)))continue;
+                include(rm.tx,rm.ty);
+                include(rm.tx+rm.tw,rm.ty+rm.th);
+            }
+            for(const gl of this._groundLoots)include(gl.x/DC_TILE,gl.y/DC_TILE);
+            const boss=this._enemies.find(e=>e.kind==='boss');
+            if(boss)include(boss.x/DC_TILE,boss.y/DC_TILE);
+            scale=Math.min(4.8,(W-16)/Math.max(1,x1-x0),(H-16)/Math.max(1,y1-y0));
+            ox=-(x0+x1)*scale/2;
+            oy=(y0+y1)*scale/2;
+        }
         const mx = (wx: number) => ox + (wx / DC_TILE) * scale;
         const my = (wy: number) => oy - (wy / DC_TILE) * scale;
 
@@ -3652,12 +4328,21 @@ export class BattleController extends Component {
                 ? (rm.role === 'vault' ? '#5a0e20' : rm.role === 'arena' ? '#52152b' : rm.role === 'secret' ? '#86198f' : '#1e182c')
                 : rm.role === 'start' ? '#13382c' : rm.role === 'vault' ? '#5e1024' : rm.role === 'arena' ? '#52152b' : rm.role === 'secret' ? '#701a75' : rm.role === 'boss' ? '#57220d' : '#2a2040';
             g.fillColor = hexColor(col, rm.visited ? 245 : 150);
-            g.rect(ox + rm.tx * scale, oy - (rm.ty + rm.th) * scale, rm.tw * scale, rm.th * scale);
+            const x=ox+rm.tx*scale, y=oy-(rm.ty+rm.th)*scale;
+            g.rect(x,y,rm.tw*scale,rm.th*scale);
             g.fill();
+            if(local) {
+                g.strokeColor=hexColor(rm.visited?'#e7b370':'#95859d',230);g.lineWidth=1.6;
+                g.rect(x,y,rm.tw*scale,rm.th*scale);g.stroke();
+            }
         }
         for (const gate of this._extractGates) {
             const vis = this._rooms[gate.roomId]?.visited;
             if (!vis && !isFull) continue;
+            if (this._forestArt) {
+                g.strokeColor=hexColor('#65edc4',vis?255:190);g.lineWidth=isFull?3:2;
+                g.circle(mx(gate.x),my(gate.y-20),isFull?10:5);g.stroke();continue;
+            }
             g.fillColor = hexColor('#34d399', vis ? 255 : 160);
             g.circle(mx(gate.x), my(gate.y - 20), isFull ? 6 : 3.4);
             g.fill();
@@ -3689,7 +4374,10 @@ export class BattleController extends Component {
             if (pr.kind === 'blood_seal') {
                 if (!rm?.visited && !isFull) continue;
                 g.fillColor = hexColor('#fb923c', 255);
-                g.circle(mx(pr.x), my(pr.y - 16), isFull ? 5 : 2.8);
+                if(this._forestArt){
+                    const x=mx(pr.x),y=my(pr.y-16),d=isFull?8:4;
+                    g.moveTo(x,y+d);g.lineTo(x+d,y);g.lineTo(x,y-d);g.lineTo(x-d,y);g.close();
+                } else g.circle(mx(pr.x), my(pr.y - 16), isFull ? 5 : 2.8);
                 g.fill();
                 continue;
             }
@@ -3708,9 +4396,71 @@ export class BattleController extends Component {
                 g.fill();
             }
         }
+        if (this._forestArt) {
+            const boss=this._enemies.find(e=>e.kind==='boss');
+            const pins:{x:number;y:number;w:number}[]=[];
+            // 名牌先避让玩家与关键目标，再从上下、左右选最近的空位。
+            const marks=[{x:mx(this._px),y:my(this._py-20)},...this._extractGates.map(gate=>({x:mx(gate.x),y:my(gate.y-20)}))];
+            if (boss) marks.push({x:mx(boss.x),y:my(boss.y-20)});
+            const label=(x:number,y:number,text:string,col:string)=>{
+                if(!isFull)return;
+                const w=text.length<=2?62:text.length<=5?104:144;
+                for (const dy of [30,-30,66,-66,102,-102]) {
+                    const cx=Math.min(W/2-w/2-2,Math.max(w/2+2-W/2,x)),cy=y+dy;
+                    if (Math.abs(cy)>H/2-16 || pins.some(p=>Math.abs(cx-p.x)<(w+p.w)/2+5 && Math.abs(cy-p.y)<34)) continue;
+                    if (marks.some(m=>Math.abs(cx-m.x)<w/2+10 && Math.abs(cy-m.y)<26)) continue;
+                    pins.push({x:cx,y:cy,w});
+                    g.strokeColor=hexColor(col,180);g.lineWidth=1.6;
+                    g.moveTo(x,y+Math.sign(dy)*10);g.lineTo(cx,cy);g.stroke();
+                    const pin=createUINode('MapPin',g.node,w,30,cx,cy);
+                    drawBox(pin,'#211525',245,col,1,6);
+                    createLabel(text,pin,19,col,w-6,28,0,0,'center',true);
+                    return;
+                }
+            };
+            if (boss) {
+                const x=mx(boss.x), y=my(boss.y-20);
+                g.strokeColor=hexColor('#ff6c61');g.lineWidth=3;g.circle(x,y,isFull?10:6);g.stroke();
+                label(x,y,'领主','#ffb489');
+            }
+            if(isFull) for(const gl of this._groundLoots) {
+                if(!gl.red) continue;
+                const x=mx(gl.x),y=my(gl.y-14);
+                g.strokeColor=hexColor('#ffada1');g.lineWidth=2;
+                g.circle(x,y,9);g.stroke();
+                label(x,y,'大红','#ffa098');
+            }
+            if(isFull) for(const r of this._rooms) {
+                if(r.role!=='vault'||r.hidden||!(r.visited||r.neighbors.some(i=>this._rooms[i].visited)))continue;
+                label(mx(r.cx),my(r.cy),this.isVaultSealed(r.id)?'密藏 · 需符石':'密藏 · 已解封','#ffc1d4');
+            }
+            if(isFull) {
+                for (const p of this._props) {
+                    if (p.kind==='blood_seal' && !p.opened) label(mx(p.x),my(p.y-16),'血印','#ffb764');
+                }
+                for (const gate of this._extractGates) label(mx(gate.x),my(gate.y-20),gate.name,'#88edcc');
+            }
+        }
+        if(local) {
+            const x=mx(this._px),y=my(this._py-20);
+            g.fillColor=hexColor('#130e1f');g.circle(x,y,6.5);g.fill();
+            g.strokeColor=hexColor('#fff1c8');g.lineWidth=1.5;g.circle(x,y,6);g.stroke();
+        }
         g.fillColor = hexColor('#4ade80', 255);
         g.circle(mx(this._px), my(this._py - 20), isFull ? 6 : 3.6);
         g.fill();
+    }
+
+    // 排除玩家主动丢下的物品。满包和隔层时保留指引，实际拾取仍走原判定。
+    private nearestDroppedRed(): GroundLootEntity | undefined {
+        let best: GroundLootEntity | undefined;
+        let distance=Infinity;
+        for(const gl of this._groundLoots){
+            if(!gl.red || gl.noAuto)continue;
+            const d=(gl.x-this._px)**2+(gl.y-this._py)**2;
+            if(d<distance){best=gl;distance=d}
+        }
+        return best;
     }
 
     private battleGuide(bossVisible: boolean): string {
@@ -3741,7 +4491,7 @@ export class BattleController extends Component {
                     const tx = Math.floor(this._px / DC_TILE);
                     if (tx < shaft.x0) return '向右走到薄台，圣匣在下方';
                     if (tx >= shaft.x0 + shaft.w) return '向左走到薄台，圣匣在下方';
-                    if (!guide.dropped && elapsed < 9 && this.isPlat(tx, Math.floor(this._py / DC_TILE))) return '圣匣在下方，按 ↓ 下穿平台';
+                    if (!guide.dropped && elapsed < 9 && this.isPlat(tx, Math.floor(this._py / DC_TILE))) return '圣匣在下方，点左下「下穿」';
                 }
             }
             if (dy <= -80 && !guide.jumped && elapsed < 9) return '向上找黄金圣匣，空中可再跳一次';
@@ -3760,51 +4510,115 @@ export class BattleController extends Component {
     }
 
     private refreshHud(): void {
+        this._controls?.update(this._onGround || this._coyote>0,this._jumpsLeft,this._dashCd);
+        if(this._xpFill) {
+            const xp=Math.max(0,Math.min(1,this._xp/this._xpNeed));
+            if(this._xpFill.scale.x!==xp)this._xpFill.setScale(xp,1,1);
+        }
         const wv = this.getTimeWaveInfo();
         const m = Math.floor(Math.max(0, this._remainSec) / 60);
         const s = Math.floor(Math.max(0, this._remainSec) % 60);
-        this._timerLabel.string = `${wv.icon}W${wv.stage}·${wv.name} ${m < 10 ? '0' + m : m}:${s < 10 ? '0' + s : s}`;
-        this._lvLabel.string = `Lv.${this._level} · ${this._currentRoomName.slice(0, 8)}`;
-        this._hpLabel.string = `❤️ ${Math.max(0, Math.round(this._hp))}/${this._maxHp}`;
-        this._bagValLabel.string = `💰 ${formatGold(this._bag.getTotalValue())}`;
+        if (!this._health) this._lvLabel.string = `Lv.${this._level} · ${this._currentRoomName.slice(0, 8)}`;
+        if (this._health) {
+            this._lvLabel.string=`Lv.${this._level}\n${this._currentRoomName.slice(0,8)}`;
+            const life=this._health, ratio=Math.max(0,Math.min(1,this._hp/this._maxHp));
+            if (this._lifePainted!==ratio) {
+                this._lifePainted=ratio;
+                life.clear();
+                life.fillColor=hexColor('#d7a365');life.roundRect(-121,-19,242,38,18);life.fill();
+                life.fillColor=hexColor('#331624');life.roundRect(-119,-17,238,34,16);life.fill();
+                if (ratio>0) {
+                    life.fillColor=hexColor(ratio<.25?'#ea3944':'#ad2839');
+                    life.roundRect(-117,-15,234*ratio,30,Math.min(14,117*ratio));life.fill();
+                    life.fillColor=hexColor('#ffac78',137);
+                    life.roundRect(-111,9,222*ratio,4,2);life.fill();
+                }
+            }
+            this._timerLabel.string=`${wv.name}  ${m}:${String(s).padStart(2,'0')}`;
+            this._hpLabel.string=`${Math.max(0,Math.round(this._hp))} / ${this._maxHp}`;
+            this._hpLabel.horizontalAlign=Label.HorizontalAlign.CENTER;
+            this._hpLabel.color=Color.WHITE;
+            this._bagValLabel.string=this._bag.getTotalValue().toLocaleString();
+            // 连续捡不下时保留按钮提示，不让重复的横幅盖住战斗或守圈反馈。
+            if (this._bagFullHint !== (this._fullBagToastCd>0)) {
+                this._bagFullHint=this._fullBagToastCd>0;
+                this._bagTitle.string=this._bagFullHint?'可替换':'背包';
+                this._bagTitle.color=hexColor(this._bagFullHint?'#ffa392':'#fef08a');
+                this._bagTitle.node.setPosition(this._bagFullHint?26:18,20);
+            }
+        } else {
+            this._timerLabel.string = `${wv.icon}W${wv.stage}·${wv.name} ${m < 10 ? '0' + m : m}:${s < 10 ? '0' + s : s}`;
+            this._hpLabel.string = `❤️ ${Math.max(0, Math.round(this._hp))}/${this._maxHp}`;
+            this._bagValLabel.string = `💰 ${formatGold(this._bag.getTotalValue())}`;
+        }
 
+        // 提示使用既有站立判定。靠近星门本身不会增加一个点击撤离动作。
+        const nearGateBtn = this._extractGates.find(g => Math.abs(this._px - g.x) < 58 && Math.abs(this._py - g.y) <= 36);
+        // 与实际结算顺序一致。离圈后只计算仍能继续的卷轴读条。
+        const guarding=this._ambush.active;
+        const duration=guarding?this._ambush.duration:this._chapter.extractSec/this._extractSpeedMult;
+        const inside=guarding ? Math.hypot(this._px-this._ambush.gateX,this._py-this._ambush.gateY)<=122
+            : !!nearGateBtn && this._gateCharged && this._bag.items.length>0;
+        const scroll=this._escapeScrollTimer>0 && (!inside || this._escapeScrollTimer<=duration-this._extractProgress);
+        const bar=this._extractionBar;
+        if (bar) {
+            const visible=scroll || (!this._arenaTrial && (guarding || this._extractProgress>0));
+            if (bar.node.active!==visible) bar.node.active=visible;
+            if (visible) {
+                const width=510*(scroll ? 1-this._escapeScrollTimer/SCROLL_SECONDS : Math.min(1,this._extractProgress/duration));
+                bar.clear();
+                bar.fillColor=hexColor('#462238');bar.rect(-255,-3,510,6);bar.fill();
+                if (width>0) {
+                    bar.fillColor=hexColor(guarding && !scroll?'#ff655e':'#65e5c1');bar.rect(-255,-3,width,6);bar.fill();
+                    bar.fillColor=hexColor('#fff2bf');bar.rect(width-257,-4,4,8);bar.fill();
+                }
+            }
+        }
         if (this._arenaTrial) {
-            this._statusBanner.string = `⚔️ 血封角斗厅！坚守 ${Math.max(0, this._arenaTrial.timer).toFixed(1)}s (第${this._arenaTrial.wave}/3波)`;
+            this._statusBanner.string = `角斗厅 ${this._arenaTrial.wave}/3 · 坚守 ${Math.max(0, this._arenaTrial.timer).toFixed(1)} 秒`;
         } else if (this._ambush.active) {
             const leftS = Math.max(0, this._ambush.duration - this._extractProgress);
             const dAmb = Math.hypot(this._px - this._ambush.gateX, this._py - this._ambush.gateY);
-            this._statusBanner.string = dAmb <= 122 ? `🚨 死守星门伏击！还剩 ${leftS.toFixed(1)}s` : dAmb <= 220 ? `⚠️ 快回星门防御圈继续守点！(${leftS.toFixed(1)}s)` : '🌌 已离开原星门 · 可前往任意撤离点切换';
+            if(this._forestArt) {
+                const wave=this._ambush.wavesSpawned;
+                this._statusBanner.string=dAmb<=122 ? `${wave ? '伏击 '+wave+'/3' : '星门伏击'} · 守住红圈  ${leftS.toFixed(1)} 秒`
+                    : dAmb<=220 ? `返回红圈 · 还需 ${leftS.toFixed(1)} 秒` : '已离开红圈 · 可更换撤离点';
+            } else this._statusBanner.string = dAmb <= 122 ? `🚨 死守星门伏击！还剩 ${leftS.toFixed(1)}s` : dAmb <= 220 ? `⚠️ 快回星门防御圈继续守点！(${leftS.toFixed(1)}s)` : '🌌 已离开原星门 · 可前往任意撤离点切换';
         } else if (this._extractProgress > 0) {
             const pct = Math.min(100, Math.round((this._extractProgress / (this._chapter.extractSec / this._extractSpeedMult)) * 100));
-            this._statusBanner.string = `🌌 星门吟唱中... ${pct}%`;
-        } else {
+            this._statusBanner.string = this._forestArt
+                ? `${nearGateBtn?'正在撤离':'进度回退'}  ${pct}%`
+                : `🌌 星门吟唱中... ${pct}%`;
+        } else if (!this._forestArt) {
             const sealTxt = this._bossKilled ? '领主已败，待撤离' : this._bossSpawned ? '👹领主已醒' : `🔑血印:${this._bossSealsBroken}/${this._bossSealsTotal}`;
             this._statusBanner.string = `${sealTxt} | 💠符石:${this._runestones} | ✨${this._manaDust}`;
         }
 
         if (this._bloodlineHudLabel) {
-            if (this._bloodlineKey === 'exp') this._bloodlineHudLabel.string = `✨ 奥术师 · 星弹充能 ${this._blArcaneHits}/5`;
-            else if (this._bloodlineKey === 'extract_shield') this._bloodlineHudLabel.string = this._blPaladinShield ? '🛡️ 圣殿守卫 · 圣光护盾就绪!' : `🛡️ 圣殿守卫 · 护盾充能 ${Math.max(0, this._blPaladinCd).toFixed(1)}s`;
-            else if (this._bloodlineKey === 'chest_speed') this._bloodlineHudLabel.string = this._blShadowHaste > 0 ? `🗡️ 潜行者 · 影步疾风 ${this._blShadowHaste.toFixed(1)}s` : (this._stealthTimer > 0 ? `🗡️ 潜行者 · 暗影隐身 ${this._stealthTimer.toFixed(1)}s` : '🗡️ 潜行者 · 翻滚影刃+隐身');
-            else if (this._bloodlineKey === 'greed_fortune') this._bloodlineHudLabel.string = `⚗️ 炼金师 · 点金酸池 | 雷达 ${Math.max(0, this._blRadarTimer).toFixed(0)}s`;
-            else if (this._bloodlineKey === 'elite_heal') this._bloodlineHudLabel.string = this._blFuryStacks > 0 ? `🩸 猩红猎手 · 血怒 ${this._blFuryStacks}/5 (+${this._blFuryStacks * 6}%攻)` : `🩸 猩红猎手 · 血斩充能 ${this._blCrimsonKills % 3}/3`;
-            else if (this._bloodlineKey === 'astral_extract') this._bloodlineHudLabel.string = '🌠 星界行者 · 二段跳陨星 | 相位瞬步';
+            const starLimit = this._blCards['blc_arcane_1'] ? 3 : 5;
+            const waveLimit = this._blCards['blc_crimson_2'] ? 2 : 3;
+            if (this._bloodlineKey === 'exp') this._bloodlineHudLabel.string = `奥术师 · 星弹充能 ${Math.min(this._blArcaneHits, starLimit)}/${starLimit}`;
+            else if (this._bloodlineKey === 'extract_shield') this._bloodlineHudLabel.string = this._blPaladinShield ? '圣殿守卫 · 圣光护盾就绪!' : `圣殿守卫 · 护盾充能 ${Math.max(0, this._blPaladinCd).toFixed(1)}s`;
+            else if (this._bloodlineKey === 'chest_speed') this._bloodlineHudLabel.string = this._blShadowHaste > 0 ? `潜行者 · 影步疾风 ${this._blShadowHaste.toFixed(1)}s` : (this._stealthTimer > 0 ? `潜行者 · 暗影隐身 ${this._stealthTimer.toFixed(1)}s` : '潜行者 · 翻滚影刃+隐身');
+            else if (this._bloodlineKey === 'greed_fortune') this._bloodlineHudLabel.string = `炼金师 · 点金酸池 | 雷达 ${Math.max(0, this._blRadarTimer).toFixed(0)}s`;
+            else if (this._bloodlineKey === 'elite_heal') this._bloodlineHudLabel.string = this._blFuryStacks > 0 ? `猩红猎手 · 血怒 ${this._blFuryStacks}/${this._blCards['blc_crimson_1'] ? 8 : 5} (+${this._blFuryStacks * 6}%攻)` : `猩红猎手 · 血斩充能 ${this._blCrimsonKills % waveLimit}/${waveLimit}`;
+            else if (this._bloodlineKey === 'astral_extract') this._bloodlineHudLabel.string = '星界行者 · 二段跳陨星 | 相位瞬步';
         }
 
         const carry = this.getBigRedCarryState();
         const curseBox = this._curseLabel.node.parent!;
         if (this._curseKillsLeft > 0) {
             curseBox.active = true;
-            this._curseLabel.string = `☠️ 深渊血咒：无伤杀 ${this._curseKillsLeft} 怪解咒（受击咒杀！）`;
+            this._curseLabel.string = `深渊血咒：无伤杀 ${this._curseKillsLeft} 怪解咒（受击咒杀！）`;
         } else if (this._curseBuffTimer > 0) {
             curseBox.active = true;
-            this._curseLabel.string = `✨ 破咒狂喜 (${this._curseBuffTimer.toFixed(0)}s)：全攻+22% 移速+12%`;
+            this._curseLabel.string = `破咒狂喜 (${this._curseBuffTimer.toFixed(0)}s)：全攻+22% 移速+12%`;
         } else if (carry.count > 0) {
             curseBox.active = true;
-            this._curseLabel.string = `🔴 携红（撤离伏击）：${carry.labels.slice(0, 2).join(' | ')}`;
+            this._curseLabel.string = this._forestArt ? `携红伏击 · ${carry.labels.slice(0,2).join(' / ')}` : `🔴 携红（撤离伏击）：${carry.labels.slice(0, 2).join(' | ')}`;
         } else if (this._ally) {
             curseBox.active = true;
-            this._curseLabel.string = `👥 队友【银月猎手】${this._ally.reviveUsed ? '已救援' : '待命互救'}`;
+            this._curseLabel.string = `银月猎手 · ${this._ally.reviveUsed ? '已救援' : '可救援 1 次'}`;
         } else {
             curseBox.active = false;
         }
@@ -3814,25 +4628,60 @@ export class BattleController extends Component {
             const cid = eqCons[i];
             if (!cid || !this._consumableLabels[i]) continue;
             const cfg = getConsumableById(cid);
+            if(this._controls) {
+                this._controls.updateItem(i, SaveManager.inst.data.consumables[cid]||0, this._consumableCds[i],
+                    cfg.cooldown, cid==='item_heal' && this._hp<=this._maxHp*.4);
+                continue;
+            }
             this._consumableLabels[i].string = `${cfg.icon}\nx${SaveManager.inst.data.consumables[cid] || 0}`;
         }
 
-        // 旧槽位不再复用，需要销毁节点才能释放每个标签的文字纹理。
-        this._weaponsBar.destroyAllChildren();
-        for (let i = 0; i < 4; i++) {
-            const rw = this._weapons[i];
-            const slot = createUINode('WSlot_' + i, this._weaponsBar, 158, 38, -246 + i * 164, 0);
-            if (!rw) {
-                drawBox(slot, '#1d1729', 220, '#3f3554', 1.5, 8);
-                createLabel('空魔器槽', slot, 15, '#71717a', 148, 28, 0, 0, 'center');
-            } else {
-                const gf = SaveManager.inst.data.weaponGodForge[rw.id] || 0;
-                drawBox(slot, rw.isMythicAwakened || gf > 0 ? '#4d0a1a' : rw.isSuper ? '#33230d' : '#1d1729', 240, rw.isMythicAwakened || gf > 0 ? '#ff3b4e' : rw.cfg.colorHex, 2, 8);
-                const tag = rw.isOverloaded ? '超载' : rw.isMythicAwakened ? '神话' : rw.isSuper ? '超武' : gf > 0 ? `神${gf}·L${rw.level}` : `Lv${rw.level}`;
-                createLabel(`${rw.cfg.name.slice(0, 3)}·${tag}`, slot, 15, '#fef08a', 148, 28, 0, 0, 'center', true);
+        // 只在槽位外观变化时重画，避免每帧创建标签并发起图集请求。
+        const weaponKey = this._forestArt ? this._weapons.map(w =>
+            [w.id,w.level,w.isOverloaded,w.isMythicAwakened,w.isSuper,SaveManager.inst.data.weaponGodForge[w.id]].join('/')
+        ).join('|') : '';
+        if (!this._forestArt || weaponKey !== this._weaponBarKey || !this._weaponsBar.children.length) {
+            const shortName: Record<string,string> = {
+                sword_dragon:'巨剑',staff_arcane:'法杖',bow_elf:'月神弓',whip_crimson:'魔鞭',
+                tome_necro:'魔典',shield_holy:'圣盾',dagger_shadow:'飞刃',flask_thunder:'雷瓶',
+            };
+            this._weaponBarKey = weaponKey;
+            this._weaponsBar.destroyAllChildren();
+            for (let i = 0; i < 4; i++) {
+                const rw = this._weapons[i];
+                const slot = createUINode('WSlot_' + i, this._weaponsBar, 158, 38, -246 + i * 164, 0);
+                if (!rw) {
+                    drawBox(slot, '#1d1729', 220, '#3f3554', 1.5, 8);
+                    createLabel(this._forestArt?'◇':'空魔器槽', slot, this._forestArt?22:15, '#71717a', 148, 28, 0, 0, 'center');
+                } else {
+                    const gf = SaveManager.inst.data.weaponGodForge[rw.id] || 0;
+                    drawBox(slot, rw.isMythicAwakened || gf > 0 ? '#4d0a1a' : rw.isSuper ? '#33230d' : '#1d1729', 240, rw.isMythicAwakened || gf > 0 ? '#ff3b4e' : rw.cfg.colorHex, 2, 8);
+                    const tag = rw.isOverloaded ? '超载' : rw.isMythicAwakened ? '神话' : rw.isSuper ? '超武' : gf > 0 ? `神${gf}·L${rw.level}` : `Lv${rw.level}`;
+                    if(this._forestArt) {
+                        chapterIcon(slot,rw.id,36,-58,0);
+                        createLabel(`${shortName[rw.id] || rw.cfg.name} · ${tag}`,slot,19,'#ffebbc',112,32,18,0,'center',true);
+                    } else createLabel(`${rw.cfg.name.slice(0, 3)}·${tag}`, slot, 15, '#fef08a', 148, 28, 0, 0, 'center', true);
+                }
             }
         }
 
+        // 只重绘获得强化的槽位边框。与战斗同一时钟，暂停时不消耗反馈时间。
+        for(let i=this._growthSlots.length-1;i>=0;i--){
+            const pulse=this._growthSlots[i];
+            const slot=this._weaponsBar.getChildByName('WSlot_'+pulse.index);
+            if(!slot)continue;
+            const age=((this._forestArt?.clock||0)-pulse.start)/pulse.duration;
+            const glow=slot.getChildByName('Growth');
+            if(age>=1){
+                glow?.destroy();
+                this._growthSlots.splice(i,1);
+            }else{
+                const g=drawBox(glow||createUINode('Growth',slot,158,38),pulse.color,Math.round(62*(1-age)),undefined,0,8);
+                g.strokeColor=hexColor(pulse.color,Math.round(242*(1-age)));
+                g.lineWidth=3;
+                g.roundRect(-79,-19,158,38,8);g.stroke();
+            }
+        }
         if (this._extractCompassLabel && this._extractGates.length > 0) {
             let bestG = this._extractGates[0];
             let bestD = 1e9;
@@ -3843,15 +4692,29 @@ export class BattleController extends Component {
             const dirs = ['▶', '↘', '▼', '↙', '◀', '↖', '▲', '↗'];
             const arrow = dirs[(Math.round(Math.atan2(bestG.y - this._py, bestG.x - this._px) / (Math.PI / 4)) + 8) % 8];
             const meters = Math.max(1, Math.round(bestD / 24));
-            if (!this._gateCharged) {
-                this._extractCompassLabel.string = `🔒 星门休眠 · 石碑${this._wildRunesLit}/2 或斩1精英`;
+            if(this._arenaTrial){
+                this._extractCompassLabel.string='血封试炼 · 清完三波可提前解封';
+            } else if (this._forestArt && this._gateCharged && !this._ambush.active && this._extractProgress<=0) {
+                this._extractCompassLabel.string=nearGateBtn
+                    ? (!this._bag.items.length?'先拾取一件战利品再撤离':carry.count?'携红进入光圈 · 守住三波':'站在光圈内撤离')
+                    : `${bestG.name}   ${arrow}  ${meters}米${this.findNearRune(90)?.roomId===0?'':'  ·  查看地图'}`;
+            } else if (!this._gateCharged) {
+                this._extractCompassLabel.string = this._forestArt
+                    ? `星门休眠 · 野外石碑 ${this._wildRunesLit}/2 或击败精英`
+                    : `🔒 星门休眠 · 石碑${this._wildRunesLit}/2 或斩1精英`;
             } else if (this._ambush.active) {
                 const dAmb = Math.hypot(this._px - this._ambush.gateX, this._py - this._ambush.gateY);
                 const pct = Math.min(100, Math.round((this._extractProgress / this._ambush.duration) * 100));
-                this._extractCompassLabel.string = dAmb <= 220 ? `🚨 星门伏击战 ${pct}% · 坚守红色法阵圈！` : `🌌 ${bestG.name} ${arrow} ${meters}m · 可切换任意星门撤离`;
+                if(this._forestArt && dAmb<=220) {
+                    const a=Math.atan2(this._ambush.gateY-this._py,this._ambush.gateX-this._px);
+                    const back=dirs[(Math.round(a*4/Math.PI)+8)%8];
+                    this._extractCompassLabel.string=dAmb<=122 ? `${this._ambush.gateName} · 已坚守 ${pct}%` : `${this._extractProgress>0?'进度回退':'重新守点'}  ${back}  回到原星门`;
+                } else this._extractCompassLabel.string = dAmb <= 220 ? `🚨 星门伏击战 ${pct}% · 坚守红色法阵圈！` : `🌌 ${bestG.name} ${arrow} ${meters}m · 可切换任意星门撤离`;
             } else if (this._extractProgress > 0) {
                 const pct = Math.min(100, Math.round((this._extractProgress / (this._chapter.extractSec / this._extractSpeedMult)) * 100));
-                this._extractCompassLabel.string = `🌌 正在撤离 ${pct}% · 保持站在光圈内！`;
+                this._extractCompassLabel.string = this._forestArt
+                    ? (nearGateBtn ? `${nearGateBtn.name} · 留在光圈内` : `${bestG.name}  ${arrow}  ${meters}米 · 回到光圈`)
+                    : `🌌 正在撤离 ${pct}% · 保持站在光圈内！`;
             } else if (bestD < 75) {
                 this._extractCompassLabel.string = this._bag.items.length > 0 ? (carry.count > 0 ? '🚨 携红站入星门将触发守点伏击！' : '🌌 撤离点就在脚下！站立撤离') : `🌌 ${bestG.name} · 摸1件宝即可撤离`;
             } else {
@@ -3864,14 +4727,32 @@ export class BattleController extends Component {
         const goal = this.battleGuide(!!bossEnt && Math.hypot(bossEnt.x - this._px, bossEnt.y - this._py) < 620);
         if (this._skipGuide.active !== !!goal) {
             this._skipGuide.active = !!goal;
-            this._statusBanner.node.setPosition(goal ? -40 : 0, 0);
+            this._statusBanner.node.setPosition(goal ? (this._forestArt?-49:-40) : 0, 0);
+        }
+        if(this._forestArt) {
+            const y=curseBox.active?248:294;
+            if(this._bossBarBox.position.y!==y){
+                this._bossBarBox.setPosition(-70,y);
+                this._warnings?.setOffset(y-294);
+            }
         }
         if (goal) this._statusBanner.string = goal;
+        if (this._forestArt && !this._ambush.active && !this._arenaTrial && !this._extractProgress) {
+            if(!goal) this._statusBanner.string=`血印 ${this._bossSealsBroken}/${this._bossSealsTotal}    符石 ${this._runestones}    魔尘 ${this._manaDust}`;
+            if(!goal && this._bossKilled) this._statusBanner.string='领主已败 · 成功撤离才计入试炼';
+            else if (bossEnt && Math.hypot(bossEnt.x-this._px,bossEnt.y-this._py)>=620 && (!goal || goal.includes('圣匣') || goal.includes('领主已苏醒') || goal.includes('搜集战利品'))) {
+                const angle=Math.atan2(bossEnt.y-this._py,bossEnt.x-this._px);
+                const meters=Math.round(Math.hypot(bossEnt.x-this._px,bossEnt.y-this._py)/24);
+                this._statusBanner.string='领主已醒  '+['→','↘','↓','↙','←','↖','↑','↗'][(Math.round(angle*4/Math.PI)+8)%8]+' '+meters+'米 · 点右侧地图';
+            }
+        }
         if (bossEnt && Math.hypot(bossEnt.x - this._px, bossEnt.y - this._py) < 620) {
             this._bossBarBox.active = true;
             const stateTag = bossEnt.stunTimer > 0 ? '💥虚弱易伤!' : bossEnt.phase >= 2 ? '🔥P2狂暴' : 'P1';
             const shText = bossEnt.shield > 0 ? ` | 🛡️护盾 ${Math.round(bossEnt.shield)}` : '';
-            this._bossBarLabel.string = `👹 ${bossEnt.name} [${stateTag}] ${Math.max(0, Math.round(bossEnt.hp))}/${Math.round(bossEnt.maxHp)}${shText}`;
+            this._bossBarLabel.string = this._forestArt
+                ? `${bossEnt.name} · ${bossEnt.stunTimer>0?'虚弱':bossEnt.phase>=2?'狂暴':'一阶段'}  ${Math.max(0,Math.round(bossEnt.hp))}/${Math.round(bossEnt.maxHp)}${bossEnt.shield>0?'  盾 '+Math.round(bossEnt.shield):''}`
+                : `👹 ${bossEnt.name} [${stateTag}] ${Math.max(0, Math.round(bossEnt.hp))}/${Math.round(bossEnt.maxHp)}${shText}`;
             const bg = this._bossBarGfx;
             bg.clear();
             bg.fillColor = hexColor('#140812', 255); bg.rect(-206, -8, 412, 16); bg.fill();
@@ -3885,16 +4766,44 @@ export class BattleController extends Component {
             this._bossBarBox.active = false;
         }
 
-        const nearGateBtn = this._extractGates.find(g => Math.abs(this._px - g.x) < 58 && Math.abs(this._py - g.y) <= 36);
+        if (this._forestArt && !goal && !this._arenaTrial && !guarding && !this._extractProgress && !scroll) {
+            const missed=this.nearestDroppedRed();
+            if(missed){
+                const dx=missed.x-this._px,dy=missed.y-this._py;
+                const name=getLootById(missed.lootId).name;
+                if(this.canPickUpFromBag(missed)){
+                    this._statusBanner.string=name+'在脚边 · 背包内可高价替换';
+                }else if(!bossEnt || Math.hypot(dx,dy)<420){
+                    const arrow=['→','↘','↓','↙','←','↖','↑','↗'][(Math.round(Math.atan2(dy,dx)*4/Math.PI)+8)%8];
+                    this._statusBanner.string=name+'未拾取 '+arrow+' '+Math.max(1,Math.round(Math.hypot(dx,dy)/24))+'米 · 查看地图';
+                }
+            }
+        }
+        if (scroll) {
+            const seconds=(Math.ceil(this._escapeScrollTimer*10)/10).toFixed(1);
+            this._statusBanner.string = `${guarding?'伏击中 · ':''}归途卷轴 · ${seconds} 秒后撤离`;
+            this._extractCompassLabel.string = '卷轴已生效 · 存活至读条结束';
+        }
+
         const nearCw = this.findNearCrackedWall(98);
         const rune = this.findNearRune(72);
         const obelisk = this.findNearProp('abyss_obelisk', 82);
         const altar = this.findNearProp('blood_altar', 76);
         const nw = this.findNearWard(86);
-        if (nearCw) this._contextBtnLabel.string = '💥\n击碎暗壁\n(E/翻滚)';
+        const seal = this.findNearProp('blood_seal', 76);
+        const trial = !this._arenaTrial && this.findNearProp('trial_monolith', 76);
+        const altarText = '猩红血祭\n(-' + (this._perkVampPact ? 15 : 25) + '%血)';
+        if(this._forestArt) {
+            this._contextBtnLabel.string=nearCw?'击碎\n暗壁':seal?'破除\n血印':trial?'开启\n试炼':
+                rune?'传送\n石碑':obelisk?'深渊契约\n幸运+0.45':altar?altarText:
+                nw?.sealed?(this._runestones?'符石\n解封':'需要\n符石'):
+                nw?'注魔结界\n(15魔尘)':'开背包';
+        } else if (nearCw) this._contextBtnLabel.string = '💥\n击碎暗壁\n(E/翻滚)';
+        else if (seal) this._contextBtnLabel.string = '破除血印\n(E键)';
+        else if (trial) this._contextBtnLabel.string = '开启试炼\n(E键)';
         else if (rune) this._contextBtnLabel.string = '🔷\n传送石碑\n(E键)';
-        else if (obelisk) this._contextBtnLabel.string = '🎲\n深渊契约\n(+45%红)';
-        else if (altar) this._contextBtnLabel.string = '🩸\n猩红血祭\n(-25%血)';
+        else if (obelisk) this._contextBtnLabel.string = '🎲\n深渊契约\n幸运+0.45';
+        else if (altar) this._contextBtnLabel.string = '🩸\n' + altarText;
         else if (nw && nw.sealed) this._contextBtnLabel.string = '💠\n破除封印\n(E键)';
         else if (nw) this._contextBtnLabel.string = '🔮\n注魔结界\n(15魔尘)';
         else if (nearGateBtn) this._contextBtnLabel.string = '🌌\n撤离点\n站立撤离';
@@ -3902,11 +4811,16 @@ export class BattleController extends Component {
     }
 
     private finishBattle(success: boolean, reason: string): void {
+        if (this._ended) return;
         this._ended = true;
+        this._stopFrameWatch?.();
+        this._stopFrameWatch=undefined;
         this._paused = true;
         this._onToast(''); // 结算页不延续战斗中尚未消失的提示。
 
         const save = SaveManager.inst.data;
+        if(success)GameSfx.extract();
+        const goldBefore = save.gold;
         const kept = success ? this._bag.items : this._bag.items.filter(i => i.inSafeBox);
         const lost = success ? [] : this._bag.items.filter(i => !i.inSafeBox);
 
@@ -3968,7 +4882,7 @@ export class BattleController extends Component {
             : doneTrials === 3 ? '本章已通关'
             : doneTrials === 2 && !chProg.bossKilled ? '还需击败领主后成功撤离'
             : this._chapter.id < CHAPTERS.length ? '可分局完成，三项全达成解锁下章' : '三项可分局完成';
-        lines.push(
+        if (!this._forestArt) lines.push(
             `试炼 ${doneTrials}/3 · ${trialTip}`,
             `单局最高带出 ${(chProg.bestRunVal || 0).toLocaleString()} / ${this._chapter.conquestGoldGoal.toLocaleString()}${chProg.bestRunVal >= this._chapter.conquestGoldGoal ? ' ✅' : ''}`,
             `击败领主后撤离 ${chProg.bossKilled ? '✅' : '0/1'}   携本章大红撤离 ${chProg.redExtracted ? '✅' : '0/1'}`,
@@ -4005,6 +4919,7 @@ export class BattleController extends Component {
             lines,
             !success && !this._adRescueUsed && lost.length > 0,
             () => {
+                if (this._adRescueUsed) return;
                 this._adRescueUsed = true;
                 let recoveryTip = '';
                 lost.sort((a, b) => getLootById(b.lootId).value - getLootById(a.lootId).value);
@@ -4025,6 +4940,9 @@ export class BattleController extends Component {
                 if (recoveryTip) this._onToast(recoveryTip);
             },
             () => this._onExitBattle(),
+            this._forestArt ? {chapterId:this._chapter.id,credited:save.gold-goldBefore,totalVal,redCount,unidCount,doneTrials,trialTip,
+                best:chProg.bestRunVal||0, goal:this._chapter.conquestGoldGoal,
+                boss:!!chProg.bossKilled,red:!!chProg.redExtracted} : undefined,
         );
     }
 }

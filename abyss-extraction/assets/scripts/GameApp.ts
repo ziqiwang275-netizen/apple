@@ -13,6 +13,7 @@ export class GameApp extends Component {
     private _toastRoot!: Node;
     private _toastLabel!: Label;
     private _toastTimer = 0;
+    private _forestBattle?: Node;
 
     onLoad(): void {
         // 初始化本地存档并预加载全套暗黑手绘贴图
@@ -32,6 +33,8 @@ export class GameApp extends Component {
 
     update(dt: number): void {
         if (this._toastTimer > 0) {
+            // 战斗提示也可能在打开地图或背包后才消失，及时让出按钮区。
+            if (this._forestBattle?.isValid) this.placeBattleToast();
             this._toastTimer -= dt;
             if (this._toastTimer <= 0) {
                 this._toastRoot.active = false;
@@ -39,11 +42,26 @@ export class GameApp extends Component {
         }
     }
 
+    private placeBattleToast(): void {
+        const battle=this._forestBattle;
+        if (!battle?.isValid || battle.getChildByName('ModalRoot')?.children.length) {
+            this._toastRoot.setPosition(0,588);
+            this._toastRoot.setScale(1,1);
+            return;
+        }
+        // 与底部操作区共用安全区基准。长屏不再把战斗提示压到跳跃时的掉落物铭牌上。
+        const dock=battle.getChildByPath('HudRoot/HudBottom');
+        const k=dock?.scale.x ?? 1;
+        this._toastRoot.setPosition(dock?.position.x ?? 0,(dock?.position.y ?? 0)-337*k);
+        this._toastRoot.setScale(k,k);
+    }
+
     public showToast(msg: string): void {
         this._toastLabel.string = msg;
         this._toastRoot.active = !!msg;
         this._toastTimer = msg ? 2.6 : 0;
         if (!msg) return;
+        this.placeBattleToast();
         // 置顶确保不被弹窗遮挡
         this._toastRoot.setSiblingIndex(this.node.children.length - 1);
     }
@@ -51,6 +69,8 @@ export class GameApp extends Component {
     public enterAcademy(): void {
         // 快速结算返回时，上一局的战斗提示不应遮住学院资源栏。
         this.showToast('');
+        this._forestBattle=undefined;
+        this._toastRoot.setPosition(0,588);
         // 离局后销毁战斗页，让 BattleController.onDestroy 注销全局按键监听。
         this._stageRoot.destroyAllChildren();
         const node = createUINode('AcademyPage', this._stageRoot, 720, 1280, 0, 0);
@@ -62,9 +82,11 @@ export class GameApp extends Component {
     }
 
     public enterBattle(chapterId: number, isNightmare: boolean, isCoop: boolean): void {
+        this.showToast('');
         // 回访时会重建学院，进局就销毁旧页并释放其文字和精灵节点。
         this._stageRoot.destroyAllChildren();
         const node = createUINode('BattlePage', this._stageRoot, 720, 1280, 0, 0);
+        this._forestBattle=node;
         const battle = node.addComponent(BattleController);
         battle.initBattle(
             chapterId,
