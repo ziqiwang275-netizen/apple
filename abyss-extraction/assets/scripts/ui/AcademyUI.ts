@@ -1,5 +1,5 @@
 import { GameSfx } from '../core/GameSfx';
-import { action, scrollRows, crest, enamel, heading, ink, stage, wash, workshopScene } from './AcademyArt';
+import { academyPanel, setFace, action, scrollRows, crest, enamel, heading, ink, stage, wash, workshopScene } from './AcademyArt';
 import { chapterIcon } from './ChapterOneIcons';
 import { Color, Component, EventKeyboard, input, Input, KeyCode, Graphics, Label, Mask, Node, sys, view } from 'cc';
 import {
@@ -25,6 +25,13 @@ import { SaveManager } from '../core/SaveManager';
 import { SpriteLoader } from '../core/SpriteLoader';
 import { EpicFusionCinematic } from './EpicFusionCinematic';
 import { createLabel, createModalBackdrop, createUINode, drawBox, hexColor, formatGold } from './UIHelper';
+
+// 仅合并演出文案，传给动画和扣料逻辑的仍是逐件 ID。
+function materialNames(items:string[]):string {
+    const counts=new Map<string,number>();
+    for(const id of items)counts.set(id,(counts.get(id)??0)+1);
+    return Array.from(counts,([id,count])=>getLootById(id).name.split('·')[0]+(count>1?' ×'+count:'')).join(' + ');
+}
 
 type AcademyTab = 'lobby' | 'forge' | 'warehouse' | 'alchemy';
 
@@ -344,11 +351,10 @@ export class AcademyUI extends Component {
                 const used=before[id]-(s.warehouse[id]||0);
                 for (let i=0;i<used;i++) materials.push(id);
             }
-            const names=materials.map(id=>getLootById(id).name.split('·')[0]);
             this._onToast('');
             EpicFusionCinematic.play(this._modalRoot,{
                 redCfg:red,weaponCfg:w,materials,modeTitle:'永久神铸 '+next.tier+' 阶达成',
-                subTitle:'消耗 '+names.join(' + ')+' · 永久攻击 +'+next.atkBonusPct+'%',accentHex:'#e8b84b',
+                subTitle:'消耗 '+materialNames(materials)+' · 永久攻击 +'+next.atkBonusPct+'%',accentHex:'#e8b84b',
                 onDone:()=>this.finishAction(r)
             });
         },false,96,next?.goldCost);
@@ -371,6 +377,9 @@ export class AcademyUI extends Component {
             const width=amount.length*14;
             crest(n,'coin',27,-width/2-3,-18);
             ink(n,amount,17,-18,23,width+14,SaveManager.inst.data.gold<cost?'#ffd2c2':'#fff2d7','roboto');
+        }else if(id==='ConfirmSmelt'||id==='CloseSmelt'){
+            enamel(n,w,h-5,bright);
+            ink(n,txt,0,0,25,w-22);
         }else{
             drawBox(n,bright?'#833d24':'#30233f',252,bright?'#ffbf6e':'#9f785f',2,16);
             ink(n,txt,0,0,23,w-14,bright?'#ffedbc':'#f1dfcd','sans');
@@ -505,24 +514,30 @@ export class AcademyUI extends Component {
     private openSafeBoxModal(){
         const m=SaveManager.inst,s=m.data,next=SAFEBOX_TIERS[s.safeBoxLevel];
         const p=this.panel('SafeBoxModal','安全魔匣',921);
-        crest(p,'safe',70,-141,397);
         ink(p,'放入魔匣的物品在阵亡后仍会保留',0,301,24,560,'#ffcf91','sans');
         SAFEBOX_TIERS.forEach((t,i)=>{
             const row=createUINode('Tier_'+t.lv,p,555,66,0,218-i*75);
             const active=t.lv===s.safeBoxLevel;
             drawBox(row,active?'#293b3a':'#2b2138',255,active?'#91daba':'#655061',1.6,14);
-            ink(row,'Lv.'+t.lv+'    '+t.cols+' × '+t.rows+'    '+t.cols*t.rows+' 格',-118,0,24,290);
-            ink(row,active?'当前':t.lv<s.safeBoxLevel?'已解锁':'通关第 '+t.clearChapter+' 章免费',133,0,22,241,active?'#a4efd3':'#d7c3e3','sans');
+            ink(row,'Lv.'+t.lv,-217,0,23,85,'#d1b6a0','roboto');
+            ink(row,t.cols+' × '+t.rows+'   ·   '+t.cols*t.rows+' 格',-72,0,25,186);
+            ink(row,active?'当前容量':t.lv<s.safeBoxLevel?'已解锁':'首通第 '+t.clearChapter+' 章免费',153,0,23,227,active?'#a4efd3':'#d7c3e3','sans');
         });
-        ink(p,next?next.desc:'已达最大容量',0,-155,24,565,'#ecdbed','sans');
+        ink(p,next?next.desc:'已达最大容量',0,-143,24,565,'#ecdbed','sans');
         if(next){
+            ink(p,'也可任选一种货币提前扩容',0,-182,22,550,'#f6c587','sans');
             for(const k of ['gold','diamond'] as const){
                 const gold=k==='gold';
-                this.chip(p,'Pay_'+k,gold?next.costGold.toLocaleString()+' 金币':next.costDia+' 钻石',gold?-140:140,-249,253,()=>{
+                const button=action(p,'Pay_'+k,255,98,gold?-140:140,-261,()=>{
                     const result=m.upgradeSafeBox(k);
                     if(!result.ok){this._onToast(result.msg);return}
                     p.parent!.destroy();this.finishAction(result);this.openSafeBoxModal();
-                },gold,78);
+                });
+                enamel(button,255,93,gold);
+                ink(button,gold?'金币扩容':'钻石扩容',0,18,25,219);
+                const price=(gold?next.costGold:next.costDia).toLocaleString('en-US');
+                crest(button,gold?'coin':'diamond',29,-price.length*6.6-4,-19);
+                ink(button,price,17,-19,24,178,'#fff0c7','roboto');
             }
         }
         this.confirmPanel(p,'关闭',0,-367,()=>p.parent!.destroy());
@@ -550,7 +565,7 @@ export class AcademyUI extends Component {
             this._onToast('');
             EpicFusionCinematic.play(this._modalRoot,{
                 redCfg:getLootById('red_genesis_core'),materials:picks.slice(),
-                modeTitle:'三圣归元 · 熔炼成功',subTitle:'消耗 '+picks.map(id=>getLootById(id).name.split('·')[0]).join(' + '),
+                modeTitle:'三圣归元 · 熔炼成功',subTitle:'消耗 '+materialNames(picks),
                 onDone:()=>{this._onToast(result.msg);this.render()},
             });
         },true,76);
@@ -583,7 +598,9 @@ export class AcademyUI extends Component {
     private panel(name:string,title:string,h:number) {
         const bg=createModalBackdrop(this._modalRoot,name);
         const panel=createUINode('Panel',bg,634,h);
-        drawBox(panel,'#1c162e',254,'#bd905d',2,28);
+        academyPanel(panel);
+        const icon=({SafeBoxModal:'safe',BloodlineModal:'blood',Manual:'book',Receipt:'lens',SmeltModal:'fire'} as Record<string,string>)[name];
+        if(icon)crest(panel,icon,59,-(title.length*18+46),h/2-63);
         ink(panel,title,0,h/2-63,36,530);
         wash(panel,510,2,0,h/2-108,'line');
         return panel;
@@ -606,8 +623,9 @@ export class AcademyUI extends Component {
             ['键盘操作','A / D 移动　W 跳跃　S 下穿　空格翻滚\nE 交互　B 背包　M 地图　Esc 暂停'],
         ];
         lines.forEach(([title,body],i)=>{
+            if(i)wash(p,525,2,0,381-i*133,'line');
             ink(p,title,0,353-i*133,27,538,'#ffd591','serif','left');
-            createLabel(body,p,22,'#e3dced',538,92,0,292-i*133,'left');
+            setFace(createLabel(body,p,24,'#f2e8f3',538,93,0,292-i*133,'left'));
         });
         this.confirmPanel(p,'知道了',-134,-327,()=>bg.destroy(),true);
         this.confirmPanel(p,'开启引导',134,-327,()=>{
@@ -694,21 +712,25 @@ export class AcademyUI extends Component {
 
     private openBloodlineModal() {
         const m=SaveManager.inst,s=m.data,p=this.panel('BloodlineModal','猎人血脉',1080);
-        const list=scrollRows(p,'Bloodlines',606,818,16,BLOODLINES.length*217);
+        const list=scrollRows(p,'Bloodlines',606,818,16,BLOODLINES.length*258);
         BLOODLINES.forEach((bl,i)=>{
             const active=s.selectedBloodlineId===bl.id,owned=s.unlockedBloodlines.includes(bl.id);
-            const row=createUINode('Blood_'+bl.id,list,590,205,0,-106-217*i);
-            drawBox(row,active?'#493044':'#261c36',251,active?'#e8ac62':'#665061',1.4,15);
-            ink(row,bl.name,-86,72,26,365,active?'#ffe29e':'#f4dfcd','serif','left');
-            createLabel(bl.desc,row,22,'#ece0ee',366,67,-86,16,'left');
-            createLabel(bl.skillTag.replace(/^.*?局内技[：:]/,'').trim(),row,22,'#e5b879',544,72,0,-55,'left');
-            this.chip(row,'Choose_'+bl.id,active?'使用中':owned?'切换':formatGold(bl.unlockCostGold)+' 金',191,13,160,()=>{
+            const row=createUINode('Blood_'+bl.id,list,585,243,0,-126-258*i);
+            drawBox(row,active?'#422839':'#20182e',247,active?'#f3bb70':'#755874',active?3:1.6,18);
+            ink(row,bl.name,-117,79,29,297,bl.colorHex,'serif','left');
+            setFace(createLabel(bl.desc,row,24,'#f3e9f4',535,68,0,9,'left'));
+            wash(row,532,2,0,-32,'line');
+            setFace(createLabel(bl.skillTag.replace(/^.*?局内技[：:]/,'').trim(),row,24,'#ffd794',535,72,0,-74,'left'));
+            const pick=action(row,'Choose_'+bl.id,225,78,151,77,()=>{
                 if(!s.unlockedBloodlines.includes(bl.id)){
                     if(s.gold<bl.unlockCostGold){this._onToast('金币不足');return}
                     s.gold-=bl.unlockCostGold;s.unlockedBloodlines.push(bl.id);
                 }
                 s.selectedBloodlineId=bl.id;m.save();p.parent!.destroy();this.render();this._onToast('已切换血脉 · '+bl.name);
-            },!active&&owned);
+            });
+            if(active)drawBox(pick,'#214139',255,'#88d2ab',2,34);
+            else enamel(pick,225,68,owned);
+            ink(pick,active?'使用中':owned?'切换':'解锁 · '+formatGold(bl.unlockCostGold)+' 金',0,0,24,204,active?'#b2ffda':'#ffebc5','sans');
         });
         this.confirmPanel(p,'关闭',0,-466,()=>p.parent!.destroy());
     }

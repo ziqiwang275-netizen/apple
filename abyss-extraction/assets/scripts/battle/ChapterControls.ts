@@ -1,4 +1,4 @@
-import { Graphics, Label, Node, Rect, resources, Size, Sprite, SpriteFrame, Texture2D } from 'cc';
+import { director, Director, EventTouch, Graphics, Label, Node, Rect, resources, Size, Sprite, SpriteFrame, Texture2D } from 'cc';
 import { chapterIcon } from '../ui/ChapterOneIcons';
 import { createLabel, createUINode, hexColor } from '../ui/UIHelper';
 
@@ -143,17 +143,64 @@ function key(parent:Node,name:string,x:number,y:number,w:number,h:number,
     glow.fillColor=hexColor('#fff1b6',65);
     glow.roundRect(-w/2+3,-h/2+3,w-6,h-6,Math.min(w,h)/2-3);glow.fill();
     light.active=false;
+    // 跳、闪、下穿可能在同一帧内按下又松开。仅保留短暂的接触光，动作和持键不延时。
+    const immediate=name==='BtnJump'||name==='BtnDash'||name==='BtnDrop';
+    let owner:number|undefined;
+    let firstDraw:number|undefined;
+    let glowing=false;
+    const stopGlow=()=>{
+        director.off(Director.EVENT_BEFORE_DRAW,checkGlow);
+        firstDraw=undefined;
+        glowing=false;
+    };
+    const checkGlow=()=>{
+        const now=performance.now();
+        if(firstDraw===undefined)firstDraw=now;
+        if(now-firstDraw<65)return;
+        stopGlow();
+        if(owner===undefined)light.active=false;
+    };
+    if(immediate) {
+        hit.on(Node.EventType.NODE_DESTROYED,stopGlow);
+        // 冷却遮罩覆盖按钮中心，细亮边留在遮罩外沿。
+        glow.strokeColor=hexColor('#ffe19e',208);glow.lineWidth=3;
+        glow.roundRect(-w/2+2,-h/2+2,w-4,h-4,Math.min(w,h)/2-2);glow.stroke();
+    }
     const press=(down:boolean)=>{
-        light.active=down;
+        if(immediate && down) {
+            stopGlow();
+            glowing=true;
+            director.on(Director.EVENT_BEFORE_DRAW,checkGlow);
+        }
+        if(down || !immediate)light.active=down;
         face.setScale(down ? .94 : 1,down ? .94 : 1,1);
         hold?.(down);
     };
-    hit.on(Node.EventType.TOUCH_START,()=>press(true));
-    hit.on(Node.EventType.TOUCH_CANCEL,()=>press(false));
-    hit.on(Node.EventType.TOUCH_END,ev=>{
-        ev.propagationStopped=true;
+    // 动作键在按下时消费。物品和交互仍需在原键上松手确认。
+    const release=(cancel=true)=>{
+        if(immediate && (cancel || !glowing)) {
+            stopGlow();
+            light.active=false;
+        }
+        if(owner===undefined)return;
+        owner=undefined;
         press(false);
-        click?.();
+    };
+    hit.on('interrupt-press',release);
+    hit.on(Node.EventType.TOUCH_START,(ev:EventTouch)=>{
+        if(owner!==undefined)return;
+        owner=ev.getID();
+        press(true);
+        if(immediate)click?.();
+    });
+    hit.on(Node.EventType.TOUCH_CANCEL,(ev:EventTouch)=>{
+        if(owner===ev.getID())release();
+    });
+    hit.on(Node.EventType.TOUCH_END,(ev:EventTouch)=>{
+        ev.propagationStopped=true;
+        if(owner===undefined||owner!==ev.getID())return;
+        release(false);
+        if(!immediate)click?.();
     });
     return face;
 }
@@ -175,6 +222,13 @@ export class ChapterControls {
     private cooldown:Label;
     private air=-1;
     private tenths=-1;
+    private dashDuration=0;
+
+    // 以本次翻滚的实际冷却为准，血脉减免和即时重置不沿用上一次的长度。
+    beginRoll(seconds:number) {
+        this.dashDuration=seconds;
+        this.tenths=-1;
+    }
 
     constructor(root:Node,items:string[],actions:Actions) {
         arrow(key(root,'BtnLeft',-291,-468,108,96,undefined,actions.moveLeft),0);
@@ -253,6 +307,13 @@ export class ChapterControls {
             if(left){
                 this.dash.fillColor=hexColor('#110d20',204);
                 this.dash.circle(0,0,46);this.dash.fill();
+                const progress=this.dashDuration>0?1-dashCd/this.dashDuration:0;
+                if(progress>0) {
+                    this.dash.strokeColor=hexColor('#ffcf88');
+                    this.dash.lineWidth=4;
+                    this.dash.arc(0,0,46,Math.PI/2,Math.PI/2-Math.PI*2*progress,false);
+                    this.dash.stroke();
+                }
             }
             this.cooldown.string=left?(left/10).toFixed(1):'';
         }

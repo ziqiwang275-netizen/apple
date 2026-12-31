@@ -1,4 +1,4 @@
-import { action, cardLight, crest, enamel, ink, nightPanel, workshopPanel } from '../ui/AcademyArt';
+import { academyPanel, setFace, action, cardLight, crest, enamel, ink, nightPanel, workshopPanel } from '../ui/AcademyArt';
 import { chapterIcon } from '../ui/ChapterOneIcons';
 import { EventTouch, Game, game, Label, Node, view } from 'cc';
 import {
@@ -93,24 +93,30 @@ export class BattleOverlays {
         return modal;
     }
 
+    private static relicButton(text:string,parent:Node,w:number,h:number,x:number,y:number,click:()=>void,gold=false) {
+        const button=action(parent,'Btn_'+text,w,h,x,y,click);
+        enamel(button,w,h-5,gold);
+        ink(button,text,0,0,26,w-28);
+    }
+
     /** 只有确认后才会消耗大红，取消返回原浮层。 */
     public static confirmFusion(parent: Node, lootId: string, wid: string, confirm: () => void): void {
         const modal = createItemModal(parent, 'FusionConfirmation');
         const panel = createUINode('Panel', modal, 620, 406, 0, 0);
-        drawBox(panel, '#211222', 255, '#df8365', 3, 18);
+        academyPanel(panel);
         const weapon = getWeaponById(wid);
         const overload = SaveManager.inst.data.weaponGodForge[wid] > 0;
-        createLabel('消耗 ' + getLootById(lootId).name + ' ×1', panel, 26, '#fde047', 580, 48, 0, 154, 'center', true);
-        createLabel(weapon.name + (overload ? ' · 禁忌超载' : ' · 神话觉醒'), panel, 24, '#ff9c9c', 580, 44, 0, 97, 'center', true);
-        createLabel(overload ? '强化攻击、攻速与撤离速度' : weapon.mythicSkillDesc, panel, 18, '#f4e3d6', 560, 72, 0, 33, 'center');
-        createLabel('仅本局生效，消耗后无法找回。\n这件大红不计入携红撤离试炼。', panel, 20, '#ffdfbd', 560, 68, 0, -51, 'center');
-        createButton('取消', panel, 240, 66, -135, -140, () => { modal.active = false; modal.destroy(); }, '#27272a', '#71717a', '#ffffff', 21);
-        createButton('确认消耗', panel, 240, 66, 135, -140, () => {
+        ink(panel,'消耗 ' + getLootById(lootId).name + ' ×1',0,149,30,560,'#ffdc9c');
+        ink(panel,weapon.name + (overload ? ' · 禁忌超载' : ' · 神话觉醒'),0,96,26,565,'#ffada9');
+        setFace(createLabel(overload ? '强化攻击、攻速与撤离速度' : weapon.mythicSkillDesc, panel, 23, '#f4e3d6', 560, 70, 0, 38));
+        setFace(createLabel('仅本局生效，消耗后无法找回。\n这件大红不计入携红撤离试炼。', panel, 23, '#ffdfbd', 560, 68, 0, -46));
+        this.relicButton('取消',panel,240,84,-135,-136,()=>{modal.active=false;modal.destroy()});
+        this.relicButton('确认消耗',panel,240,84,135,-136,()=>{
             if (!modal.active) return;
             modal.active = false;
             modal.destroy();
             confirm();
-        }, '#9f1239', '#ff4d6d', '#ffffff', 21);
+        },true);
     }
 
     /** 未装备月神弓时，仅解释本局升级是否还可能获得它。 */
@@ -138,101 +144,54 @@ export class BattleOverlays {
         const canFuseNow = !!weaponId;
         const modal = createItemModal(parent, 'BigRedTutorialModal');
         const panel = createUINode('Panel', modal, 670, 860, 0, 0);
-        drawBox(panel, forest?'#25172c':'#1a0a12', 252, forest?'#dfad69':'#ff3b4e', 4, 22);
-
-        createLabel(forest?'发现神话圣物':'🔴 发现暗黑神话大红！', panel, 32, forest?'#ffd0ad':'#ff4d6d', 620, 44, 0, 385, 'center', true);
+        academyPanel(panel);
+        ink(panel,'发现神话圣物',0,375,34,590,'#ffdc9c');
         if (!forest || !chapterIcon(panel,cfg.id,92,-235,310))
             SpriteLoader.createSpriteNode(cfg.id, panel, 96, 96, -235, 318);
-        createLabel(`【${cfg.name}】  估值：${formatGold(cfg.value)} 金币`, panel, 24, '#fde047', 480, 38, 45, 332, 'left', true);
-        createLabel(protectedItem ? '已放入魔匣，阵亡保留' : '当前在背包，阵亡会掉落', panel, 19, '#d4d4d8', 480, 30, 45, 299, 'left');
-        if (cfg.carryEffect) createLabel('携带 · ' + cfg.carryEffect, panel, 19, '#b8e8d3', 493, 28, 52, 266, 'left');
+        ink(panel,cfg.name+'   ·   '+formatGold(cfg.value)+' 金币',50,326,26,461,'#ffd580','serif','left');
+        ink(panel,protectedItem?'已放入魔匣，阵亡保留':'当前在背包，阵亡会掉落',50,292,22,461,protectedItem?'#b6f3db':'#ffbaa9','sans','left');
+        if (cfg.carryEffect)ink(panel,'携带 · '+cfg.carryEffect,50,260,22,461,'#dcd5ee','sans','left');
 
         // 左侧卡片：局内融合
         const leftCard = createUINode('LeftCard', panel, 295, 420, -158, 30);
         drawBox(leftCard, '#2d0c16', 245, '#ff4d6d', 3, 16);
         const missingBow = cfg.id === 'red_tree_heart' && !canFuseNow;
         const subtitle = fusionLimit ? '【本局无法融合】' : missingBow ? '【需先装备月神弓】' : '【当场觉醒 · 横扫全场】';
-        createLabel(missingBow ? '融合条件' : forest?'局内融合':'🔥 选项一：局内融合', leftCard, 25, '#ff8095', 270, 38, 0, 168, 'center', true);
-        createLabel(subtitle, leftCard, 19, '#fde047', 270, 30, 0, 128, 'center', true);
-        createLabel(
-            fusionLimit ? `对应武器\n【${targetWeaponName}】\n\n可查看武器效果\n\n不会消耗圣物` :
-            `消耗【${cfg.name}】\n\n本局强化【${targetWeaponName}】\n\n解锁神话或超载形态\n\n仅本局生效`,
-            leftCard,
-            forest?21:18,
-            '#f4f4f5',
-            262,
-            260,
-            0,
-            -28,
-            'center',
-        );
+        ink(leftCard,missingBow?'融合条件':'局内融合',0,166,28,265,'#ffa69c');
+        ink(leftCard,subtitle.replace(/[【】]/g,''),0,123,22,266,'#ffd68e','sans');
+        const effect=fusionLimit ? '对应武器\n'+targetWeaponName+'\n\n可查看武器效果\n不会消耗圣物' :
+            '消耗'+cfg.name+'\n\n强化'+targetWeaponName+'\n解锁神话或超载形态\n\n仅本局生效';
+        setFace(createLabel(effect,leftCard,24,'#f8e8dd',263,260,0,-36));
 
-        // 右侧卡片：带出神铸
         const rightCard = createUINode('RightCard', panel, 295, 420, 158, 30);
-        drawBox(rightCard, '#12182b', 245, '#fbbf24', 3, 16);
-        createLabel(missingBow || forest ? '保留带出' : '⚒️ 选项二：带出神铸', rightCard, 25, '#fde047', 270, 38, 0, 168, 'center', true);
-        createLabel(forest?'撤离后可用于神铸':'【永久神装 · 永不掉落】', rightCard, 19, '#34d399', 270, 30, 0, 128, 'center', true);
-        createLabel(
-            `携大红成功撤离\n才计入章节试炼\n\n魔匣内阵亡保留\n\n可在圣物熔炉神铸\n【${targetWeaponName}】\n\n解锁神话外观与词条`,
-            rightCard,
-            forest?21:18,
-            '#f4f4f5',
-            262,
-            260,
-            0,
-            -28,
-            'center',
-        );
+        drawBox(rightCard,'#1b1a2e',245,'#c18d54',2,16);
+        ink(rightCard,'保留带出',0,166,28,266,'#ffd68e');
+        ink(rightCard,'撤离后可用于神铸',0,123,22,266,'#9ee6c6','sans');
+        setFace(createLabel('携本章大红成功撤离\n才计入章节试炼\n\n魔匣内阵亡保留\n\n可神铸'+targetWeaponName+'\n解锁神话外观与词条',rightCard,24,'#f8e8dd',263,260,0,-36));
 
         const choiceHint = fusionLimit ? fusionLimit + '，可保留带回学院神铸'
             : canFuseNow ? '保留后，本局仍可在背包融合' : '尚未装备' + targetWeaponName + '，本局获得后可在背包融合';
-        createLabel(choiceHint, panel, forest?20:18, forest?'#e9d6c2':'#a1a1aa', 620, 30, 0, -215, 'center');
-
-        createButton(
-            canFuseNow ? (forest?'立即融合':'🔥 立即局内融合！') : '查看对应武器',
-            panel,
-            285,
-            72,
-            -155,
-            -295,
-            () => {
-                if (!weaponId) {
-                    const detail = createModalBackdrop(parent, 'WeaponInfo');
-                    const box = createUINode('Panel', detail, 570, 350, 0, 0);
-                    drawBox(box, '#211222', 255, '#df8365', 3, 18);
-                    const w = getWeaponById(cfg.fuseWeaponId!);
-                    createLabel(w.name, box, 26, '#fde047', 520, 50, 0, 118, 'center', true);
-                    createLabel(w.theme + '\n' + w.mythicSkillDesc, box, 19, '#f4e3d6', 510, 140, 0, 10, 'center');
-                    createButton('返回选择', box, 240, 60, 0, -112, () => detail.destroy(), '#27272a', '#71717a', '#ffffff', 21);
-                    return;
-                }
-                BattleOverlays.confirmFusion(parent, lootId, weaponId, () => {
-                    modal.destroy();
-                    onFuseNow();
-                });
-            },
-            canFuseNow ? '#9f1239' : '#27272a',
-            canFuseNow ? '#ff4d6d' : '#52525b',
-            '#ffffff',
-            22,
-        );
-
-        createButton(
-            '保留圣物',
-            panel,
-            285,
-            72,
-            155,
-            -295,
-            () => {
+        ink(panel,choiceHint,0,-225,23,602,'#f6deca','sans');
+        this.relicButton(canFuseNow?'立即融合':'查看对应武器',panel,285,96,-155,-322,()=>{
+            if (!weaponId) {
+                const detail = createModalBackdrop(parent, 'WeaponInfo');
+                const box = createUINode('Panel', detail, 570, 350, 0, 0);
+                academyPanel(box);
+                const w = getWeaponById(cfg.fuseWeaponId!);
+                ink(box,w.name,0,117,28,510,'#ffdc9c');
+                setFace(createLabel(w.theme + '\n' + w.mythicSkillDesc,box,23,'#f4e3d6',510,130,0,18));
+                this.relicButton('返回选择',box,240,79,0,-105,()=>detail.destroy());
+                return;
+            }
+            BattleOverlays.confirmFusion(parent, lootId, weaponId, () => {
                 modal.destroy();
-                onKeepForGodForge();
-            },
-            forest?'#90440e':'#1d4ed8',
-            '#fbbf24',
-            '#fef08a',
-            22,
-        );
+                onFuseNow();
+            });
+        });
+        this.relicButton('保留圣物',panel,285,96,155,-322,()=>{
+            modal.destroy();
+            onKeepForGodForge();
+        },true);
 
         return modal;
     }

@@ -2,6 +2,17 @@
 
 **当前只维护 [Creator 3.8.8 正式工程](abyss-extraction/README.md)，只预览 [8931 本机构建](http://127.0.0.1:8931/)。** 统一范围为现有 12 章。学院以主创图一为准，参考原先启用 ch01-ui/review.js、review.css、typography.css 时的画面和行为。preview 目录仅供只读比对，禁止作为运行依赖。旧版本的独立页面、路径与分工均为历史记录。
 
+## Mac → Windows 接续 · 2026-12-31
+
+当前版本为 Art v0.1.0、游戏 v0.9.5-alpha.1。仓库 `https://github.com/ziqiwang275-netizen/apple.git`，分支 `art/visual-overhaul`。父提交为 `d40243433b9741eaec9bdfe9d4ae0ee271e1485e`，已包含 Windows 的 `cabb5ab`。以本次交接消息的完整提交号核对远端历史。
+
+1. 保留 Windows 现有改动、未跟踪文件、本地提交、其他工作树和存档。核对仓库身份后获取指定分支，干净、同分支且可安全快进时才用 `git merge --ff-only`。有分叉或改动时保留原目录，用独立目录接续。已有后续提交先看差异，不回退。
+2. 先读 AGENTS.md、[Windows 换机自检](abyss-extraction/README.md#windows-换机自检)、[开发日志](GAME_DEVLOG.md)最新记录与 AB01–AB04、[51 项清单](docs/creator-acceptance.csv)。393 个正式工程文件、197 个顶层 UUID，含新增的场景交互图集 field_relics。保留原 .meta。仅构建 Creator 3.8.8 Web Mobile，使用 Main.scene 和独立输出目录。隔离验收后再更新本机 8931，勿中断原场次。缓存、构建包、测试存档和本机截图不入库。
+3. Mac WebKit 隔离档已完成定版噩梦 12 章，共 16 局。领主近身震荡波占比由 179/181 降至 72/139，后六章近战范围内隐身覆盖 98.94%。保留暗影潜行者与嗜血倒刺 +3。王座星门开启后久站仍能提前撤离，注意与本局击杀后撤离区分。
+4. 长局性能尚未通过。优先在 Windows 低背景负载下用同一构建串行复核终章六分钟以上的连续战斗，分别记录截图、弹窗、更新等待和绘制耗时，复核退出重进。核对静音辨招、墙角突袭、隔层弹幕和窄屏触控。浏览器、隔离场景、自然流程及手机真机分开记录。美术方向与首章定稿沿用下文。
+
+## 历史交接 · Windows → Mac
+
 **Windows → Mac 接续**　Art v0.1.0，游戏 v0.9.5-alpha.1，分支 `art/visual-overhaul`。交接提交的父版本为 `481c5ae`，已包含 Mac 基线 `0854db7` 和手感计划。使用交接消息里的完整提交号核对，勿回退至历史版本。先看 [Mac 换机自检](abyss-extraction/README.md#mac-换机自检)、[51 项验收清单](docs/creator-acceptance.csv)和[开发日志](GAME_DEVLOG.md)。清单编号对应此前 Mac 本地验收图，截图、原始参考图一和隔离存档未随 Git 传输。学院以当前 Creator 画面为准，涉及定稿的重大调整仍需主创确认。
 
 ## 本次交接与续做

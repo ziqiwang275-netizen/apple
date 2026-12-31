@@ -1,4 +1,4 @@
-import {Graphics, Mask, ScrollView, Node, Rect, Size, Sprite, SpriteFrame, Texture2D, UIOpacity, TTFFont, UITransform, Vec2, resources} from 'cc';
+import {Label, Graphics, Mask, ScrollView, Node, Rect, Size, Sprite, SpriteFrame, Texture2D, UIOpacity, TTFFont, UITransform, Vec2, resources} from 'cc';
 import {createLabel, createUINode, drawBox, hexColor} from './UIHelper';
 import {chapterIcon} from './ChapterOneIcons';
 
@@ -55,6 +55,11 @@ export function ink(parent:Node,str:string,x:number,y:number,size:number,w:numbe
     label.shadowColor=hexColor('#100719',226);
     label.shadowBlur=Math.round(size*.12);
     label.shadowOffset=new Vec2(0,-Math.max(2,Math.round(size*.09)));
+    return setFace(label,face);
+}
+
+// 多行正文和短标题共用工程字体，保留各自的行高、换行与字重。
+export function setFace(label:Label,face='sans'){
     const font=fonts.get(face);
     if(font) label.font=font;
     else resources.load('fonts/'+face,TTFFont,(err,asset)=>{
@@ -108,6 +113,23 @@ export function enamel(parent:Node,w:number,h:number,gold=false) {
     }))drawBox(n,gold?'#bb5617':'#603048',255,'#efbb73',4,h/2);
 }
 
+// 与学院的暗梅色按钮共用铜边，正文下方保持低对比。按尺寸缓存底板。
+export function academyPanel(panel:Node) {
+    const {width:w,height:h}=panel.getComponent(UITransform)!;
+    const surface=createUINode('Binding',panel,w,h);
+    if(!paint(surface,'binding'+w+'x'+h,w,h,c=>{
+        const fill=c.createLinearGradient(0,0,w*.7,h*.85);
+        fill.addColorStop(0,'#382843');fill.addColorStop(.44,'#251b34');fill.addColorStop(1,'#171225');
+        const rim=c.createLinearGradient(0,0,w,h);
+        rim.addColorStop(0,'#ffe4a5');rim.addColorStop(.45,'#a1694c');rim.addColorStop(1,'#704346');
+        for(const inset of [2,9]){
+            c.beginPath();c.roundRect(inset,inset,w-inset*2,h-inset*2,30-inset);
+            if(inset===2){c.fillStyle=fill;c.fill()}
+            c.lineWidth=inset===2?3:1.5;c.strokeStyle=inset===2?rim:'#91654f';c.stroke();
+        }
+    }))drawBox(surface,'#211931',255,'#bd905d',2,28);
+}
+
 export function wash(p:Node,w:number,h:number,x:number,y:number,id:'footer'|'active'|'shade'|'nav'|'line'|'spark'|'lantern'|'garnet'){
     const n=createUINode(id,p,w,h,x,y);
     paint(n,'wash'+id,128,128,c=>{
@@ -158,6 +180,20 @@ export function workshopPanel(panel:Node,room:'forge'|'appraisal') {
         g.addColorStop(0,base+'55');g.addColorStop(.48,base+'ae');g.addColorStop(1,base);
         c.fillStyle=g;c.fillRect(0,0,4,128);
     }))drawBox(shade,'#1b152c',180);
+}
+
+// 熔炉原画按 3:2 居中放大，上下渐隐到演出背景，避免横向硬边。
+export function riteBackdrop(parent:Node,y:number) {
+    const w=1320,h=880;
+    drawBox(createUINode('Night',parent,2048,3072),'#120d21',255);
+    crest(parent,'room_forge',w,0,y,h);
+    const shade=createUINode('RiteShade',parent,w,h,0,y);
+    if(!paint(shade,'RiteShade',4,192,c=>{
+        const g=c.createLinearGradient(0,0,0,192);
+        g.addColorStop(0,'#120d21');g.addColorStop(.34,'#190c2375');
+        g.addColorStop(.62,'#1b0c23ab');g.addColorStop(1,'#120d21');
+        c.fillStyle=g;c.fillRect(0,0,4,192);
+    }))drawBox(shade,'#120d21',190);
 }
 
 export function cardLight(parent:Node,tint:string,diameter:number) {

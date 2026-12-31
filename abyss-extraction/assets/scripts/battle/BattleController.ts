@@ -11,7 +11,7 @@ import {
     Label,
     Node,
     Sprite,
-    input, sys, view,
+    input, sys, view, game, Game,
 } from 'cc';
 import {
     BLOODLINES,
@@ -58,6 +58,13 @@ import { TerrainRenderer } from './TerrainRenderer';
 
 const SCROLL_SECONDS = 2.5;
 const GRAV = 1280;
+// 完美窗按真实接触时间判定。局部减速不影响角色、技能前摇或关卡时钟。
+const PERFECT_WINDOW = 0.12;
+const BULLET_SCALE = 0.28;
+// 连击记忆覆盖一次千刃影舞和输入帧误差。停手 1.6 秒后不再推进反制。
+const SHADOW_CHAIN_WINDOW = 2.75;
+const SHADOW_PRESSURE_TIME = 1.6;
+const SHADOW_RECOVERY = 0.5;
 const JUMP_V = -525;
 
 const WEAPON_TAGLINES: Record<string, string> = {
@@ -177,6 +184,12 @@ interface EnemyEntity {
     animPhase: number;
     skillCd: number;
     castTimer: number;
+    // 只记录潜行中的连续进攻。出招时另存落点，后续攻击不能移动预警。
+    shadowHits?: { time: number; sustained: boolean; x: number; y: number };
+    // 只记已释放的招式。被打断的预警不推进近身轮换。
+    lastBossMove?: EnemyEntity['castKind'];
+    closeWindup?: number;
+    counterAim?: { x: number; y: number };
     castKind?: 'shockwave' | 'barrage' | 'summon' | 'lunge' | 'blink' | 'explode' | 'breath' | 'frost_nova' | 'holy_wave';
     lungeTimer: number;
     lungeDir: number;
@@ -284,6 +297,7 @@ interface ProjectileEntity {
     colorHex: string;
     pierce: number;
     isPool?: boolean;
+    shadowBlade?: boolean; // 只区分影刃的画法
     tickAcc?: number;
     homing?: boolean;
     ghostWall?: boolean;
@@ -417,6 +431,7 @@ export class BattleController extends Component {
     private _fullBagToastCd = 0;
     private _invulnTimer = 0;
     private _stealthTimer = 0;
+    private _smokeTimer = 0;
     private _slowTimer = 0;
     private _escapeScrollTimer = 0;
     private _dashCd = 0;
@@ -614,6 +629,8 @@ export class BattleController extends Component {
         const t = this.tileAt(tx, ty);
         return t === 1 || t === 3;
     }
+    private readonly blocksCue=(x:number,y:number)=>this.isSolid(Math.floor(x/DC_TILE),Math.floor(y/DC_TILE));
+
     private isPlat(tx: number, ty: number): boolean {
         return this.tileAt(tx, ty) === 2;
     }
@@ -982,7 +999,9 @@ export class BattleController extends Component {
         else if (p.kind === 'blood_altar') { sprKey = 'prop_blood_altar'; w = 80; h = 80; }
         else if (p.kind === 'golden_reliquary' || p.kind === 'cursed_reliquary' || p.kind === 'coffin') { sprKey = 'prop_chest'; w = 68; h = 58; }
 
-        if (this._forestArt && (p.kind==='blood_seal'||p.kind==='trial_monolith')) {
+        if (this._forestArt && (p.kind==='blood_seal'||p.kind==='trial_monolith'||
+            p.kind==='runestone_pedestal'||p.kind==='arcane_shrine'||p.kind==='bookshelf'||
+            p.kind==='blood_altar'||p.kind==='coffin')) {
             p.sprNode=createUINode(p.kind,this._spriteLayer);
             p.sprNode.addComponent(Sprite).sizeMode=Sprite.SizeMode.CUSTOM;
             p.sprNode.setSiblingIndex(0);
@@ -994,11 +1013,27 @@ export class BattleController extends Component {
     }
 
     private bindInputs(): void {
+        this._modalRoot.on(Node.EventType.CHILD_ADDED,this.interruptTouches,this);
+        game.on(Game.EVENT_HIDE,this.interruptInput,this);
+        if(typeof window!=='undefined')window.addEventListener('blur',this.interruptInput);
         input.on(Input.EventType.KEY_DOWN, this.onKeyDown, this);
         input.on(Input.EventType.KEY_UP, this.onKeyUp, this);
     }
 
+    private interruptTouches():void {
+        for(const button of this._hudBottom.children)button.emit('interrupt-press');
+        this._moveLeft=this._moveRight=false;
+    }
+
+    private interruptInput=()=>{
+        this.interruptTouches();
+        this._keysPressed={};
+        this._jumpBuf=0;
+    };
+
     protected onDestroy(): void {
+        game.off(Game.EVENT_HIDE,this.interruptInput,this);
+        if(typeof window!=='undefined')window.removeEventListener('blur',this.interruptInput);
         view.off('design-resolution-changed',this.fitHud,this);
         this._stopFrameWatch?.();
         this._forestArt?.dispose();
@@ -1202,18 +1237,54 @@ export class BattleController extends Component {
         }
     }
 
+    private incomingShot(p: EnemyProjectileEntity): boolean {
+        if (p.life <= 0 || p.damage <= 0) return false;
+        // 与敌弹碰撞使用同一个人物中心和半径。求轨迹第一次进入碰撞圆的时刻。
+        const dx = p.x - this._px, dy = p.y - (this._py - 26);
+        const speed2 = p.vx * p.vx + p.vy * p.vy;
+        const closing = -(dx * p.vx + dy * p.vy);
+        if (closing <= 0) return false;
+        const gap = dx * dx + dy * dy - (p.radius + 14) ** 2;
+        const disc = closing * closing - speed2 * gap;
+        if (disc < 0) return false;
+        const hit = Math.max(0, (closing - Math.sqrt(disc)) / speed2);
+        if (hit > PERFECT_WINDOW || hit > p.life) return false;
+        const steps = Math.max(1, Math.ceil(Math.sqrt(speed2) * hit / (DC_TILE * .25)));
+        for (let i = 0; i <= steps; i++) {
+            const t = hit * i / steps;
+            if (this.blocksCue(p.x + p.vx * t, p.y + p.vy * t)) return false;
+        }
+        return true;
+    }
+
+    private incomingMelee(e: EnemyEntity): boolean {
+        if (e.hp <= 0 || e.stunTimer > 0 || e.phaseTransTimer > 0 || e.damage <= 0) return false;
+        const dx = this._px - e.x, dy = this._py - e.y;
+        if (e.kind === 'boss' && e.lungeTimer > 0) {
+            const forward = dx * e.lungeDir;
+            const travel = (e.phase >= 2 ? 780 : 660) * Math.min(PERFECT_WINDOW, e.lungeTimer);
+            return forward >= 0 && Math.hypot(Math.max(0, forward - travel), dy) < e.size + 22
+                && !this.blocksCue(e.x + e.lungeDir * Math.min(forward, travel), e.y - 22);
+        }
+        if (e.castTimer > 0) {
+            if (e.castTimer > PERFECT_WINDOW) return false;
+            if (e.castKind === 'shockwave') return Math.abs(dx) < (e.phase >= 2 ? 305 : 275) && Math.abs(dy) < 58;
+            if (e.castKind === 'explode') return this._stealthTimer <= 0 && Math.hypot(dx, dy) < 98;
+            return false;
+        }
+        return this._stealthTimer <= 0 && Math.hypot(dx, dy) < e.size + 16;
+    }
+
     private tryDash(): void {
         if (this._paused || this._ended) return;
         if (this._dashCd > 0) {
-            this._onToast(`暗影翻滚冷却中 (${this._dashCd.toFixed(1)}s)`);
+            this._onToast(`暗影翻滚冷却中 (${(Math.ceil(this._dashCd*10)/10).toFixed(1)}s)`);
             return;
         }
         const isAstral = this._bloodlineKey === 'astral_extract';
         const isShadow = this._bloodlineKey === 'chest_speed';
-        const threat = this._perfectDodgeCd <= 0 && (
-            this._enemies.some(e => Math.hypot(e.x - this._px, (e.y - 24) - (this._py - 24)) < e.size + 52) ||
-            this._enemyProjs.some(ep => Math.hypot(ep.x - this._px, ep.y - (this._py - 24)) < ep.radius + 54)
-        );
+        const threat = this._perfectDodgeCd <= 0 && this._invulnTimer <= 0 &&
+            (this._enemyProjs.some(p => this.incomingShot(p)) || this._enemies.some(e => this.incomingMelee(e)));
         if (threat) {
             this._bulletTime = 0.65;
             this._perfectDodgeCd = 4.0;
@@ -1232,6 +1303,7 @@ export class BattleController extends Component {
         this._dashTimer = isAstral ? 0.30 : 0.26;
         this._invulnTimer = Math.max(this._invulnTimer, isAstral ? 0.50 : 0.38);
         this._dashCd = Math.max(0.45, this._dashCdBase - (threat ? 0.45 : 0));
+        this._controls?.beginRoll(this._dashCd);
         this._vy = Math.min(this._vy, 0);
         if (isShadow) {
             const extShadow = !!this._blCards['blc_shadow_1'];
@@ -1240,7 +1312,7 @@ export class BattleController extends Component {
             const bladeDmg = Math.round((mainW ? mainW.cfg.baseDamage * mainW.damageMult : 44) * (extShadow ? 1.15 : 0.95));
             const angles = extShadow ? [0, 0.35, -0.35, Math.PI / 2, -Math.PI / 2, Math.PI, Math.PI + 0.35, Math.PI - 0.35] : [-0.18, 0.18, Math.PI - 0.18, Math.PI + 0.18];
             angles.forEach(ang => {
-                this._projectiles.push({ x: this._px, y: this._py - 28, vx: Math.cos(ang) * 470, vy: Math.sin(ang) * 470, damage: bladeDmg, radius: 8, life: 0.58, colorHex: '#c084fc', pierce: 3, ghostWall: false, hitIds: [] });
+                this._projectiles.push({ x: this._px, y: this._py - 28, vx: Math.cos(ang) * 470, vy: Math.sin(ang) * 470, damage: bladeDmg, shadowBlade:true, radius: 8, life: 0.58, colorHex: '#c084fc', pierce: 3, ghostWall: false, hitIds: [] });
             });
             this.spawnFloatingText(this._px, this._py - 62, extShadow ? '🗡️千刃影舞·隐身!' : '🗡️影刃突袭·隐身!', '#d8b4fe');
         } else if (isAstral) {
@@ -2001,7 +2073,7 @@ export class BattleController extends Component {
         if (this._paused || this._ended) return;
         const cid = SaveManager.inst.data.equippedConsumables[slotIndex];
         if (!cid) return;
-        if (this._consumableCds[slotIndex] > 0) { this._onToast(`冷却中 (${this._consumableCds[slotIndex].toFixed(1)}s)`); return; }
+        if (this._consumableCds[slotIndex] > 0) { this._onToast(`冷却中 (${(Math.ceil(this._consumableCds[slotIndex]*10)/10).toFixed(1)}s)`); return; }
         const own = SaveManager.inst.data.consumables[cid] || 0;
         if (own <= 0) { this._onToast('库存不足，请回学院炼金工坊合成'); return; }
         const cfg = getConsumableById(cid);
@@ -2010,7 +2082,7 @@ export class BattleController extends Component {
         this._consumableCds[slotIndex] = cfg.cooldown;
 
         if (cid === 'item_heal') { this._hp = Math.min(this._maxHp, this._hp + this._maxHp * 0.4); this._onToast('🧪 精灵甘露：生命恢复 40%！'); }
-        else if (cid === 'item_smoke') { this._stealthTimer = 5.0; this._onToast('💨 暗影隐雾：5秒隐身加速，免疫监控魔眼！'); }
+        else if (cid === 'item_smoke') { this._smokeTimer = this._stealthTimer = 5.0; this._onToast('💨 暗影隐雾：5秒隐身加速，免疫监控魔眼！'); }
         else if (cid === 'item_ward' || cid === 'item_torch') {
             this._manaDust += 120; GameSfx.wardCast();
             const nw = this.findNearWard(160);
@@ -2146,6 +2218,7 @@ export class BattleController extends Component {
         this._orbitAngle += dt * 4.2;
         if (this._invulnTimer > 0) this._invulnTimer -= dt;
         if (this._stealthTimer > 0) this._stealthTimer -= dt;
+        if (this._smokeTimer > 0) this._smokeTimer -= dt;
         if (this._slowTimer > 0) this._slowTimer -= dt;
         if (this._curseBuffTimer > 0) this._curseBuffTimer -= dt;
         if (this._dashCd > 0) this._dashCd -= dt;
@@ -2160,7 +2233,9 @@ export class BattleController extends Component {
         if (this._coyote > 0) this._coyote -= dt;
         if (this._jumpBuf > 0) this._jumpBuf -= dt;
         if (this._dropTimer > 0) this._dropTimer -= dt;
-        if (this._bulletTime > 0) this._bulletTime -= dt;
+        // 按本步实际覆盖时长折算，避免 20/30/60 帧结束边界整帧跳变。
+        const enemyDt = dt - Math.min(dt, this._bulletTime) * (1 - BULLET_SCALE);
+        this._bulletTime = Math.max(0, this._bulletTime - dt);
         if (this._perfectDodgeCd > 0) this._perfectDodgeCd -= dt;
         if (this._nextCritTimer > 0) this._nextCritTimer -= dt;
         if (this._synOrbitCd > 0) this._synOrbitCd -= dt;
@@ -2332,8 +2407,8 @@ export class BattleController extends Component {
         if (this._ended) return;
         this.updateAlly(dt);
         this.updateWeapons(dt);
-        this.updateProjectiles(dt);
-        this.updateEnemies(dt);
+        this.updateProjectiles(dt, enemyDt);
+        this.updateEnemies(dt, enemyDt);
         if (this._ended) return;
         this.updatePropsAndLoots(dt);
 
@@ -2455,7 +2530,7 @@ export class BattleController extends Component {
                     }
                     for (const e of [...this._enemies]) {
                         if (Math.abs(e.x - tr.x) < 30 && Math.abs(e.y - tr.y) < 95 && Math.random() < 0.25) {
-                            this.damageEnemy(e, Math.max(30, e.maxHp * 0.08), '#fb923c');
+                            this.damageEnemy(e, Math.max(30, e.maxHp * 0.08), '#fb923c', 'environment');
                         }
                     }
                 }
@@ -2511,7 +2586,7 @@ export class BattleController extends Component {
                             this._slowTimer = 2.4;
                         }
                         for (const e of [...this._enemies]) {
-                            if (Math.abs(e.x - tr.x) < 34 && Math.abs(e.y - tr.y) < 28) this.damageEnemy(e, Math.max(95, e.maxHp * 0.22), '#a78bfa');
+                            if (Math.abs(e.x - tr.x) < 34 && Math.abs(e.y - tr.y) < 28) this.damageEnemy(e, Math.max(95, e.maxHp * 0.22), '#a78bfa', 'environment');
                         }
                     }
                 } else if (tr.state === 'sprung') {
@@ -2753,7 +2828,7 @@ export class BattleController extends Component {
         }
     }
 
-    private updateProjectiles(dt: number): void {
+    private updateProjectiles(dt: number, enemyDt = dt): void {
         for (let i = this._projectiles.length - 1; i >= 0; i--) {
             const p = this._projectiles[i];
             p.life -= dt;
@@ -2830,9 +2905,9 @@ export class BattleController extends Component {
 
         for (let i = this._enemyProjs.length - 1; i >= 0; i--) {
             const ep = this._enemyProjs[i];
-            ep.life -= dt;
-            ep.x += ep.vx * dt;
-            ep.y += ep.vy * dt;
+            ep.life -= enemyDt;
+            ep.x += ep.vx * enemyDt;
+            ep.y += ep.vy * enemyDt;
             if (this.isSolid(Math.floor(ep.x / DC_TILE), Math.floor(ep.y / DC_TILE))) {
                 ep.life = 0;
             } else if (Math.hypot(this._px - ep.x, (this._py - 26) - ep.y) <= ep.radius + 14) {
@@ -2892,7 +2967,7 @@ export class BattleController extends Component {
                 const ddy = (best.y - 24) - (al.y - 26);
                 const dd = Math.max(1, Math.hypot(ddx, ddy));
                 al.faceDir = ddx >= 0 ? 1 : -1;
-                this._projectiles.push({ x: al.x + (ddx / dd) * 12, y: al.y - 26, vx: (ddx / dd) * 470, vy: (ddy / dd) * 470, damage: Math.round(30 * (1 + (this._chapter.id - 1) * 0.45)), radius: 7, life: 1.05, colorHex: '#38bdf8', pierce: 2, hitIds: [] });
+                this._projectiles.push({ x: al.x + (ddx / dd) * 12, y: al.y - 26, vx: (ddx / dd) * 470, vy: (ddy / dd) * 470, damage: Math.round(30 * (1 + (this._chapter.id - 1) * 0.45)), radius: 7, life: 1.05, colorHex: '#38bdf8', pierce: 2, srcTag: 'ally', hitIds: [] });
             }
         }
         if (al.wardCd <= 0) {
@@ -2904,7 +2979,30 @@ export class BattleController extends Component {
         }
     }
 
-    private updateEnemies(dt: number): void {
+    private hasLungeRoom(e: EnemyEntity, dir: number): boolean {
+        // 检查起步段和领主碰撞体的前沿。实际位移仍交给原碰撞逻辑。
+        const edge = e.x + dir * e.size * .7;
+        for (let step = 0; step <= 80; step += DC_TILE / 2) {
+            const x = edge + dir * step;
+            if (this.blocksCue(x, e.y - 38) || this.blocksCue(x, e.y - 4)) return false;
+        }
+        return true;
+    }
+
+    // 仅替换原本必定重复的近身震荡波。重叠时避免贴脸扇射，隔层时不向空处突袭。
+    private closeFollowUp(e: EnemyEntity, x: number, y: number): 'lunge' | 'breakout' | 'barrage' | undefined {
+        if (e.lastBossMove !== 'shockwave') return;
+        const dx = x - e.x, dy = y - e.y;
+        if (Math.abs(dy) < 58) {
+            const dir = dx >= 0 ? 1 : -1;
+            if (this.hasLungeRoom(e, dir)) return 'lunge';
+            // 墙角贴身时才允许向空侧脱离，给玩家留出背后的安全区。
+            if (Math.hypot(dx, dy) < e.size + 22 && this.hasLungeRoom(e, -dir)) return 'breakout';
+        }
+        if (Math.hypot(dx, dy + 12) >= 64 && this.hasLineOfSight(e.x, e.y - 38, x, y - 26)) return 'barrage';
+    }
+
+    private updateEnemies(dt: number, enemyDt = dt): void {
         const carry = this.getBigRedCarryState();
         const wv = this.getTimeWaveInfo();
         const effMonSpd = this._monsterSpeedMult + carry.monSpdAdd + (this._biomeEventKind === 'blood_eclipse' ? 0.15 : 0);
@@ -2927,6 +3025,10 @@ export class BattleController extends Component {
             if (e.hitWardCd > 0) e.hitWardCd -= dt;
             if (e.jumpCd > 0) e.jumpCd -= dt;
             if (e.slowTimer > 0) e.slowTimer -= dt;
+            if (e.shadowHits) {
+                e.shadowHits.time += dt;
+                if (e.shadowHits.time > SHADOW_CHAIN_WINDOW || this._smokeTimer > 0) e.shadowHits = undefined;
+            }
             if (e.phaseTransTimer > 0) {
                 e.phaseTransTimer -= dt;
                 continue;
@@ -2937,7 +3039,7 @@ export class BattleController extends Component {
             }
             const dist = Math.hypot(this._px - e.x, this._py - e.y);
             if (dist > (e.kind === 'boss' ? 980 : 640) && e.kind !== 'hunter') continue;
-            if (this._stealthTimer <= 0 && Math.abs(this._px - e.x) > 8) e.faceDir = this._px >= e.x ? 1 : -1;
+            if (this._stealthTimer <= 0 && !e.counterAim && Math.abs(this._px - e.x) > 8) e.faceDir = this._px >= e.x ? 1 : -1;
 
             // Boss P1/P2 多技能状态机（震荡波 / 3→5→7连扇形弹幕 / 血月突袭 / P2 召仆 + 魔能护盾）
             if (e.kind === 'boss') {
@@ -2960,14 +3062,14 @@ export class BattleController extends Component {
                         const isP2 = e.phase >= 2;
                         e.skillCd = isP2 ? Math.max(2.2, 3.0 - this._chapter.id * 0.05) : Math.max(3.0, 4.1 - this._chapter.id * 0.06);
                         if (e.castKind === 'lunge') {
-                            e.lungeDir = this._px >= e.x ? 1 : -1;
+                            e.lungeDir = (e.counterAim?.x ?? this._px) >= e.x ? 1 : -1;
                             e.faceDir = e.lungeDir;
                             e.lungeTimer = isP2 ? 0.34 : 0.30;
                             this._slashes.push({ x: e.x, y: e.y - 36, radius: 125, dir: e.lungeDir, full: false, colorHex: '#ff2a4b', life: 0.35, maxLife: 0.35 });
                             this._shakeTimer = 0.24;
                         } else if (e.castKind === 'barrage') {
                             const cnt = isP2 ? (this._chapter.id >= 7 ? 7 : 5) : 3;
-                            const baseAng = Math.atan2((this._py - 26) - (e.y - 38), this._px - e.x);
+                            const baseAng = Math.atan2((e.counterAim?.y ?? this._py) - 26 - (e.y - 38), (e.counterAim?.x ?? this._px) - e.x);
                             const projSpd = isP2 ? 330 : 285;
                             for (let b = 0; b < cnt; b++) {
                                 const ang = baseAng + (b - (cnt - 1) / 2) * (isP2 ? 0.19 : 0.24);
@@ -2994,24 +3096,44 @@ export class BattleController extends Component {
                                 this.damagePlayer(Math.round(e.damage * (isP2 ? 1.38 : 1.28)), `${e.name}·深渊震荡波`);
                             }
                         }
+                        e.lastBossMove = e.castKind;
+                        e.counterAim = undefined;
                     }
                     continue;
-                } else if (this._stealthTimer <= 0) {
-                    e.skillCd -= dt;
+                } else {
+                    // 潜行仍能脱战。只在持续进攻时半速恢复一招，不补发、不追踪。
+                    const hidden = this._stealthTimer > 0;
+                    const trace = hidden && e.shadowHits?.sustained && e.shadowHits.time <= SHADOW_PRESSURE_TIME
+                        ? e.shadowHits : undefined;
+                    if (hidden && (!trace || this._smokeTimer > 0 || dist >= 540)) continue;
+                    e.skillCd -= dt * (hidden ? SHADOW_RECOVERY : 1);
                     if (e.skillCd <= 0 && dist < 540) {
+                        e.counterAim = trace ? { x: trace.x, y: trace.y } : undefined;
+                        if (trace) e.faceDir = trace.x >= e.x ? 1 : -1;
+                        const range = trace ? Math.hypot(trace.x - e.x, trace.y - e.y) : dist;
                         const isP2 = e.phase >= 2;
-                        if (isP2 && e.summonCount < 2 && this._enemies.length < wv.maxMob - 1 && Math.random() < 0.32) {
+                        const summon = isP2 && e.summonCount < 2 && this._enemies.length < wv.maxMob - 1 && Math.random() < 0.32;
+                        const follow = !summon && range <= 175
+                            ? this.closeFollowUp(e, trace?.x ?? this._px, trace?.y ?? this._py) : undefined;
+                        // 换招仍留足原震荡波的闪避时间。近身起手就定向，穿身不会令预警反转。
+                        e.closeWindup = follow ? (isP2 ? 0.90 : 1.12) : undefined;
+                        if (follow === 'breakout') {
+                            // 将瞄点放在开阔一侧。朝向、箭头和出手共用它，之后不再跟随角色。
+                            const dir = (trace?.x ?? this._px) >= e.x ? -1 : 1;
+                            e.counterAim = { x: e.x + dir * 80, y: e.y };
+                        } else if (follow && !trace) e.counterAim = { x: this._px, y: this._py };
+                        if (summon) {
                             e.castKind = 'summon';
                             e.castTimer = 0.85; GameSfx.trapWarn();
                             this.spawnFloatingText(e.x, e.y - 108, '👹深渊召仆!', '#e879f9');
-                        } else if (dist >= 180 && dist <= 480 && Math.random() < (isP2 ? 0.42 : 0.32)) {
+                        } else if (follow === 'lunge' || follow === 'breakout' || (range >= 180 && range <= 480 && Math.random() < (isP2 ? 0.42 : 0.32))) {
                             e.castKind = 'lunge';
-                            e.castTimer = isP2 ? 0.60 : 0.72;
-                            e.faceDir = this._px >= e.x ? 1 : -1;
+                            e.castTimer = e.closeWindup ?? (isP2 ? 0.60 : 0.72);
+                            e.faceDir = (e.counterAim?.x ?? this._px) >= e.x ? 1 : -1;
                             this.spawnFloatingText(e.x, e.y - 108, '⚡血月突袭!跳/翻滚躲避', '#ff3b4e');
-                        } else if (dist > 290 || (dist > 175 && Math.random() < 0.58)) {
+                        } else if (follow === 'barrage' || range > 290 || (range > 175 && Math.random() < 0.58)) {
                             e.castKind = 'barrage';
-                            e.castTimer = isP2 ? 0.72 : 0.82;
+                            e.castTimer = e.closeWindup ?? (isP2 ? 0.72 : 0.82);
                             this.spawnFloatingText(e.x, e.y - 108, isP2 ? (this._chapter.id >= 7 ? '🔥七连魔能弹幕!' : '🔥五连魔能弹幕!') : '🔮魔能弹幕!', '#ff8095');
                         } else {
                             e.castKind = 'shockwave';
@@ -3037,7 +3159,7 @@ export class BattleController extends Component {
                             }
                             for (const o of [...this._enemies]) {
                                 if (o.id !== e.id && Math.hypot(o.x - e.x, o.y - e.y) < 115) {
-                                    this.damageEnemy(o, Math.round(o.maxHp * 0.32), '#34d399');
+                                    this.damageEnemy(o, Math.round(o.maxHp * 0.32), '#34d399', 'environment');
                                 }
                             }
                             this.damageEnemy(e, e.hp + 999, '#34d399');
@@ -3120,7 +3242,7 @@ export class BattleController extends Component {
                 const dx = this._px - e.x;
                 const dy = this._py - e.y;
                 const slowFactor = e.slowTimer > 0 ? 0.75 : 1.0;
-                const moveSpd = e.speed * effMonSpd * slowFactor;
+                const moveSpd = e.speed * effMonSpd * slowFactor * (dt > 0 ? enemyDt / dt : 1);
                 if (e.flying) {
                     const dd = Math.max(1, Math.hypot(dx, dy));
                     const hit = this.moveEntityX(e, (dx / dd) * moveSpd * dt, e.size * 0.7, 44, true);
@@ -3428,6 +3550,19 @@ export class BattleController extends Component {
 
         // 电弧击杀引发的升级震爆可能已经结算当前目标。
         if (e.hp <= 0) return;
+        // 玩家连续命中（含护盾）才暴露进攻位置。队友、陷阱、召物和反伤不代替玩家暴露。
+        if (e.kind === 'boss' && this._bloodlineKey === 'chest_speed' && this._stealthTimer > 0
+            && this._smokeTimer <= 0 && finalDmg > 0 && srcTag !== 'ally' && srcTag !== 'ward'
+            && srcTag !== 'environment' && srcTag !== 'necro_minion' && srcTag !== 'chain_arc'
+            && Math.hypot(this._px - e.x, this._py - e.y) < 540) {
+            const hits = e.shadowHits;
+            if (!hits) e.shadowHits = { time: 0, sustained: false, x: this._px, y: this._py };
+            else {
+                if (hits.time > 0) hits.sustained = true;
+                hits.time = 0;
+                hits.x = this._px; hits.y = this._py;
+            }
+        }
         // Boss P2 魔能护盾吸收与击破虚弱晕眩
         if (e.shield > 0) {
             e.shield -= finalDmg;
@@ -3436,12 +3571,12 @@ export class BattleController extends Component {
             if (e.shield <= 0) {
                 e.shield = 0;
                 e.stunTimer = 2.6;
-                e.castTimer = 0;
+                e.castTimer = 0; e.counterAim = undefined;
                 this._hitStopTimer = 0.06;
                 this._shakeTimer = 0.35;
                 this._slashes.push({ x: e.x, y: e.y - 36, radius: 170, dir: 1, full: true, colorHex: '#fde047', life: 0.45, maxLife: 0.45 });
-                this.spawnFloatingText(e.x, e.y - 102, '💥护盾崩碎·虚弱2.6s!', '#fde047');
-                this._onToast(`💥 击破【${e.name}】魔能护盾！进入 2.6 秒虚弱易伤 (+45%伤害)！`);
+                this.spawnFloatingText(e.x, e.y - 102, '破盾 · 虚弱', '#fde047');
+                this._onToast('护盾击破 · 2.6 秒内伤害提高 45%');
             }
             return;
         }
@@ -3455,7 +3590,7 @@ export class BattleController extends Component {
         if (e.kind === 'boss' && e.phase === 1 && e.hp > 0 && e.hp <= e.maxHp * 0.55) {
             e.phase = 2;
             e.phaseTransTimer = 1.1;
-            e.castTimer = 0;
+            e.castTimer = 0; e.counterAim = undefined;
             e.lungeTimer = 0;
             e.skillCd = 1.8;
             e.maxShield = Math.round(e.maxHp * 0.28);
@@ -3494,7 +3629,7 @@ export class BattleController extends Component {
             }
             if (srcTag === 'mythic_whip') {
                 this._slashes.push({ x: e.x, y: e.y - 26, radius: 105, dir: 1, full: true, colorHex: '#ff3b4e', life: 0.28, maxLife: 0.28 });
-                for (const o of [...this._enemies]) if (Math.hypot(o.x - e.x, o.y - e.y) < 105) this.damageEnemy(o, dmg * 0.65, '#ff3b4e');
+                for (const o of [...this._enemies]) if (Math.hypot(o.x - e.x, o.y - e.y) < 105) this.damageEnemy(o, dmg * 0.65, '#ff3b4e', 'environment');
             } else if (srcTag === 'mythic_flask') {
                 const bonus = Math.round(180 * this._chapter.id);
                 this._bonusGold += bonus;
@@ -3648,27 +3783,40 @@ export class BattleController extends Component {
         return entity;
     }
 
+    // Creator 3.8.8 Web Mobile 会把字符串展开编译成 [].concat(text)，只量到首字。
+    // 逐码点预留单行宽度，包含粗体和描边。首次布局尚未生成字形，避免强制刷新纹理。
+    private floatWidth(text:string,size:number) {
+        let units=0;
+        for(let i=0;i<text.length;i++){
+            const code=text.codePointAt(i)!;
+            units+=code<128 ? .66 : 1.04;
+            if(code>0xffff)i++;
+        }
+        return Math.ceil(units*size)+14;
+    }
+
     private spawnFloatingText(wx: number, wy: number, text: string, colorHex: string): void {
         const forest=!!this._forestArt;
         if (forest && /伏击第|最终截杀|P2狂暴|震荡波!跳跃|血月突袭!跳|魔能弹幕!|深渊召仆!/.test(text)) return;
         const hurt=forest && /^-\d/.test(text);
         const amount=forest && /^(💥)?\d/.test(text);
-        // 同帧且同色同值的邻近伤害只占用一个文本节点，保留命中次数和暴击。
-        const key=amount?colorHex+text:'';
+        // 仅合并同帧同名的拾取提示或同色同值的伤害，不合并背包物件或判定。
+        const pickup=forest && text.startsWith('+') && !/^\+\d/.test(text);
+        const key=amount || pickup?colorHex+text:'';
         if (key) {
             const prev=this._floats.find(f=>f.life===.72 && f.burst?.key===key &&
                 Math.abs(f.wx-wx)<75 && Math.abs(f.wy-wy)<42);
             if (prev?.burst) {
                 const burst=prev.burst;
                 burst.label.string=text.replace(/^💥/,'')+' ×'+(++burst.count);
-                prev.width=Math.min(238,Math.ceil(burst.label.string.length*13)+12);
+                prev.width=this.floatWidth(burst.label.string,burst.label.fontSize);
                 return;
             }
         }
         const caption=forest?text.replace(/^⚡完美闪避.*$/,'完美闪避')
             .replace(/^🛡️-/,'盾 −').replace(/^[\u{1f300}-\u{1faff}\u2600-\u27bf\ufe0f]+ */u,''):text;
         const size=forest?(hurt?22:amount?19:17):20;
-        const width=forest?Math.ceil([...caption].reduce((n,ch)=>n+(ch.charCodeAt(0)<128 ? .66 : 1.04),0)*size)+14:200;
+        const width=forest?this.floatWidth(caption,size):200;
         const lb = createLabel(caption, this._worldLayer || this._hudRoot, size, hurt?'#ff837b':colorHex, width, 32, 0, 0, 'center', true);
         if(forest) {
             // 让 Cocos 按实际字形生成单行纹理。SHRINK 在 WebKit 上会把带描边的中文缩成小点。
@@ -4021,12 +4169,16 @@ export class BattleController extends Component {
             const sx = toSX(pr.x);
             const sy = toSY(pr.y);
             const vis = !pr.opened && !this._rooms[pr.roomId]?.hidden && inView(sx,sy,100);
+            if (pr.kind==='abyss_obelisk' && this._forestArt) {
+                if(vis)this._forestArt.obelisk(g,sx,sy);
+                continue;
+            }
             if (pr.sprNode && pr.sprNode.isValid) {
                 pr.sprNode.active = vis;
                 if (vis) {
                     const painted=this._forestArt?.prop(pr.sprNode,pr.kind);
                     pr.sprNode.setPosition(sx,sy+(painted?0:pr.kind==='blood_altar'?40:32),0);
-                    if (!painted && (pr.kind==='blood_seal'||pr.kind==='trial_monolith')) {
+                    if (!painted && !pr.sprNode.getComponent(Sprite)?.spriteFrame) {
                         g.fillColor=hexColor('#9f1239');g.roundRect(sx-16,sy,32,36,5);g.fill();
                     }
                 }
@@ -4035,6 +4187,13 @@ export class BattleController extends Component {
                 g.roundRect(sx - 16, sy, 32, 36, 5); g.fill();
             }
             if (vis && pr.prog > 0) {
+                if(this._forestArt && (pr.kind==='arcane_shrine'||pr.kind==='runestone_pedestal')) {
+                    const star=pr.kind==='arcane_shrine', progress=Math.min(1,pr.prog/pr.dur);
+                    g.strokeColor=hexColor(star?'#edd1ff':'#ffc19e',215);
+                    g.lineWidth=2;
+                    g.arc(sx,sy+(star?39:32),star?22:15,Math.PI/2,Math.PI/2-2*Math.PI*progress,false);
+                    g.stroke();
+                }
                 fx.fillColor = hexColor('#0c0812', 230); fx.rect(sx - 24, sy + 72, 48, 6); fx.fill();
                 fx.fillColor = hexColor('#34d399', 255); fx.rect(sx - 24, sy + 72, 48 * Math.min(1, pr.prog / pr.dur), 6); fx.fill();
             }
@@ -4102,6 +4261,7 @@ export class BattleController extends Component {
 
         // 挥砍与子弹
         const secondary=crowded?g:fx;
+        let underHero=crowded;
         for (const s of this._slashes) {
             if (this._forestArt) {
                 this._forestArt.slash(secondary,toSX(s.x),toSY(s.y),s.dir,s.radius,s.full,s.colorHex,s.life/s.maxLife);
@@ -4112,6 +4272,12 @@ export class BattleController extends Component {
         }
         for (const p of this._projectiles) {
             if (this._forestArt && !p.isPool) {
+                // 八刃从同一点发射。近处放在猎人身后，保留前景给敌弹，避免一团亮斑盖住翻滚。
+                if(p.shadowBlade && this._chapter.id>1) {
+                    underHero=true;
+                    this._forestArt.shadowBlade(this._cueGfx,toSX(p.x),toSY(p.y),p.vx,-p.vy,p.radius,p.colorHex);
+                    continue;
+                }
                 this._forestArt.bolt(secondary,toSX(p.x),toSY(p.y),p.vx,-p.vy,p.radius,p.colorHex,false);
                 continue;
             }
@@ -4164,9 +4330,12 @@ export class BattleController extends Component {
                     fx.moveTo(x-7,y+20);fx.lineTo(x,y+13);fx.lineTo(x+7,y+20);fx.stroke();
                 }
             }
+            if(this._warnings && e.kind==='variant' && e.castTimer>0 && e.stunTimer<=0){
+                this._warnings.variant(cue,e,sx,sy,toSX(this._px),toSY(this._py),this._chapter.id,this.blocksCue);
+            }
             if (this._warnings && e.kind==='boss' && e.castTimer>0) {
                 const slots=e.castKind==='summon'?this.getTimeWaveInfo().maxMob-this._enemies.length:0;
-                this._warnings.draw(g,cue,e,sx,sy,toSX(this._px),toSY(this._py),halfWidth,slots,this._chapter.id,crowded);
+                this._warnings.draw(g,cue,e,sx,sy,toSX(e.counterAim?.x ?? this._px),toSY(e.counterAim?.y ?? this._py),halfWidth,slots,this._chapter.id,crowded);
                 if (e.castKind==='shockwave') {
                     const w=e.phase>=2?610:550;
                     for (const dy of [-58,58]) labels?.reserve(sx,sy+dy,w,10);
@@ -4205,7 +4374,7 @@ export class BattleController extends Component {
             const charge=e.castKind==='shockwave' && e.castTimer>0 ? Math.max(.001,1-e.castTimer/(e.phase>=2 ? .90 : 1.12)) : 0;
             const useGalleryFoe=this._chapter.id===1 || e.kind==='hunter';
             const distance=Math.hypot(this._px-e.x,this._py-e.y);
-            const face=useGalleryFoe?(this._px>e.x?1:-1):e.lungeTimer>0?e.lungeDir:e.faceDir;
+            const face=e.counterAim?e.faceDir:useGalleryFoe?(this._px>e.x?1:-1):e.lungeTimer>0?e.lungeDir:e.faceDir;
             const posed=useGalleryFoe?this._forestArt?.enemy(e.sprNode,e.kind,e.animPhase,e.phase,charge)
                 :this._forestArt?.realmEnemy(e.sprNode,e,distance,sx,sy,face);
             if(useGalleryFoe || !posed) e.sprNode.setPosition(sx,sy+(posed?0:halfH),0);
@@ -4239,7 +4408,9 @@ export class BattleController extends Component {
             if (labels && (posed || this._chapter.id!==1)) {
                 const top=sy+(!posed?halfH*2+6:e.kind==='boss'?162:e.kind==='elite'?(useGalleryFoe?118:99):e.kind==='hunter'?94:e.kind==='variant'?82:70);
                 // 血条和跳字不能穿过领主头部或施法肢体，位置不足时先让出满血杂兵的血条。
-                if(this._melee.crowded && (e.kind==='boss' || e.castTimer>0)) {
+                if(e.kind==='boss' && this._chapter.id>=7) {
+                    labels.reserveLord(sx,sy);
+                } else if(this._melee.crowded && (e.kind==='boss' || e.castTimer>0)) {
                     const h=e.kind==='boss'?142:70;
                     labels.reserve(sx,sy+h/2,e.kind==='boss'?136:84,h);
                 }
@@ -4292,8 +4463,8 @@ export class BattleController extends Component {
             this._heroWeaponNode.active=!ready;
             if(this._heroNode.getSiblingIndex()!==this._spriteLayer.children.length-1)
                 this._heroNode.setSiblingIndex(this._spriteLayer.children.length-1);
-            if(crowded && cue.node.getSiblingIndex()!==this._spriteLayer.children.length-2)
-                cue.node.setSiblingIndex(this._spriteLayer.children.length-2);
+            if(underHero && this._cueGfx.node.getSiblingIndex()!==this._spriteLayer.children.length-2)
+                this._cueGfx.node.setSiblingIndex(this._spriteLayer.children.length-2);
         }
         // 6 大血脉周身专属可见光环
         const hsx = toSX(this._px);
@@ -4385,6 +4556,14 @@ export class BattleController extends Component {
                         labels.landmark(this._worldLayer,toSX(pr.x),toSY(pr.y)+75,'月光泉','#a9eeff');
                     else if(pr.kind==='golden_reliquary')
                         labels.landmark(this._worldLayer,toSX(pr.x),toSY(pr.y)+100,'黄金圣匣','#ffdc8c');
+                    else if(pr.kind==='cursed_reliquary')
+                        labels.landmark(this._worldLayer,toSX(pr.x),toSY(pr.y)+98,'诅咒圣匣','#ff9ca2');
+                    else if(pr.kind==='arcane_shrine')
+                        labels.landmark(this._worldLayer,toSX(pr.x),toSY(pr.y)+95,'星象祭坛','#e7bfff');
+                    else if(pr.kind==='runestone_pedestal')
+                        labels.landmark(this._worldLayer,toSX(pr.x),toSY(pr.y)+93,'秘境符石','#ffafb9');
+                    else if(pr.kind==='abyss_obelisk')
+                        labels.landmark(this._worldLayer,toSX(pr.x),toSY(pr.y)+96,'深渊契约','#ffb3d7');
                 }
                 // 只提示脚下实际可下穿的竖井口，封印、起跳和实心台上不显示。
                 const tx=Math.floor(this._px/DC_TILE), ty=Math.floor(this._py/DC_TILE);
@@ -4879,10 +5058,12 @@ export class BattleController extends Component {
         }
         if (bossEnt && Math.hypot(bossEnt.x - this._px, bossEnt.y - this._py) < 620) {
             this._bossBarBox.active = true;
+            const phase=bossEnt.stunTimer>0?'虚弱 '+(Math.ceil(bossEnt.stunTimer*10)/10).toFixed(1)+'秒'
+                :bossEnt.phaseTransTimer>0?'转阶段':bossEnt.phase>=2?'狂暴':'一阶段';
             const stateTag = bossEnt.stunTimer > 0 ? '💥虚弱易伤!' : bossEnt.phase >= 2 ? '🔥P2狂暴' : 'P1';
             const shText = bossEnt.shield > 0 ? ` | 🛡️护盾 ${Math.round(bossEnt.shield)}` : '';
             this._bossBarLabel.string = this._forestArt
-                ? `${bossEnt.name} · ${bossEnt.stunTimer>0?'虚弱':bossEnt.phase>=2?'狂暴':'一阶段'}  ${Math.max(0,Math.round(bossEnt.hp))}/${Math.round(bossEnt.maxHp)}${bossEnt.shield>0?'  盾 '+Math.round(bossEnt.shield):''}`
+                ? `${bossEnt.name} · ${phase}  ${Math.max(0,Math.round(bossEnt.hp))}/${Math.round(bossEnt.maxHp)}${bossEnt.shield>0?'  盾 '+Math.round(bossEnt.shield):''}`
                 : `👹 ${bossEnt.name} [${stateTag}] ${Math.max(0, Math.round(bossEnt.hp))}/${Math.round(bossEnt.maxHp)}${shText}`;
             const bg = this._bossBarGfx;
             bg.clear();

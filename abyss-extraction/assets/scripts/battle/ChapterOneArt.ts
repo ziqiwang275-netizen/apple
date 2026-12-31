@@ -22,6 +22,10 @@ const props: Record<string,number[]> = {
     blood_seal:[684,781,222,154,85], trial_monolith:[913,758,202,177,88],
     gate:[1126,757,182,178,107], awake:[1319,757,182,178,107],
 };
+// 沿用交互物补图 V1 的部件遮罩，五格共用一张透明图集。尺寸沿用脚底锚点。
+const relics:Record<string,number[]>={
+    bookshelf:[0,64],coffin:[1,84],blood_altar:[2,76],runestone_pedestal:[3,50],arcane_shrine:[4,58],
+};
 type Pulse = {x:number;y:number;start:number;colour:string;radius:number};
 type RealmFoe=Foe & {animPhase:number;stunTimer:number;phaseTransTimer:number;skillCd:number;hitFlash:number;
     flying:boolean;lungeTimer:number;x:number;y:number;sprNode:Node};
@@ -118,6 +122,9 @@ export class ChapterOneArt {
             this.animation=new RealmMotion(chapter,profiles[chapter]);
             sheets.push('fauna_motion_'+chapter,'fauna_ink_'+chapter,'fauna_stride_'+chapter);
         }
+        resources.load('sprites/field_relics/spriteFrame',SpriteFrame,(err,sf)=>{
+            if(!err && sf && !this.disposed) { sf.addRef(); this.sheets[7]=sf; }
+        });
         // 旧四帧只在手绘图集缺失时加载，避免每局重复解码两套动作。
         let fallback=false;
         const load=(i:number)=>{
@@ -160,6 +167,7 @@ export class ChapterOneArt {
         this.sheets[4]?.decRef();
         this.sheets[5]?.decRef();
         this.sheets[6]?.decRef();
+        this.sheets[7]?.decRef();
     }
 
     private set(node: Node, sheet:number, u:number,v:number,w:number,h:number, width:number, footX:number,footY:number) {
@@ -184,10 +192,31 @@ export class ChapterOneArt {
     }
 
     prop(node:Node,kind:string) {
+        const relic=relics[kind];
+        if(relic)return this.set(node,7,relic[0]*160,0,160,160,relic[1],80,7);
         const box=props[kind];
         if (!box) return false;
         const [x,y,w,h,width]=box;
         return this.set(node,0,x,y,w,h,width,w/2,4);
+    }
+
+    // 深渊契约只在后期出现。与血印、传送石碑分开，金色菱核沿碑身浮动。
+    obelisk(g:Graphics,x:number,y:number) {
+        const side=(d:number,fill:string)=>{
+            g.fillColor=hexColor(fill);
+            g.moveTo(x,y+70);g.lineTo(x+d*10,y+53);g.lineTo(x+d*13,y+5);
+            g.lineTo(x,y+1);g.close();g.fill();
+        };
+        side(-1,'#78355d');side(1,'#331535');
+        g.lineWidth=2;g.strokeColor=hexColor('#ff93b8');
+        g.moveTo(x-13,y+5);g.lineTo(x-10,y+53);g.lineTo(x,y+70);
+        g.lineTo(x+10,y+53);g.lineTo(x+13,y+5);g.stroke();
+        const h=y+42+Math.sin(this.clock*5)*3;
+        g.fillColor=hexColor('#fe4fa1',54);g.circle(x,h,16);g.fill();
+        g.fillColor=hexColor('#ffe495');
+        g.moveTo(x,h+9);g.lineTo(x+5,h);g.lineTo(x,h-9);g.lineTo(x-5,h);g.close();g.fill();
+        g.fillColor=hexColor('#451932');g.roundRect(x-18,y,36,8,2);g.fill();
+        g.lineWidth=2;g.strokeColor=hexColor('#c6886a');g.moveTo(x-17,y+8);g.lineTo(x+17,y+8);g.stroke();
     }
 
     // 仅加载本章的动作补帧。迟到或加载失败时仍可使用原关键姿态。
@@ -253,6 +282,50 @@ export class ChapterOneArt {
         return true;
     }
 
+    // 光只附在当前手绘帧的喉、瞳、剑尖、杖头或胸核。外围红线仍专门表示实际危险区。
+    private lordFlare(g:Graphics,id:number,winged:boolean,x:number,y:number,face:number,
+        r:number,colour:string,power:number,flash:boolean) {
+        const glow=flash?power:1;
+        const edge=r*(flash?1.5-.38*power:1.27-.31*power);
+        g.fillColor=hexColor(colour,Math.round(65*glow));
+        g.circle(x,y,r*.82);g.fill();
+        g.strokeColor=hexColor(colour,Math.round(232*glow));g.lineWidth=2.6;
+        if(id===7) {
+            // 三缕短烬向龙喉收束。
+            for(let i=-1;i<=1;i++){
+                const u=x+face*edge*(1.12-.26*i*i),v=y+edge*i*.72;
+                g.moveTo(u,v);g.quadraticCurveTo(u-face*r*.25,v-r*.24,x+face*r*.35,y+i*r*.20);
+            }
+            g.stroke();
+        } else if(id===8) {
+            // 触手收紧时露出竖瞳。
+            g.ellipse(x,y,edge,edge*(.32+.38*power));g.stroke();
+            g.fillColor=hexColor('#ffe3ab',Math.round(248*glow));
+            g.ellipse(x,y,r*.17,r*.53);g.fill();return;
+        } else if(id===9) {
+            for(let i=0;i<6;i++){
+                const a=i*Math.PI/3,dx=Math.cos(a),dy=Math.sin(a);
+                g.moveTo(x+dx*r*.26,y+dy*r*.26);g.lineTo(x+dx*edge,y+dy*edge);
+            }
+            g.stroke();
+        } else if(id===10) {
+            // 白金十字剑光。
+            g.moveTo(x-edge,y);g.lineTo(x+edge,y);
+            g.moveTo(x,y-edge*.65);g.lineTo(x,y+edge*1.34);g.stroke();
+        } else if(id===11) {
+            const a=face*(power*2.6-.9);
+            g.ellipse(x,y,edge*1.27,edge*.54);
+            g.moveTo(x,y);g.lineTo(x+Math.cos(a)*r,y+Math.sin(a)*r);g.stroke();
+        } else {
+            // 血月留一个缺口，展翼时成双弧。限制覆盖面积，保留胸甲轮廓。
+            const a=face>0?Math.PI:0;
+            g.arc(x,y,edge,a-1.24,a+1.24,false);g.stroke();
+            if(winged){g.arc(x,y,edge,a+Math.PI-1.24,a+Math.PI+1.24,false);g.stroke()}
+        }
+        g.fillColor=hexColor(colour,Math.round(188*glow));g.circle(x,y,r*.47);g.fill();
+        g.fillColor=hexColor('#fff6d3',Math.round(245*glow));g.circle(x,y,r*.23);g.fill();
+    }
+
     // 只在真实蓄力、转阶段和受击期间强调施法部位，不挪动预警中心或弹体。
     realmLight(g:Graphics,e:RealmFoe,face:number) {
         const boss=e.kind==='boss', id=this.chapter;
@@ -270,6 +343,13 @@ export class ChapterOneArt {
         const colour=block?'#ffda82':realmLight[id];
         const power=transition?Math.sin(Math.PI*e.phaseTransTimer/1.1):flash?1-age/.14:
             block ? .8 : heal?(e.skillCd-4.14)/.36:1-Math.min(.9,e.castTimer);
+        if(boss && id>=7){
+            const duration=Math.min(.14,motion[id][4]*.38);
+            const amount=transition?power:flash?1-age/duration:
+                1-e.castTimer/(this.windups.get(e) || e.castTimer);
+            this.lordFlare(g,id,id===12 && e.phase>=2,u,v,face,13+7*amount,colour,amount,flash);
+            return;
+        }
         const radius=(boss?13:7)*(1+power*.6);
         g.fillColor=hexColor(colour,64);g.circle(u,v,radius);g.fill();
         g.fillColor=hexColor(colour,145);g.circle(u,v,radius*.54);g.fill();
@@ -326,6 +406,17 @@ export class ChapterOneArt {
                 g.lineTo(x+side*r*Math.sin(v),y+34*Math.cos(v));g.stroke();
             }
         }
+    }
+
+    // 狭长刃尖随真实速度转向，与敌方圆形弹头区分。尾迹收尖，不铺满相邻两刃的空隙。
+    shadowBlade(g:Graphics,x:number,y:number,vx:number,vy:number,r:number,col:string) {
+        const scale=r/Math.max(1,Math.hypot(vx,vy)),dx=vx*scale,dy=vy*scale;
+        g.fillColor=hexColor(col,154);
+        g.moveTo(x-dy*.62,y+dx*.62);g.lineTo(x-dx*3.3,y-dy*3.3);
+        g.lineTo(x+dy*.62,y-dx*.62);g.lineTo(x+dx,y+dy);g.close();g.fill();
+        g.fillColor=hexColor('#f1dcff',235);
+        g.moveTo(x+dx,y+dy);g.lineTo(x-dy*.62,y+dx*.62);
+        g.lineTo(x-dx*1.3,y-dy*1.3);g.lineTo(x,y);g.close();g.fill();
     }
 
     bolt(g:Graphics,x:number,y:number,vx:number,vy:number,r:number,col:string,hostile:boolean) {
@@ -399,7 +490,7 @@ export class ChapterOneArt {
         if (this.rim) {
             if (sprite.customMaterial!==this.rim) sprite.customMaterial=this.rim;
             // 贴身时保留轮廓。潜行只改变透明度，避免被领主的深色剪影吞没。
-            const enabled=occupied && !dead;
+            const enabled=(occupied || (hidden && this.chapter>1)) && !dead;
             if(this.outlined!==enabled) {
                 this.outlined=enabled;
                 this.rim.setProperty('rimEnabled',enabled?1:0);
@@ -410,7 +501,7 @@ export class ChapterOneArt {
         const hurt=t-this.lastHit;
         const overlapInk=hidden && occupied && this.chapter>1;
         sprite.color=hexColor(hurt<.15?'#ff9e92':overlapInk?'#dfe5ff':'#ffffff',
-            hidden?(overlapInk?219:occupied?176:130):255);
+            hidden?(overlapInk?219:occupied || this.chapter>1?176:130):255);
         if (ground) {
             g.fillColor=hexColor('#100b1a',145);g.ellipse(x,y+1,24,4);g.fill();
         }
@@ -430,6 +521,7 @@ export class ForestLabels {
     private signs: {box:Node; text:Label; key:string}[]=[];
     private signCount=0;
     private placed=0;
+    private lordX?:number;
     private heroX=0;
     private heroY=0;
     private right=0;
@@ -437,6 +529,7 @@ export class ForestLabels {
 
     begin(right:number,top:number,px:number,py:number) {
         this.boxes.length=0;
+        this.lordX=undefined;
         this.placed=0;
         this.signCount=0;
         this.right=right;
@@ -444,6 +537,12 @@ export class ForestLabels {
         this.heroX=px;
         this.heroY=py;
         this.reserve(px,py+43,82,97);
+    }
+
+    // 单挑也保护龙首、剑尖与胸核。给上方血条留出原来的高度。
+    reserveLord(x:number,y:number) {
+        this.lordX=x;
+        this.reserve(x,y+72,168,144);
     }
 
     reserve(x:number,y:number,w:number,h:number) {
@@ -614,9 +713,12 @@ export class ForestLabels {
 
     float(node:Node,x:number,y:number,w:number) {
         const prev=this.anchors.get(node);
+        const lord=this.lordX;
+        const shoulder=88+w/2;
+        const near=lord!==undefined && Math.abs(lord-x)<shoulder;
         const place=(dx:number,dy:number)=>{
             const tx=Math.min(this.right-w/2,Math.max(-this.right+w/2,x+dx)),ty=y+dy;
-            if (Math.abs(tx-x)>65 || !this.fits(tx,ty,w,22)) return false;
+            if (Math.abs(tx-x)>(near?shoulder+8:65) || !this.fits(tx,ty,w,22)) return false;
             this.reserve(tx,ty,w,22);
             node.setPosition(tx,ty);
             this.anchors.set(node,{x:dx,y:dy});
@@ -625,6 +727,11 @@ export class ForestLabels {
         if (prev && place(prev.x,prev.y)) return true;
         for(let dy=10;dy<=162;dy+=25) {
             if (place(0,dy) || place(46,dy) || place(-46,dy)) return true;
+            // 上下层交错时，优先靠近来源的一侧，文字不越过屏边。
+            if(near && lord!==undefined) {
+                const side=x<lord?-shoulder:shoulder;
+                if(place(lord+side-x,dy) || place(lord-side-x,dy))return true;
+            }
         }
         return false;
     }
@@ -632,7 +739,7 @@ export class ForestLabels {
 
 // 只读施法状态。世界 Y 向下，显示层 Y 向上，所有位置都以脚点为原点。
 type Foe = {
-    kind:string; phase:number; castKind?:string; castTimer:number; size:number;
+    kind:string; phase:number; castKind?:string; castTimer:number; closeWindup?:number; size:number;
     hp:number; maxHp:number; shield:number; maxShield:number;
 };
 
@@ -655,13 +762,51 @@ export class ForestWarnings {
     begin() { this.visible=false; }
     end() { this.panel.active=this.visible; }
 
+    // 短引线只示意当前出手方向。以实际发射点为准，玩家换侧时同步转向。
+    variant(g:Graphics,e:RealmFoe,x:number,y:number,px:number,py:number,chapter:number,solid:(x:number,y:number)=>boolean) {
+        const ice=e.castKind==='frost_nova', blade=e.castKind==='holy_wave';
+        if(!ice&&!blade&&e.castKind!=='breath')return;
+        const t=1-Math.min(1,e.castTimer/(blade ? .50 : .48));
+        const aim=ice?0:blade?(px>=x?0:Math.PI):Math.atan2(py-y,px-x);
+        const tint=ice?'#81ecff':blade?'#ffe288':chapter===12?'#ff6b7e':'#ffac64';
+        const n=ice?4:blade?1:3;
+        const originX=blade?x+(px>=x?16:-16):x, originY=y+24;
+        for(let i=0;i<n;i++){
+            const angle=aim+(ice?i*Math.PI/2:blade?0:(i-1)*.24);
+            const dx=Math.cos(angle),dy=Math.sin(angle);
+            // 只裁显示。实墙截断敌弹，薄台不截断；近身时让出猎人轮廓。
+            let reach=(ice?37:blade?66:55)+t*27;
+            const startX=e.x+(originX-x),startY=e.y-24;
+            for(let d=4;d<=reach+4;d+=4){
+                const hx=originX+dx*d-px,hy=originY+dy*d-py;
+                if(solid(startX+dx*d,startY-dy*d)||(Math.abs(hx)<23&&hy>0&&hy<82)){
+                    reach=d-5;
+                    break;
+                }
+            }
+            if(reach<14)continue;
+            const endX=originX+reach*dx,endY=originY+reach*dy;
+            // 深色短描边保证亮冰面上可读，箭尖始终指向弹体移动方向。
+            for(let pass=0;pass<2;pass++){
+                g.lineWidth=pass?2.4:5;
+                g.strokeColor=hexColor(pass?tint:'#180d25',pass?244:206);
+                const start=Math.min(19,reach-10);
+                g.moveTo(originX+dx*start,originY+dy*start);g.lineTo(endX,endY);
+                g.moveTo(endX-8*dx-5*dy,endY-8*dy+5*dx);
+                g.lineTo(endX,endY);
+                g.lineTo(endX-8*dx+5*dy,endY-8*dy-5*dx);
+                g.stroke();
+            }
+        }
+    }
+
     draw(back:Graphics,front:Graphics,e:Foe,x:number,y:number,px:number,py:number,halfW:number,slots:number,chapter:number,crowded=false) {
         const kind=e.castKind;
         if (e.castTimer<=0 || e.kind!=='boss' || !kind) return;
         const p2=e.phase>=2;
         const wave=kind==='shockwave', dash=kind==='lunge', fan=kind==='barrage';
         if(!wave && !dash && !fan && kind!=='summon') return;
-        const duration=wave ? (p2 ? .90 : 1.12) : dash ? (p2 ? .60 : .72) : fan ? (p2 ? .72 : .82) : .85;
+        const duration=e.closeWindup ?? (wave ? (p2 ? .90 : 1.12) : dash ? (p2 ? .60 : .72) : fan ? (p2 ? .72 : .82) : .85);
         const t=Math.max(0,Math.min(1,1-e.castTimer/duration));
         const seven=p2 && chapter>=7;
         const name=wave?'震荡波':dash?'血月突袭':fan?(seven?'七连弹幕':p2?'五连弹幕':'三连弹幕'):'召唤魔仆';
@@ -721,9 +866,11 @@ export class ForestWarnings {
             for(let i=-n;i<=n;i++) {
                 const a=angle+i*step, dx=Math.cos(a),dy=Math.sin(a);
                 const len=78+42*t;
-                front.strokeColor=hexColor('#4b0925',205);front.lineWidth=4;
+                // 近身七连在窄屏易与红色敌群融在一起。仅在混战时加宽引线，
+                // 仍使用怪群上方、猎人下方的预警层，实际弹体在最前层。
+                front.strokeColor=hexColor(crowded?'#310b22':'#4b0925',crowded?218:205);front.lineWidth=crowded?5.4:4;
                 front.moveTo(x+dx*14,y+38+dy*14);front.lineTo(x+dx*len,y+38+dy*len);front.stroke();
-                front.strokeColor=hexColor('#ffad82');front.lineWidth=1.8;
+                front.strokeColor=hexColor(crowded?'#ffd58d':'#ffad82');front.lineWidth=crowded?2.8:1.8;
                 front.moveTo(x+dx*14,y+38+dy*14);front.lineTo(x+dx*len,y+38+dy*len);front.stroke();
                 front.fillColor=hexColor('#fff0b0');front.circle(x+dx*len,y+38+dy*len,3.4);front.fill();
             }

@@ -99,6 +99,46 @@ function wings(u:number,limits:number[]) {
     return u<c+(1-c)*.57?3:5;
 }
 
+// 后期领主用本章手绘中间姿势。按起势、抬手、锁定的相对进度选帧，不靠累计帧数。
+// 每对数值为从该时点起使用的列号。7、9 章龙喉先压低再上扬，8 章触手向瞳心收拢，
+// 10、12 章剑尖先横收再举起，11 章法杖下沉后向上提。末行单独对应魔皇展翼。
+const lordLift=[
+    [0,0, .12,5, .28,1, .44,4, .63,2],
+    [0,0, .15,1, .32,5, .53,4, .72,2],
+    [0,0, .21,5, .41,1, .57,4, .76,2],
+    [0,0, .10,5, .24,4, .43,1, .65,2],
+    [0,0, .16,5, .31,4, .49,1, .69,2],
+    [0,0, .12,1, .34,4, .57,2],
+    [0,0, .11,4, .27,1, .44,5, .58,6, .77,2],
+];
+
+function lordWind(id:number, winged:boolean, kind:string|undefined, wind:number) {
+    if(kind==='lunge') {
+        // 突袭以向前蓄势为主，保留最高点给站定施法。俯冲姿势只在实际位移时用。
+        if(winged)return wind<.23?4:wind<.52?1:5;
+        if(id===7 || id===9)return wind<.20?1:wind<.43?0:5;
+        if(id===8)return wind<.26?1:wind<.62?5:4;
+        if(id===11)return wind<.32?4:5;
+        return wind<.22?0:wind<.47?4:1;
+    }
+    const sequence=lordLift[winged?6:id-7];
+    // 召仆长举，弹幕短蓄，震荡波最后才到最高点。
+    const t=wind*(kind==='summon'?1.46:kind==='barrage'?1.17:1);
+    let i=sequence.length-2;
+    while(i>0 && t<sequence[i])i-=2;
+    return sequence[i+1];
+}
+
+function lordReturn(id:number, winged:boolean, summon:boolean, release:number) {
+    if(winged)return summon?(release<.33?2:release<.67?6:5):(release<.36?3:release<.72?7:5);
+    if(summon)return release<.30?2:release<.65?4:1;
+    if(id===7)return release<.54?3:5;
+    if(id===8)return release<.36?3:release<.72?5:1;
+    if(id===9)return release<.42?3:release<.78?5:0;
+    if(id===11)return release<.34?3:release<.68?5:4;
+    return release<(id===10?.56:.63)?3:5;
+}
+
 export class RealmMotion {
     private tracks=new WeakMap<Actor,Track>();
     constructor(private id:number,readonly profile:Profile) {}
@@ -165,7 +205,10 @@ export class RealmMotion {
         } else {
             t.row=e.phase>=2 && p.second?4:3;
             if(stunned) {
-                t.col=0;
+                // 巨像失衡时双拳撑地，施法者和持剑者垂下武器。恢复前先收回待机。
+                const slump=this.id===3 || this.id===4 || this.id===6 || this.id===10 ||
+                    this.id===11 || (this.id===12 && t.row===3);
+                t.col=slump && e.stunTimer>.16?5:0;
                 t.dashAt=undefined;
             } else if(e.phaseTransTimer>0) {
                 // 终章先收剑换翼，再张开双翼，光源始终跟随本阶段的胸核。
@@ -175,18 +218,21 @@ export class RealmMotion {
             } else if(e.castTimer>0) {
                 const [begin,high,hold]=p.lift;
                 // 从反向蓄势到锁定，收势只在控制器确认出手后播放。
-                if(e.castKind==='lunge') t.col=wind<begin?0:wind<high?4:1;
+                if(this.id>=7)t.col=lordWind(this.id,t.row===4,e.castKind,wind);
+                else if(e.castKind==='lunge') t.col=wind<begin?0:wind<high?4:1;
                 else if(e.castKind==='summon') t.col=wind<.16?4:wind<.34?1:2;
                 else if(e.castKind==='barrage') t.col=wind<.10?0:wind<.25?4:wind<high?1:2;
-                else if(this.id===5 || this.id===7 || this.id===9)
+                // 震荡波抬到最高后锁住剪影，真正释放再落拳、挥剑或收杖。
+                // 珠杖、提灯的第 4 帧在半举之后。
+                else if(this.id===4 || this.id===5 || this.id===6)
                     t.col=wind<begin?0:wind<high?1:wind<(high+hold)*.5?4:2;
-                else t.col=wind<begin*.6?0:wind<begin?4:wind<high?1:wind<hold+(1-hold)*.79?2:1;
+                else t.col=wind<begin?0:wind<(begin+high)*.5?4:wind<high?1:2;
             } else if(e.lungeTimer>0) {
                 t.dashAt=clock;
                 t.col=3;
             } else if(clock-(t.dashAt??-1)<.105) t.col=5;
+            else if(this.id>=7 && release<1)t.col=lordReturn(this.id,t.row===4,e.castKind==='summon',release);
             else if(e.castKind==='summon' && release<1) t.col=release<.4?2:release<.72?1:5;
-            else if(t.row===4 && release<1) t.col=release<.37?3:release<.68?7:5;
             else if(release<1) t.col=release<.47?3:release<.88?5:0;
             else t.col=0;
         }
