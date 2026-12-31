@@ -1,0 +1,869 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>月光林廊 · 主角受击、阵亡与特殊状态 V1</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#faf1db,#ead9bb);color:#482725;font:15px/1.65 system-ui;min-height:100svh}main{max-width:1000px;margin:auto;padding:24px 16px}header,.line,.tools,nav{display:flex;align-items:center;gap:8px}header,.line{justify-content:space-between}header{border-bottom:1px solid #b18a57;margin-bottom:18px;padding-bottom:12px}h1,h2{font-family:"Songti SC",serif;letter-spacing:.06em;margin:0}h1{font-size:28px}h2{font-size:20px}small,a{color:#885736;font-size:13px}section{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:22px}figure{margin:0;background:#0d1626;color:#ffdf9a;border-radius:9px;overflow:hidden;box-shadow:0 2px 8px #47252233;align-self:start}canvas{display:block;width:100%}figcaption{padding:12px}button,input{font:inherit;cursor:pointer;min-width:0;touch-action:manipulation}button{background:#ffffff35;color:inherit;border:1px solid #a9774e75;border-radius:5px;min-height:40px;font-size:14px;padding:5px 9px}button:hover{border-color:#bf813b}button[aria-pressed=true]{background:#672a33;color:#ffe3a3;border-color:#b78546}nav{display:grid;grid-template-columns:1fr 1fr;margin:12px 0}nav button{font-weight:600}input{width:100%;accent-color:#ebba66;margin:10px 0}.tools button{flex:1;padding:4px 0;white-space:nowrap}.line{font-variant-numeric:tabular-nums;font-size:14px}#marks{display:flex;flex-wrap:wrap;gap:5px}#marks button{font-size:13px}p{margin:9px 0 13px}article{margin-top:22px;border-top:1px solid #b18a57;padding-top:14px}#phones{display:grid;grid-template-columns:1fr 1fr;gap:12px;text-align:center;font-size:13px;font-weight:600;color:#75502c}#phones canvas{width:auto;max-width:100%;margin:5px auto;border-radius:5px}aside{align-self:start}#time{color:#b2d9ed}#note{font-size:14px}#loop{width:100%;margin-top:12px}a{text-underline-offset:4px}
+@media(max-width:910px){#phones{grid-template-columns:1fr}}@media(max-width:760px){main{padding:10px 0}header,aside,article>h2,article>p{margin-inline:12px}section{grid-template-columns:1fr;gap:12px}h1{font-size:21px}header{margin-bottom:10px}figure,#phones canvas{border-radius:0}nav{margin:6px 0}figcaption{padding:8px}.tools{gap:4px}aside h2{font-size:18px}#loop{margin-top:7px}small,a{font-size:12px}}
+#marks button[data-current]{color:#7e2e28;border-color:#ae6841;background:#fff3cf}nav button{padding:6px 2px}header a{white-space:nowrap}#note{min-height:68px}#stage{aspect-ratio:320/202} @media(max-width:520px){h1{font-size:18px}header a{font-size:11px}nav button{font-size:13px}#note{min-height:0}} </style>
+<main><header><div><small>第一章　／　月光林廊　 ·　v0.0.12</small><h1>主角受击、阵亡与特殊状态</h1></div><a href="hero-motion-v2.html">主角动作 V2</a></header>
+<section><figure><canvas id="stage" width="960" height="606"></canvas><figcaption>
+<div class="line"><strong id="phase">载入拆件中…</strong><span id="time"></span></div>
+<input type="range" id="seek" aria-label="当前段落帧" min="0" value="0">
+<div class="tools"><button id="play">暂停</button><button id="back">前一帧</button><button id="next">后一帧</button><button id="rate" aria-label="切换播放速度">1×</button><button id="reset">重播</button></div></figcaption></figure>
+<aside><h2>动作分段</h2><nav></nav><p id="note"></p><small>点击定位关键帧 · 每帧 1/60 秒</small><div id="marks"></div><button id="loop" aria-pressed="false">连续播放六组</button></aside></section>
+<article><h2>手机实战尺寸对照</h2><p>四档同步播放，截取战斗区域。主角沿用实战绘制比例。屏幕较窄时较宽的画面会等比缩小。</p>
+<div id="phones"></div><p><small>第一章独立样稿 V1 · 按 1,000 生命上限演示。受击与回复数值仅用于对照，右上倒计时为剩余无敌时间。结算仅演示画面过渡，不触发游戏、奖励或存档。</small></p></article></main>
+<script>
+'use strict';
+const $=s=>document.querySelector(s), sprites={},getSprite=k=>sprites[k],JUMP_V=-525;
+const {sin,cos,PI,abs,min,max}=Math,clamp=x=>max(0,min(1,x)),ease=x=>clamp(x)**2*(3-2*clamp(x));
+const step=(t,a,b)=>ease((t-a)/(b-a)),pulse=(t,a,b,d)=>step(t,a,b)*(1-step(t,b,d));
+const chapters=[
+ ['方向与移动',306,'正面与背面来袭时，肩背向受力方向偏转。奔跑不截断步幅，空中不改变起落轨迹。',[[0,'起势'],[32,'正面受击'],[39,'后仰'],[46,'屈膝'],[96,'背面受击'],[145,'奔跑'],[180,'跑动受击'],[226,'起跳'],[252,'空中受击'],[277,'落地']]],
+ ['剑弓与格挡',294,'挥剑和拉弓时受击，保留剑尖轨迹、握把和扣弦点。最后一击被圣盾挡住，生命不再下降。',[[0,'巨剑蓄力'],[39,'挥剑受击'],[45,'落刃'],[100,'举弓'],[145,'拉弓受击'],[160,'离弦'],[207,'圣盾待命'],[237,'格挡震爆'],[266,'护身']]],
+ ['无敌与隐身',285,'翻滚结束后仍有短暂保护。影步的隐身持续 1.8 秒，保护先结束，仍可能被已发出的弹体命中。',[[0,'准备'],[22,'翻滚'],[33,'无敌避伤'],[45,'保护结束'],[99,'影步隐身'],[122,'仅隐身'],[151,'隐身中受击'],[207,'现身'],[232,'烟丝消散']]],
+ ['减速与回复',438,'毒孢命中时无敌仍在，未扣血但受到减速。随后对照免疫减速、荆棘、甘露、吸血和月光泉，满血后停止回复反馈。',[[0,'短暂保护'],[20,'无伤减速'],[128,'藤纹解除'],[154,'免疫减速'],[194,'荆棘缠足'],[239,'甘露回复'],[292,'攻击吸血'],[338,'减速结束'],[354,'月光泉'],[409,'满血']]],
+ ['救援与复活',422,'同一局连续两次致命伤。先由银月猎手拉起，恢复 50% 生命并保护 2.6 秒。再由神话圣盾复活，恢复 45% 并保护 2.5 秒。',[[0,'濒危'],[35,'队友救援'],[44,'扶起'],[68,'恢复行动'],[191,'救援保护结束'],[234,'圣盾复活'],[248,'光翼展开'],[276,'重新站稳'],[384,'复活保护结束']]],
+ ['阵亡与结算',330,'剑尖撑地与垂弓失力分别演示。致命帧即确定失败，约 0.9 秒后显出结算。圣光抢救只保住遗失物品，不复活角色。',[[0,'巨剑待战'],[32,'致命受击'],[49,'剑尖撑地'],[64,'低头失力'],[75,'余烬'],[86,'结算过渡'],[115,'物品抢救'],[165,'弓手待战'],[197,'弓手阵亡'],[218,'垂弓'],[251,'结算过渡'],[280,'失败结算']]]
+];
+// 复用已确认的 V2 关节解算与 V4 剑弓握持。在基准姿态上叠加受力，不修改实战。
+
+function createHeroMotion(c) {
+  const {sin,cos,PI,hypot,atan2,min,max,abs}=Math, TAU=PI*2, D=PI/180;
+  const clamp=x=>min(1,max(0,x)), mix=(a,b,f)=>a+(b-a)*f, smooth=x=>x*x*(3-2*x);
+  const ramp=(t,a,b)=>smooth(clamp((t-a)/(b-a)));
+  const pulse=(t,a,b,d)=>ramp(t,a,b)*(1-ramp(t,b,d));
+  const vec=(x,y)=>({x,y}), add=(p,x,y)=>vec(p.x+x,p.y+y);
+  const polar=(p,r,a)=>add(p,r*cos(a),r*sin(a));
+  const turn=(p,x,y,a)=>add(p,x*cos(a)-y*sin(a),x*sin(a)+y*cos(a));
+  const origin=vec(0,0);
+  const scale=.14;
+  function path(d,fill,line,width=1){
+    const p=typeof d==='string'?new Path2D(d):d;
+    if(fill){c.fillStyle=fill;c.fill(p)}
+    if(line){c.strokeStyle=line;c.lineWidth=width;c.stroke(p)}
+  }
+  function ellipse(x,y,w,h,fill){
+    c.fillStyle=fill;c.beginPath();c.ellipse(x,y,w,h,0,0,TAU);c.fill()
+  }
+  function glow(x,y,r,col){
+    const g=c.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,col);g.addColorStop(1,'transparent');ellipse(x,y,r,r,g)
+  }
+  function gradient(x,y,u,v,...colors){
+    const g=c.createLinearGradient(x,y,u,v);colors.forEach((k,i)=>g.addColorStop(i/(colors.length-1),k));return g
+  }
+  function at(p,a=0,s=1,sy=s){c.save();c.translate(p.x,p.y);c.rotate(a);c.scale(s,sy)}
+  function end(){c.restore()}
+  // 拆件图集。末四项为原尺寸下的枢轴和宽高，远腿暗色已烘焙。
+  const atlas={
+    sword:[0,0,158,318,138,448,272,548],
+    bow:[161,0,78,310,82,268,134,535],
+    arrow:[242,0,35,251,30,421,60,432],
+    head:[280,0,253,206,237,323,436,356],
+    coat:[0,321,110,116,94,130,190,200],
+    thigh:[113,321,59,82,51,31,102,142],
+    thighFar:[175,321,59,82,51,31,102,142],
+    cape:[237,321,185,80,304,14,319,138],
+    sleeve:[425,321,70,78,69,41,121,134],
+    boot:[0,440,78,75,45,43,134,129],
+    bootFar:[81,440,78,75,45,43,134,129],
+    open:[162,440,88,64,62,52,152,110],
+    bottle:[253,440,37,61,32,21,63,106],
+    tail:[293,440,181,57,300,13,312,98],
+    cuff:[477,440,55,56,40,35,95,96],
+    fist:[0,518,66,49,63,42,114,85],
+    scarf:[69,518,91,45,77,36,157,77],
+    belt:[163,518,103,41,85,33,177,71],
+  };
+  const rig={};
+  for(const name of Object.keys(atlas)){
+    rig[name]=(point,a=0,s=1,sy=s,shade=0)=>{
+      const [u,v,w,h,x,y,dw,dh]=atlas[shade?name+'Far':name];
+      at(point,a,s,sy);
+      c.drawImage(getSprite('hero_v2_v4'),u,v,w,h,-x,-y,dw,dh);end();
+    };
+  }
+  // 肩肘与膝踝按二维侧面投影解算。
+  function ik(start,tip,len1,len2,side){
+    const x=tip.x-start.x,y=tip.y-start.y,l=max(.01,hypot(x,y));
+    const proj=(l*l+len1*len1-len2*len2)/(2*l), bend=Math.sqrt(max(0,len1*len1-proj*proj));
+    return turn(start,l>len1+len2||l<abs(len1-len2)?l*len1/(len1+len2):proj,side*bend,atan2(y,x))
+  }
+  function leg(hip,foot,back){
+    const ankle=turn(foot,0,-73,foot.angle), k=ik(hip,ankle,71,51,-1);
+    const a=atan2(k.y-hip.y,k.x-hip.x), b=atan2(ankle.y-k.y,ankle.x-k.x);
+    at(k,b-PI/2);
+    path('M-34 -12Q-45 16 -26 60L25 60L35 -14Z',gradient(-35,0,33,0,'#311627','#5b3048','#261121'),'#271324',4);end();
+    rig.thigh(hip,a-1.73,.97,(hypot(k.x-hip.x,k.y-hip.y)+21)/100);
+    rig.boot(ankle,foot.angle,.95);
+    if(back){at(ankle,foot.angle);ellipse(0,-7,28,13,'#2d102419');end()}
+  }
+  function arm(shoulder,hand,side,e=ik(shoulder,hand,77,64,side)){
+    const a=atan2(e.y-shoulder.y,e.x-shoulder.x),b=atan2(hand.y-e.y,hand.x-e.x);
+    at(e,b-PI/2);
+    path('M-22 3Q-22 -20 0 -20Q22 -20 22 3L20 53H-20Z',gradient(-23,0,22,0,'#542c32','#b97667','#713948'),'#2c1424',3);end();
+    rig.sleeve(shoulder,a-2.07,.82,(hypot(e.x-shoulder.x,e.y-shoulder.y)+14)/91);
+    rig.cuff(polar(e,hypot(hand.x-e.x,hand.y-e.y)*.42,b),b-1.03,.74);
+    return b
+  }
+  function hand(p,a){rig.fist(p,a,.56)}
+  // 跑动仅用侧身的髋距。落地从后跟过渡到前掌，接地点与台面同速后移。
+  // 离地后以踝点和靴子的角度描出提跟、过膝和送腿，首尾衔接接地速度。
+  const runPeriod=.60,runSpeed=855,contact=.36;
+  function runHeight(f){return 160-13*cos(TAU*(2*f-.30))}
+  function support(f){
+    const r=-.12*(1-ramp(f,0,.075))+.30*ramp(f,.24,.4);
+    const edge=r<0 ? -32 : 72;
+    return [69-f*runPeriod*runSpeed+edge*(1-cos(r))+72*sin(r),
+      -72*cos(r)-edge*sin(r),r];
+  }
+  const flightKeys=[
+    [contact,...support(contact)],
+    [.43,-110,-114,.71],[.515,-110,-138,1.06],[.58,-78,-132,.81],
+    [.66,-22,-118,.36],[.74,32,-109,.09],[.82,85,-103,-.06],
+    [.90,96,-95,-.16],[1,...support(0)]
+  ];
+  function swingFoot(f){
+    if(f<=contact)return support(f);
+    let i=1;while(i<flightKeys.length-1&&f>flightKeys[i][0])i++;
+    const a=flightKeys[i-1],b=flightKeys[i],delta=b[0]-a[0],u=(f-a[0])/delta;
+    const left=flightKeys[i-2]||[contact-.002,...support(contact-.002)];
+    const right=flightKeys[i+1]||[1.002,...support(.002)];
+    return [1,2,3].map(j=>{
+      const m=i===1?(a[j]-left[j])/(a[0]-left[0]):(b[j]-left[j])/(b[0]-left[0]);
+      const n=i===flightKeys.length-1?(right[j]-b[j])/(right[0]-b[0]):(right[j]-a[j])/(right[0]-a[0]);
+      return mix(a[j],b[j],smooth(u))+delta*u*(1-u)*((1-u)*m-u*n)
+    })
+  }
+  function runLeg(f,h){
+    const [x,y,angle]=swingFoot(f),ankle=vec(x*168/(runSpeed*scale),h+y);
+    const hip=vec(4*cos(TAU*f),0);
+    const knee=ik(hip,ankle,68,63,-1);
+    // 收腿过支撑脚时提靴，膝盖仍沿原轨迹前送，避免踝点过近使解算突然翻转。
+    ankle.y-=12*pulse(f,.55,.685,.855);
+    return {ankle,knee,hip,angle}
+  }
+  function drawRunnerLeg({hip,knee,ankle,angle},distant){
+    const shade=distant ? .48 : 0;
+    const a=atan2(knee.y-hip.y,knee.x-hip.x),b=atan2(ankle.y-knee.y,ankle.x-knee.x);
+    at(knee,b-PI/2);
+    path('M-33 -5Q-38 23 -26 66H26L33 -5Z',gradient(-33,0,29,0,'#2d1628','#5b3045','#311126'),'#231121',4);
+    ellipse(0,0,33,29,'#3b1b30');end();
+    rig.thigh(hip,a-1.71,.95,.92,shade);
+    rig.boot(ankle,angle,.94,.94,shade)
+  }
+  function pump(shoulder,swing){
+    // 摆臂与同侧的脚反相，前送时屈肘，后摆时拳头不穿过腰带。
+    const elbow=polar(shoulder,77,1.82+1.12*swing);
+    return polar(elbow,64,.23+1.21*swing)
+  }
+  const impact=.75,stopEnd=impact+4/60;
+  function swordPose(t){
+    // 起势先移重心。落刃前只加速一次，停四帧后由肩带动回收。
+    const hold=min(t,impact)+max(0,t-stopEnd);
+    const prep=ramp(hold,.14,.47),turnBody=ramp(hold,.565,.744);
+    const drive=clamp((hold-.622)/.128);
+    const sweep=drive**2.5;
+    const dip=1-(1-clamp((hold-impact)/.109))**3;
+    const returnBody=ramp(hold,.935,1.424),returnTip=ramp(hold,1.01,1.485);
+    const settle=pulse(hold,1.38,1.50,1.69);
+    const rock=prep*(1-turnBody),strike=turnBody*(1-returnBody);
+    const x=-36*rock+(47+6*dip)*strike;
+    const height=168-21*rock-(31+8*dip)*strike+3*settle;
+    const lean=.025-.232*rock+(.383+.064*dip)*strike;
+    const look=-.035+.104*rock-.235*strike;
+    const push=ramp(hold,.577,.75);
+    const gripX=mix(136-34*prep+72*push-13*dip,136,returnBody);
+    const gripY=mix(-65-72*prep+53*drive**2+29*dip,-65,returnBody);
+    const deg=mix(-48-76*prep-5*ramp(hold,.47,.619)+130*sweep+16*dip,-48,returnTip)-4*settle;
+    const p=vec(gripX,gripY),a=deg*D;
+    const tip=polar(add(p,x,-height),437,a);
+    return {x,height,lean,look,tip,sword:{p,a},wind:1.14*pulse(hold,.58,.75,1.2)}
+  }
+  const jumpLength=2*525/1280;
+  function pose(id,t,aim=0){
+    const phase=t*TAU/2.8,breath=cos(phase);
+    let x=0,height=168+4*breath,air=0,lean=.025,look=-.035,spin=0,tuck=0,wind=0,ground=0;
+    let near={x:-88,y:0,angle:0},far={x:91,y:0,angle:0};
+    let front=vec(-27,-7),back=vec(92,-35),sword,bow;
+    if(id===0){
+      sword={p:vec(136+3*sin(phase),-65-3*breath),a:(-48+2*sin(phase))*D};
+      look-=.025*breath
+    }
+    if(id===1){
+      const f=t/runPeriod%1,swing=cos(TAU*(f+.04));
+      height=runHeight(f);wind=1;
+      lean=.225+.021*cos(TAU*(2*f-.24));look=-.125-.021*cos(TAU*(2*f-.39));
+      near=runLeg(f,height);far=runLeg((f+.5)%1,height);
+      front=pump(turn(origin,-24,-85,lean),swing);
+      back=pump(turn(origin,36,-87,lean),-swing);
+      ground=runSpeed*t
+    }
+    if(id===2){
+      const flight=clamp((t-.31)/jumpLength),u=sin(flight*PI),land=.31+jumpLength;
+      const squat=pulse(t,.08,.235,.32)+pulse(t,land-.038,land+.068,land+.32);
+      air=4*flight*(1-flight)*430;
+      height=168-55*squat+14*pulse(t,.235,.315,.41);
+      lean+=.32*squat+.11*u;look+=.25*squat-.27*sin(flight*TAU);
+      wind=sin(flight*TAU)*.82-.27*u;
+      near={x:-88-44*u,y:-96*u,angle:.94*u};
+      far={x:91+34*u,y:-54*u,angle:.24*u};
+      front=vec(-27-100*u-81*squat,-9-95*u-72*squat);
+      back=vec(92+50*u,-35-144*u-20*squat)
+    }
+    if(id===3){
+      const f=clamp((t-.36)/.26);
+      tuck=pulse(t,.17,.36,.87);
+      if(t>=.36)tuck=1-ramp(t,.62,.92);
+      spin=TAU*f;wind=tuck;lean+=tuck*.89;look+=.45*tuck;
+      height=168-69*tuck;
+      near={x:mix(-88,-34,tuck),y:-22*tuck,angle:tuck*.9};
+      far={x:mix(91,110,tuck),y:-30*tuck,angle:.52*tuck};
+      front=vec(-27+165*tuck,-7-4*tuck);back=vec(92+63*tuck,-35-25*tuck);
+      ground=f*865
+    }
+    if(id===4){
+      const swing=swordPose(t);
+      ({x,height,lean,look,wind,sword}=swing);
+      near.x=-100-x;far.x=119-x;
+    }
+    if(id===5){
+      bow=archery(t,aim);
+      const {reach,up,kick}=bow;
+      height=168-13*up;x=-12*reach;lean-=.061*reach;look+=.052*reach;
+      near.x=-100-x;far.x=103-x;wind=.53*reach+.15*kick;
+      front=bow.fore;back=bow.grip
+    }
+    if(sword){front=polar(sword.p,-23,sword.a);back=polar(sword.p,23,sword.a)}
+    return {x,height,air,lean,look,spin,tuck,wind,near,far,front,back,sword,bow,ground}
+  }
+  // 沿真实剑尖轨迹截取余辉。停帧期间火星继续飞散，人物不重复命中。
+  function slash(t,q){
+    if(t<.635||t>=.994)return;
+    const endTime=min(impact,t),age=t-impact;
+    const startTime=max(.636,endTime-.093)+.071*ramp(age,.02,.242);
+    if(startTime>=endTime)return;
+    const bright=ramp(t,.635,.73)*(1-ramp(age,.018,.244));
+    const points=[];
+    for(let i=0;i<=32;i++)points.push(swordPose(mix(startTime,endTime,i/32)));
+    const tip=points[32].tip;
+    at(vec(-q.x,q.height));c.globalAlpha*=bright;
+    for(const [outer,width,col] of [[18,118,'#fe54189c'],[10,76,'#ff9f20e8'],[3,26,'#fff7c3'],[38,6,'#ffd28dbd']]){
+      const arc=new Path2D();
+      for(let i=0;i<=32;i++){
+        const {tip:p,sword:{a}}=points[i];
+        const v=polar(p,outer,a);arc.lineTo(v.x,v.y)
+      }
+      for(let i=32;i>=0;i--){
+        const {tip:p,sword:{a}}=points[i],f=i/32;
+        const v=polar(p,outer-width*(sin(f*PI)**.8)*f**.45,a);
+        arc.lineTo(v.x,v.y)
+      }
+      arc.closePath();
+      path(arc,gradient(points[0].tip.x,points[0].tip.y,tip.x,tip.y,'#ff650000',col,col))
+    }
+    glow(tip.x,tip.y,87,'#ffaf2fb0');
+    end()
+  }
+  function bladeBurst(t,tip){
+    const age=t-impact;
+    if(age<0||age>.315)return;
+    const flash=(1-clamp(age/.118))**2,life=age/.315;
+    at(tip);
+    if(flash>0){
+      c.save();c.globalAlpha=flash;
+      glow(0,0,131,'#ff7d1bdf');glow(0,0,76,'#ffe795');
+      path('M-56 -6L-17 -14L-44 -103L0 -27L47 -65L16 -10L100 2L19 10L58 116L-4 23L-44 58L-19 8Z','#ff9b18');
+      path('M-65 0L-9 -8L-29 -75L3 -10L88 0L10 5L34 86L-3 10Z','#ffffdc');
+      end()
+    }
+    for(let j=0;j<15;j++){
+      const a=2.4*j,range=(61+97*(.5+.5*cos(7*j))),f=1-(1-life)**2;
+      const vx=range*cos(a)*.81+24,vy=range*sin(a)-29;
+      const p=vec(vx*f,vy*f+98*life*life);
+      at(p,atan2(vy*(1-life)+98*life,vx*(1-life)),(1-life)*(.64+(.53+.28*sin(j))));
+      c.globalAlpha=1-life;path('M-25 0L-1 -3L8 0L-1 3Z',j%3?'#ffaf36':'#fffac1');end()
+    }
+    end()
+  }
+  const loose=.95,leave=loose+.044;
+  const bowScale=.765,brace=53,drawLength=138,gripX=165,gripY=-144,restY=7;
+  function archery(t,aim){
+    // 远侧手握弓把，近侧手的指节、箭尾和弦共用扣弦点。肩肘路径按侧面投影给定。
+    const up=ramp(t,.06,.58)*(1-ramp(t,1.24,1.79));
+    const draw=ramp(t,.246,.833),relax=ramp(t,1.19,1.65);
+    const reach=draw*(1-relax),kick=pulse(t,leave,1.046,1.20);
+    const grip=vec(mix(139,gripX,up)+3*kick,mix(-84,gripY,up)-4*kick);
+    const angle=.14*(1-up)-.03*kick;
+    const travel=clamp((t-loose)/(leave-loose))**1.28;
+    const vibration=t>leave ? sin((t-leave)*129)*9*Math.exp(-25*(t-leave)) : 0;
+    const pull=draw*(1-travel);
+    const nock=turn(grip,-brace-drawLength*pull+vibration,restY,angle);
+    const anchor=turn(grip,-brace-drawLength*reach,restY,angle);
+    const release=ramp(t,loose,1.068)*(1-ramp(t,1.15,1.53));
+    const open=t>=loose&&t<1.60;
+    const fingers=add(anchor,-26*release,-2*release+20*pulse(t,1.23,1.43,1.72));
+    const fore=vec(fingers.x-9,fingers.y+2);
+    // 避免拉满时手腕靠近肩关节引起反向折肘。肘尖先向后再抬至箭轴。
+    const ex=fore.x-31-37*reach-8*sin(PI*reach)+10*release;
+    const ey=-62+24*sin(PI*reach)-65*reach**4-7*release;
+    const elbow=vec(ex,ey);
+    const palmAngle=atan2(fore.y-ey,fore.x-ex)*.56+angle*.25;
+    // 围绕发射点旋转整套弓、手与弦。离弦时箭尾对齐实际弹体起点。
+    const pitch=aim*up;
+    const pivot=vec(12*reach,168-13*up-28/scale);
+    const aimPoint=p=>turn(pivot,p.x-pivot.x,p.y-pivot.y+(155-gripY-restY-28/scale)*up,pitch);
+    return {grip:aimPoint(grip),angle:angle+pitch,nock:aimPoint(nock),fore:aimPoint(fore),
+      elbow:aimPoint(elbow),palmAngle:palmAngle+pitch,open,pull,up,reach,kick}
+  }
+  const arrowLength=222, shaftLength=411;
+  function shot(t,b,show){
+    const {nock,angle,pull}=b;
+    if(t<leave||t>1.69){
+      // 松指到离弦的 44ms 内弦追上箭尾，箭尖留在弓前，接下一帧的真实飞弹。
+      const length=arrowLength-(t>=loose && t<leave ? drawLength*(1-pull) : 0);
+      c.save();if(t>1.69)c.globalAlpha*=ramp(t,1.69,1.84);
+      rig.arrow(nock,angle+PI/2,.7,length/shaftLength);end();
+      const tip=polar(nock,length,angle);
+      if(show){
+        glow(tip.x,tip.y,46*pull+.01,'#94ff8070');
+        at(nock,angle,length/arrowLength,1);c.globalAlpha*=pull;
+        path('M42 0H182',null,'#e9ffc1',2.3);end()
+      }
+      return
+    }
+  }
+  // 翻滚的支撑点会在靴底、肩、帽檐与帽尖之间切换。以各部件的外轮廓求转动中心的高度。
+  function rollSupport(q,neck,mid){
+    const {near,far,spin,lean,look,height,tuck}=q;
+    let low=-Infinity;
+    function project(p){
+      low=max(low, (p.x-mid.x)*sin(spin)+(p.y-mid.y)*cos(spin))
+    }
+    for(const [x,y] of [[-230,-181],[-185,-279],[-94,-317],[3,-276],[66,-196],[104,-149],[192,-123],[144,-71],[75,-34],[-180,0],[-208,-116]]){
+      project(turn(neck,x*.79,y*.79,lean+look))
+    }
+    for(const foot of [near,far]){
+      const ankle=turn(vec(foot.x,height+foot.y),0,-73,foot.angle);
+      for(const [x,y] of [[-36,71],[75,72],[74,51],[-34,-25],[40,-25]])project(turn(ankle,x,y,foot.angle))
+    }
+    for(const [x,y] of [[-89,24],[-67,-36],[65,42],[160,10],[85,90]])project(vec(x,y));
+    return mix(height-mid.y,low,tuck)
+  }
+  function character(id,t,q,show,otherWeapon){
+    const {x,height,lean,look,spin,tuck,near,far,front,back,sword,bow,wind}=q;
+    const clothTime=id===4 ? min(t,impact)+max(0,t-stopEnd) : t;
+    const wobble=sin(clothTime*TAU/(id===0?2.8:.6));
+    const body=(x,y)=>turn(origin,x,y,lean);
+    const neck=body(0,-130);
+    const mid=vec(97*tuck,-61*tuck);
+    at(vec(x+mid.x,tuck?-rollSupport(q,neck,mid):-height),spin);
+    c.translate(-mid.x,-mid.y);
+    const shoulder=body(-24,-85),other=body(36,-87);
+    const tail=body(-29,-123);
+    const drag=-spin+.27*sin(spin)+(q.drag||0);
+    rig.tail(tail,-.15+.27*wind+.12*wobble+.17*tuck+drag,.73);
+    rig.cape(tail,-.49+.46*wind+.088*sin(clothTime*TAU/(id===0?2.8:.6)-.9)+.13*tuck+drag,.78);
+    const bAngle=arm(other,back,1);
+    if(!sword&&!bow)hand(back,bAngle);
+    if(near.ankle){
+      drawRunnerLeg(far,true);drawRunnerLeg(near,false)
+    }else{
+      leg(vec(36,-2),{...far,y:far.y+height},true);
+      leg(vec(-35,-1),{...near,y:near.y+height},false);
+    }
+    rig.coat(body(0,-25),lean,1.01);
+    rig.belt(body(0,-30),lean+.05,.92);
+    rig.bottle(body(-60,-34),lean+.23+wind*.29+.09*wobble,.82);
+    // 剑从远肩上方绕出，固定在帽檐后面，避免挥动时前后层突然切换。
+    if(sword){
+      if(show&&id===4)slash(t,q);
+      c.save();if(q.dim)c.filter='saturate('+(1-q.dim)+') brightness('+(1-.52*q.dim)+')';
+      rig.sword(sword.p,sword.a+PI/2,.99);c.restore();
+      hand(back,sword.a+.41)
+    }
+    if(otherWeapon){
+      const img=getSprite(otherWeapon.id);
+      if(img){
+        const w=425*img.naturalWidth/img.naturalHeight;
+        at(back,otherWeapon.rotate);
+        c.drawImage(img,-w/2,-332,w,425);end();
+      }
+    }
+    c.save();if(q.dim)c.filter='brightness('+(1-q.dim*.6)+')';rig.head(neck,lean+look,.79);c.restore();
+    rig.scarf(neck,lean,.995);
+    if(bow){
+      const {grip,angle,nock}=bow;
+      const top=turn(grip,-brace,-222*bowScale,angle),base=turn(grip,-brace,220*bowScale,angle);
+      path('M'+top.x+' '+top.y+'L'+nock.x+' '+nock.y+'L'+base.x+' '+base.y,null,'#764219',5);
+      path('M'+top.x+' '+top.y+'L'+nock.x+' '+nock.y+'L'+base.x+' '+base.y,null,'#ffdf7e',2.6);
+      c.save();if(q.dim)c.filter='saturate('+(1-q.dim)+') brightness('+(1-.52*q.dim)+')';
+      rig.bow(grip,angle,bowScale);c.restore();hand(back,angle);
+      arm(shoulder,front,1,bow.elbow);
+      c.save();c.globalAlpha*=1-(q.dropArrow||0);shot(t,bow,show);c.restore();
+      if(bow.open)rig.open(front,bow.palmAngle,.44);
+      else hand(front,bow.palmAngle)
+    }else{
+      const a=arm(shoulder,front,1);
+      hand(front,sword?sword.a+.7:a)
+    }
+    end()
+  }
+  function arrow(p,x,y){
+    // 头部始终落在原弹体碰撞圆上。尾迹仅使用飞弹自身的速度和已飞距离。
+    const travel=max(0,.65-p.life)*hypot(p.vx,p.vy);
+    const len=min(arrowLength*scale,travel+p.rad);
+    at(vec(x,y),atan2(p.vy,p.vx));
+    const tail=min(77,travel);
+    at(origin,0,tail/77,1);
+    path('M0 -1.9L-77 0L0 1.9Z',gradient(-77,0,0,0,'#75fac500','#92ffa9c0','#f0ffae'));
+    end();
+    glow(p.rad-3,0,10,'#4cffbfbb');
+    rig.arrow(vec(p.rad-len,0),PI/2,.7*scale,len/shaftLength);
+    end();
+  }
+
+  // 方向、状态、时刻均由样稿分镜传入。t 为基础动作时间，age 为距命中的秒数。
+  function sample(x,y,id,t,age,dir,mode,opacity){
+    const q=pose(id,t),dead=mode==='death',rise=mode==='rescue'||mode==='revive';
+    const a=age,attack=id===4||id===5&&mode!=='death';
+    const jolt=pulse(a,-.001,.047,.248)*.76+pulse(a,.032,.104,.29)*.24;
+    const braceK=pulse(a,.057,.176,.365),follow=pulse(a,.021,.145,.345);
+    const kneel=dead?ramp(a,.09,.325):rise?pulse(a,.037,.176,mode==='rescue'?.53:.66):0;
+    const slump=dead?ramp(a,.30,.59):0;
+    const lift=rise?pulse(a,.19,.39,.68):0;
+    const weight=attack?.62:1,dx=-dir*jolt*weight*(id===1?9:21)+9*kneel;
+    const drop=(id===1?10:26)*braceK*weight+(dead?72:60)*kneel+slump*9;
+
+    q.height-=drop;q.x+=dx;
+    q.lean+=(-dir*.37*jolt+.16*braceK)*weight+.37*kneel+.30*slump-.21*lift;
+    q.look+=-.16*dir*follow+.20*slump-.11*lift;
+    q.wind+=.94*follow*dir-.65*kneel+.42*lift;
+    q.drag=.33*dir*follow+.64*slump+.38*kneel;
+    q.dim=dead?ramp(a,.48,.74):0;
+    for(const foot of [q.near,q.far]){
+     if(foot.ankle){
+      foot.ankle.x-=dx;foot.ankle.y-=drop;foot.knee=ik(foot.hip,foot.ankle,68,63,-1)
+     }else foot.x-=dx
+    }
+    if(kneel){
+     q.near.x=mix(q.near.x,-114,kneel);q.near.angle=.93*kneel;q.near.y=-47*kneel;
+     q.far.x=mix(q.far.x,112,kneel)
+    }
+    if(q.sword){
+     const s=q.sword;
+     if(id===4){s.p.x-=dx;s.p.y-=drop}
+     else{
+      s.p.x+=20*follow;s.a+=.18*follow;
+      s.p.x=mix(s.p.x,144,kneel);s.p.y=mix(s.p.y,-98+53*slump,kneel);
+      // 用当前握把到地面的高度反求剑身角度，使跪下后的剑尖停在原平台。
+      const support=Math.asin(clamp((q.height-s.p.y-5)/441));
+      s.a=mix(s.a,support,kneel)
+     }
+     q.front=polar(s.p,-23,s.a);q.back=polar(s.p,23,s.a)
+    }else if(q.bow){
+     const b=q.bow;
+     for(const p of [b.grip,b.fore,b.nock,b.elbow]){p.x-=dx;p.y-=drop}
+     if(dead){
+      const down=ramp(a,.113,.49);
+      b.grip.x=mix(b.grip.x,126,down);b.grip.y=mix(b.grip.y,-11,down);
+      b.angle=mix(b.angle,1.29,down);b.nock=turn(b.grip,-brace,restY,b.angle);
+      b.fore=vec(mix(b.fore.x,41,down),mix(b.fore.y,24,down));
+      b.elbow=ik(turn(origin,-24,-85,q.lean),b.fore,77,64,1);b.open=down>.35;
+      q.front=b.fore;q.back=b.grip;q.dropArrow=down
+     }
+    }else if(id!==3){q.front.x-=24*jolt*dir;q.back.y-=30*follow}
+    at(vec(x,y),0,scale);
+    c.globalAlpha*=opacity;
+    character(id,t,q,true);
+    end();
+    if(id===5&&!dead&&t>=leave&&t<leave+.42){
+     const d=t-leave;arrow({vx:480,vy:0,life:.65-d,rad:6},x+480*d,y-28)
+    }
+  }
+  return sample
+}
+function renderer(canvas,w,zoom){
+ const c=canvas.getContext('2d'),hero=createHeroMotion(c);
+ const h=zoom?202:186, floor=zoom?166:155,scale=zoom?3:1;
+ canvas.width=w*scale; canvas.height=h*scale;c.scale(scale,scale);c.imageSmoothingQuality='high';
+ const at=(x,y,a=0,s=1,v=s)=>{c.save();c.translate(x,y);c.rotate(a);c.scale(s,v)},end=()=>c.restore();
+ function stamp(...args){c.drawImage(sprites.ch01_environment,...args)}
+
+function background(w,h,t,cam){
+ const dx=sin(cam/370+.6),dy=.3,now=t;
+    const cx=w*.5, cy=h*.56-100-8*dy;
+    const span=Math.max(w+110,500);
+    c.save();
+    c.fillStyle='#0d2638'; c.fillRect(0,0,w,h);
+    // 雾林从画面两侧延伸，中央留出原画的月牙和桥。各层独立随镜头偏移。
+    stamp(499,118,123,190,cx-span/2-8*dx,cy-214,span,496);
+    stamp(4,4,362,486,cx-139-14*dx,cy-171-5*dy,252,338);
+    stamp(742,111,234,199,cx-262-26*dx,cy-186-14*dy,482,377);
+    const shade=c.createLinearGradient(0,cy-210,0,cy+240);
+    shade.addColorStop(0,'#081828'); shade.addColorStop(.25,'rgba(8,27,42,.08)');
+    shade.addColorStop(.46,'rgba(24,68,87,.04)'); shade.addColorStop(.70,'rgba(10,33,51,.32)');
+    shade.addColorStop(1,'#0a1c2d'); c.fillStyle=shade; c.fillRect(0,0,w,h);
+    const rim=c.createRadialGradient(cx,cy,65,cx,cy,Math.max(w*.67,255));
+    rim.addColorStop(0,'transparent'); rim.addColorStop(1,'rgba(3,13,27,.72)');
+    c.fillStyle=rim; c.fillRect(0,0,w,h);
+
+    c.fillStyle='#d2ffff';
+    for(let i=0;i<26;i++) {
+      const x=(i*137.1+now*3+w)%w+6*Math.sin(now*.6+i);
+      const y=cy+173-(i*83+now*7)%336;
+      c.globalAlpha=.28+.24*Math.sin(i*11+now*1.7);
+      c.fillRect(x,y,1.4,1.4);
+    }
+    c.restore();
+  }
+ function ellipse(x,y,r,b,color){c.beginPath();c.ellipse(x,y,r,b,0,0,PI*2);c.fillStyle=color;c.fill()}
+ function line(points,width,color){c.beginPath();for(const p of points)c.lineTo(...p);c.lineWidth=width;c.lineCap='round';c.strokeStyle=color;c.stroke()}
+ function sparks(x,y,u,color,n=11,r=30){
+  if(u<=0||u>=1)return;
+  at(x,y);c.globalAlpha*=1-u;
+  for(let i=0;i<n;i++){
+   let a=i*2.4,d=r*(.5+.5*sin(i*4)**2)*(1-(1-u)**3),g=u*u*r*.45;
+   line([[cos(a)*d,sin(a)*d+g],[cos(a)*(d+7*(1-u)),sin(a)*(d+7*(1-u))+g]],1.5,color)
+  }end()
+ }
+ function part(box,x,y,a=0,s=1,v=s,ox=.5,oy=.5){
+  at(x,y,a,s,v);c.drawImage(sprites.parts,...box,-box[2]*ox,-box[3]*oy,box[2],box[3]);end()
+ }
+ // Foot placement and shoulder pivots use local artwork pixels. Weapon sockets follow the wrist.
+ function rig(blue,x,y,t,q){
+  const {run=0,jump=0,land=0,wind=0,cut=0,hit=0,knee=0,fall=0,fade=0,cast=0,release=0,save=0}=q;
+  const breath=sin(t*3.6), stride=t*(blue?15:13), sw=sin(stride)*run;
+  const size=blue?.151:.156;
+  at(x,y,0,size);c.globalAlpha*=1-fade;
+  let hip=-162+land*41+knee*64+fall*23+wind*19+cut*12+run*(8*cos(2*stride)+5);
+  const chestX=(blue?9:-18)+run*(blue?22:-34)+wind*39-cut*24+hit*46-fall*47;
+  function leg(side){
+   const back=side<0;
+   let fx=side*(blue?91:132)*(1-run)*(1-.67*knee)+side*sw*120+side*65*jump+side*50*knee;
+   let fy=-4-max(0,cos(stride)*side)*(blue?61:73)*run-jump*(side<0?73:39);
+   if(knee){fx+=side*50*knee;fy-=side>0?10*knee:0}
+   const hx=side*44,hy=hip-11,dx=fx-hx,dy=fy-67-hy;
+   const ang=-Math.atan2(dx,dy);
+   part([blue?(back?671:781):(back?39:147),960,106,140],hx,hy,ang,.96,(Math.hypot(dx,dy)+55)/140,.5,.18);
+   part([blue?(back?938:1083):(back?309:452),965,129,135],fx,fy,side*(jump*.27+fall*.64),back?-1:1,.81,.5,.96)
+  }
+  leg(-1);leg(1);
+  at(chestX,hip+breath*4,(blue?.04:-.13)+(blue?.09:-.13)*run+.23*wind-.18*cut+.34*hit-.73*fall);
+  const cloth=sin(5*t-.7)*.055+sw*.09;
+  if(!blue)part([289,558,310,213],-62,-125,cloth-.46*run-.21*jump+.19*land+.18*hit,1.15,1.28,.1,.15);
+  else part([912,566,291,184],-12,-122,.35+cloth+.4*run,1,1.5,.76,.16);
+  function arm(left,angle,weapon){
+   const sx=left?-66:66,sy=-121;
+   const box=blue?(left?[904,770,157,176]:[1068,772,154,173]):(left?[286,767,133,176]:[434,768,155,186]);
+   at(sx,sy,angle,left?-1:1,1);
+   if(weapon==='blade'){
+    at(80,119, left?(2.47+wind*.49-cut*.85-hit*.39+1.08*knee+.82*fall):(-.57+.59*wind-.42*cut-.62*knee+.61*fall));
+    part([346,1136,245,87],0,0,0,.86,.87,.78,.45);end()
+   }
+   part(box,0,0,0,1,1,.28,.18);
+   if(weapon==='staff'){
+    at(81,111,-1.28-angle-.38*cast+.20*release-.45*save);
+    part([665,1100,545,148],0,0,0,.89,.89,.36,.51);
+    const matrix=c.getTransform(),pt=matrix.transformPoint(new DOMPoint(245,0));
+    gem=[pt.x/scale,pt.y/scale];
+    if(cast+save>0){c.globalAlpha*=min(1,cast+save);ellipse(245,0,18,30,'#edffff');}
+    end()
+   }
+   end()
+  }
+  if(!blue)arm(true,.24-.59*sw-.7*wind+.48*cut+.64*knee+.53*fall,'blade');
+  part(blue?[669,752,205,208]:[42,752,207,205],0,-64,0,1,1.05);
+  if(blue)arm(true,.39+.48*sw-.33*cast+.27*save);
+  if(blue)part([912,566,291,184],0,-138,cloth*.6,.86,.67);
+  arm(false,blue?(-.7+.36*sw-.5*cast+.16*release-.48*save):(-.07+.48*sw-.51*wind+.32*cut+.56*hit+.33*knee),blue?'staff':'blade');
+  part(blue?[670,547,234,205]:[42,547,217,204],blue?6:-45,-222+breath*3+land*14+hit*10+fall*28,
+    (blue?-.04:.03)+cloth*.4+.09*jump+.19*hit-.28*knee,blue?1.05:1.19,1.13);
+  end();end()
+ }
+ let gem;
+ function moon(x,y,r,u){
+  if(u<=0||u>=1)return;
+  at(x,y);c.globalAlpha*=sin(PI*u)**.55;
+  c.beginPath();c.arc(0,0,r,0,PI*2);c.strokeStyle='#80edff';c.lineWidth=1.3;c.stroke();
+  c.beginPath();c.arc(0,0,r*.72,-.98,2.54);c.quadraticCurveTo(r*.15,r*.53,r*.39,-r*.6);c.fillStyle='#efffff';c.fill();
+  for(let i=0;i<4;i++){at(0,0,i*PI/2+u*.77);line([[-3,-r],[0,-r-6],[3,-r],[0,-r+5],[-3,-r]],1,'#f4d798');end()}end()
+ }
+ const azure='#8decff',gold='#ffdb85',mint='#aaffbc';
+ function path(d,fill,stroke,w=1){const p=new Path2D(d);if(fill){c.fillStyle=fill;c.fill(p)}if(stroke){c.strokeStyle=stroke;c.lineWidth=w;c.stroke(p)}}
+ function seal(x,y,r,color,u){
+  at(x,y,u);c.strokeStyle=color;c.lineWidth=1;
+  for(let i=0;i<4;i++){
+   c.rotate(PI/2);c.beginPath();c.arc(0,0,r,.17,1.39);c.stroke();
+   at(r,0);path('M-4 0L0 -2L6 0L0 2Z',color);end()
+  }end()
+ }
+ function shield(x,y,u){
+  at(x,y);c.globalAlpha*=1-step(u,.03,.33);
+  path('M0 -22Q9 -15 17 -16Q19 6 0 22Q-19 6 -17 -16Q-9 -15 0 -22Z','#553044c9',gold,1.7);
+  path('M0 -16L12 -11Q12 4 0 16Q-12 4 -12 -11Z','#ac6c3699','#f8d387');
+  path('M0 -14L3 -3L10 0L3 3L0 13L-3 3L-10 0L-3 -3Z','#fff3c6');
+  if(u>=0){line([[-12,-8],[-3,-4],[-4,3],[7,7],[12,10]],1.8,'#fff');sparks(4,0,u/.32,gold,13,43)}
+  end()
+ }
+ function wings(x,y,a){
+  if(a<0||a>.79)return;
+  const spread=step(a,0,.28)*(1-step(a,.47,.81));
+  at(x,y);c.globalAlpha*=step(a,0,.075)*(1-step(a,.54,.79));
+  for(let face of [-1,1]){
+   at(0,0,0,face,1);
+   for(let i=0;i<7;i++){
+    const angle=-1.49+spread*(.59+.205*i)+.15*sin(a*9-i*.33);
+    at(10,-3,angle,1-i*.07,.88);
+    path('M0 0Q20 -22 52 -12Q71 -8 88 -16Q65 9 32 6Q12 9 0 0Z',i%2?'#f1af47':'#fff0ac','#ac632d',1);
+    path('M5 0Q27 -13 51 -7L76 -11Q51 0 26 0Z','#fffadc');
+    line([[29,0],[42,-4],[60,-5]],.8,'#bf713b');end()
+   }end()
+  }
+  end()
+ }
+ function tether(x,y,age,thorn=false){
+  const life=thorn?2.4:1.8;if(age<0||age>=life)return;
+  at(x,y);c.globalAlpha*=1-step(age,life-.26,life);
+  for(const side of [-1,1]){
+   at(0,0,0,side,step(age,0,.12));
+   if(thorn)path('M0 0Q22 1 15 -16Q16 -6 6 -5L11 -9L3 -6Z','#79448e','#edbaff');
+   else{path('M3 0Q24 -2 18 -25L13 -17Q19 -15 15 -12Q10 -7 3 0','#396d2d','#b7ff64');ellipse(15,-17,4,1.5,'#bbfa4a')}
+   end()
+  }end()
+ }
+ function heal(x,y,u,amp=1){
+  if(u<0||u>1)return;
+  at(x,y);c.globalAlpha*=sin(PI*u)*amp;
+  for(let i=0;i<8;i++){
+   const v=(u+i*.13)%1;
+   at((i%2?-1:1)*(25-15*v)+4*sin(v*6+i),-5-v*65);
+   if(i%3===0){line([[-3,0],[3,0]],1.5,mint);line([[0,-3],[0,3]],1.5,mint)}
+   else ellipse(0,0,1,2,'#6dfeb6');end()
+  }
+  ellipse(0,-31,3,3,'#efffd1');end()
+ }
+ function text(str,x,y,color,size=11,align='center'){
+  c.textAlign=align;c.font='bold '+size+'px "Songti SC",serif';c.lineJoin='round';c.lineWidth=2.4;
+  c.strokeStyle='#111526';c.strokeText(str,x,y);c.fillStyle=color;c.fillText(str,x,y)
+ }
+ function hud(hp,status,hue){
+  at(0,0);c.fillStyle='#091525d9';c.fillRect(0,0,w,24);
+  c.fillStyle='#44232a';c.fillRect(12,8,82,8);c.fillStyle=hp<25?'#fa403c':'#c23f45';c.fillRect(12,8,.82*hp,8);
+  c.strokeStyle='#c49666';c.strokeRect(11.5,7.5,83,9);
+  text(Math.floor(hp+.0001)+'%',102,16,'#ffebcb',11,'left');text(status,w-11,16,hue,11,'right');end()
+ }
+ function settlement(u){
+  if(u<0)return;
+  const k=step(u,0,16);
+  at(0,0);c.fillStyle='rgba(6,4,10,'+(.86*k)+')';c.fillRect(0,0,w,h);
+  at(w/2,h/2+9*(1-k));c.globalAlpha=k;
+  path('M-101 -57H101L111 -47V47L101 57H-101L-111 47V-47Z','#191120','#c78a55',1.4);
+  path('M-96 -52H96L105 -43V43L96 52H-96L-105 43V-43Z',null,'#643441');
+  for(let side of [-1,1]){at(83*side,-24);path('M-4 0L0 -6L4 0L0 6Z','#d99557');end()}
+  text('陨落深渊 · 撤离失败',0,-18,'#ff9092',15);
+  line([[-88,-6],[88,-6]],.7,'#905442');
+  text('安全箱内物品已保留',0,12,'#e9dbca',11);
+  if(u>=22){c.globalAlpha*=step(u,22,34);text('圣光抢救 · 可保住最贵的 1 件物品',0,35,gold,11)}
+  end();end()
+ }
+ return function draw(scene,f){
+  const t=f/60,mid=w/2,sec=f%165;
+  let x=mid-10,y=floor,id=0,time=t,hit=-999,dir=1,mode='',hp=100,status='',color='#ffdfad',stealth=0,inv=0,fade=1;
+  let shotAt=-999,shotSide=1,guard=false,source='#fa7047',screen=0;
+  // 每组的起始条件独立，拖动或倒放一帧时直接重建该帧。
+  if(scene===0){
+   hit=f<68?32:f<141?96:f<219?180:252;shotAt=hit;
+   dir=shotSide=hit===96?-1:1;
+   hp=100-[32,96,180,252].filter(k=>f>=k).length*13;
+   if(f>=141){
+    time=min(78,f-141)/60;id=1;
+    // 镜头跟跑，脚下平台与人物的相对速度仍为 168 px/s。
+    x+=32*step(f,141,219);screen=168*time-(x-mid+10)
+   }
+   if(f>=219){id=2;time=(f-208)/60;const p=clamp((time-.31)/.8203125);y-=4*p*(1-p)*55}
+   status=['正面来袭','背面来袭','奔跑中','跳跃中'][[32,96,180,252].indexOf(hit)];
+   if(f>=hit&&f<hit+36){inv=hit+36-f;status+='  ·  −13%'}
+  }else if(scene===1){
+   id=f<100?4:f<207?5:0;time=(f<100?f:f-100)/60;
+   x=mid-25;shotAt=f<100?39:f<207?145:237;
+   hit=shotAt===237?-999:shotAt;guard=f>=207;
+   hp=100-15*(f>=39)-15*(f>=145);
+   inv=guard&&f>=237?288-f:f>=hit?36+hit-f:0;
+   status=f<100?'龙焰巨剑 · 落刃':f<207?'精灵月神弓 · 离弦':f<237?'圣盾待命':'格挡 · 零伤害';
+   if(guard)color=gold
+  }else if(scene===2){
+   const b=f<81?22:99,age=f-b;
+   if(age>=-10&&age<31){id=3;time=age<0?.36+age*.019:.36+min(.26,age/60)+max(0,age-15.6)*.019}
+   const rolls=clamp((f-22)/15.6)+clamp((f-99)/15.6);
+   x=mid-70+55*rolls;screen=(168*2.35*.26-55)*rolls;
+   inv=age>=0?.38*60-age:0;stealth=f>=99&&f<207?1:0;
+   shotAt=f<81?33:151;hit=f<81?-999:151;
+   if(f>=151){hp=86;inv=187-f}
+   status=stealth?(inv>0?(f>=151?'隐身 · 受击保护':'隐身 + 无敌'):'隐身 · 仍可受伤'):inv>0?'翻滚保护':'可见';color=stealth?'#ddc6ff':gold;
+  }else if(scene===3){
+   x=mid-25;hit=f<154?-999:f<194?154:194;shotAt=f<100?20:f<194?154:-999;
+   source='#c2ff66';inv=f<40?40-f:f>=hit?hit+36-f:0;
+   hp=min(100,78.1-12*(f>=154)-10*(f>=194)+40*(f>=239)+.8*(f>=292)+3.4*max(0,f-354)/60);
+   status=f<20?'无敌保护':f<128?'毒孢 · 只减速':f<154?'减速免疫':f<194?'受到伤害 · 免疫减速':f<239?'荆棘 · 减速':f<292?'精灵甘露 +40%':f<338?'吸血 +8 生命':f<354?'恢复移速':hp<100?'月光泉 · 持续回复':'满血';
+   color=f>=239?mint:'#e6f6af';
+   if(f>=253&&f<338){id=4;time=(f-253)/60+.1}
+  }else if(scene===4){
+   hit=shotAt=f<210?35:234;mode=hit===35?'rescue':'revive';
+   const age=f-hit,blue=mode==='rescue';
+   x=mid+4;
+   hp=f<35?9:f<234?50:45;
+   inv=age>=0?(blue?156:150)-age:0;color=blue?azure:gold;
+   status=age<0?(blue?'银月猎手 · 救援待命':'救援已用 · 圣盾待命'):(blue?'队友救援 · 50% 生命':'圣盾复活 · 45% 生命');
+   if((f>=78&&f<181)||(f>=284&&f<387)){id=4;time=(f<181?f-78:f-284)/60}
+  }else{
+   hit=shotAt=f-sec+32;mode='death';id=f>=165?5:0;time=id===5?0:t;
+   hp=sec<32?8:0;fade=1-step(sec,69,86);status=sec<32?'救援与复活已用尽':'生命归零 · 战斗结束';color='#ffc2aa'
+  }
+
+  const a=(f-hit)/60,u=(f-shotAt)/60;
+  background(w,(floor+2)/.56,t,screen);
+  const offset=(screen%120+120)%120;
+  for(let i=0;i<(w+offset)/40;i++)stamp([1186,1315,1240][i%3],387,80,77,i*40-offset,floor-7.8,40.4,40);
+  c.fillStyle='#10182b';c.fillRect(0,floor+32,w,h);
+  if(scene===0&&f<137){
+   // 前后两次接触采用相同的双刃动作，攻击者在换侧前退出画面。
+   const d=abs(f-hit),reach=48+194*step(d,0,32);
+   at(x+reach*dir,floor,0,dir,1);
+   ellipse(0,0,19,3,'#08051ba6');
+   rig(false,0,0,t,{run:step(d,6,18),wind:pulse(u,-.38,-.17,0),cut:pulse(u,-.15,0,.26)});end()
+  }
+  if(scene===4){
+   const ax=x-(f<35?109:28+30*step(f,41,85)+39*step(f,195,230));
+   ellipse(ax,floor,18,3,'#100b1a87');rig(true,ax,floor,t,{save:f<35?0:1-step(f,41,63),run:pulse(f,44,55,85)+pulse(f,195,209,230)});
+   if(f>=35&&f<66){
+    sparks(x-109,y-33,(f-35)/17,azure);sparks(x-28,y-36,(f-35)/18,azure);
+    const v=clamp((f-35)/27);at(x,y-28);c.globalAlpha=(1-v)**1.5;
+    c.strokeStyle=azure;c.lineWidth=1.8;c.beginPath();c.arc(0,0,190*(1-(1-v)**2),0,PI*2);c.stroke();end()
+   }
+   if(mode==='revive')wings(x,y-27,a)
+  }
+  if(scene===3&&f>=338){
+   stamp(349,809,176,125,x+12,y-46,70,50);
+   if(f>=354&&hp<100){
+    for(let i=0;i<9;i++){let v=((f-354)/30+i/9)%1;ellipse(x+46*(1-v),y-21-v*9-11*sin(PI*v),1.2,1.2,mint)}
+   }
+  }
+  if(scene===3&&f>=161&&f<290){
+   at(x,y);c.globalAlpha=1-step(f,268,290);
+   if(f<194)line([[-29,1],[29,1]],1.6,'#ff704b');
+   else for(let k=-2;k<3;k++){at(k*12,0,0,1,step(f,193,196)*(1-.55*step(f,197,208)));path('M-5 0Q-1 -12 6 -24L4 0Z','#562c62','#df94fa');end()}
+   end()
+  }
+  ellipse(x,floor,fade*(17-(floor-y)*.11),3,'#0b0d1bcc');
+  if(scene===2){
+   for(const k of [99,207]){
+    let v=(f-k)/.48/60;if(v<0||v>=1)continue;
+    at(x,y);c.globalAlpha=.54*sin(v*PI);
+    for(let j=0;j<11;j++)ellipse((j%2?-1:1)*(7+19*abs(sin(j*4+v*2))),-v*61-12*sin(j),10-j%5,5+j%5,j%2?'#926596':'#493762');end()
+   }
+  }
+  if(inv>0){
+   at(x,y-32);c.globalAlpha=.58*clamp(inv/7);
+   c.strokeStyle=mode==='rescue'?azure:gold;c.lineWidth=1.15;
+   for(const d of [0,PI]){c.beginPath();c.ellipse(0,0,29,38,0,d-.54,d+.45);c.stroke()}
+   end()
+  }
+  if(fade>0)hero(x,y,id,time,a,dir,mode,(stealth?.47:1)*fade);
+  if(stealth){
+   at(x,y);c.globalAlpha=.8;line([[-12,0],[10,0],[6,-3]],1.3,'#c6a6ff');end()
+  }
+  if(guard&&f<258)shield(x+36,y-36,u);
+  if(!(scene===0&&f<137)&&u>=-.39&&u<0){
+   let tx=(scene===2&&shotAt===33?mid-70+55*11/15.6:x)+shotSide*((guard?39:9)-u*305);
+   at(tx,y-37+u*38,0,shotSide,1);
+   line([[1,0],[26,-4]],3,scene===3?'#bcf34077':'#ed533688');
+   ellipse(0,0,7,7,'#270e22');ellipse(0,0,6,6,source);ellipse(-2,-1,3,3,'#fff9d5');end()
+  }
+  if(a>=0&&a<.23){
+   const q=a/.23;
+   if(scene===0&&f<137){
+    at(x+dir*54,y-40,0,dir,1);c.globalAlpha=1-q;
+    const arc=[];for(let i=0;i<=18;i++){const r=2.69+1.22*q+i*.048;arc.push([47*cos(r),36*sin(r)])}
+    line(arc,4,'#ce2938');line(arc,1.5,'#ffdfb0');end()
+   }
+   at(x+dir*10,y-36);c.globalAlpha=1-q;
+   path('M-14 -5L-3 -3L2 -15L4 -2L17 5L3 3L-2 12L-4 2Z','#fff5ce','#ffa555');end();
+   sparks(x+dir*9,y-36,q,'#ffc886',11,22)
+  }
+  if(scene===1&&guard&&u>=0&&u<.36){
+   const v=u/.36;at(x,y-28);c.globalAlpha=1-v;seal(0,0,9+83*ease(v),gold,v);end()
+  }
+  if(scene===2&&f>=33&&f<45)sparks(mid-70+55*11/15.6+11,y-31,(f-33)/12,gold,8,14);
+  if(scene===3){
+   if(f<128)tether(x,y,(f-20)/60);
+   if(f>=194)tether(x,y,(f-194)/60,true);
+   sparks(x+10,y-37,u/.4,'#caff67',11,17);
+   heal(x,y,(f-239)/38);heal(x,y,(f-292)/23,.75);
+   if(f>=354&&f<409)heal(x,y,(f-354)/55,.72);
+  }
+  if(scene===4){
+   if(mode==='rescue')moon(x,y-91,16,a/.63);
+   else if(a>=0&&a<.71){at(x,y-49);c.globalAlpha=sin(PI*a/.71);seal(0,0,32,gold,a);end()}
+   if(a>=0)sparks(x,y-31,a/.58,color,15,38)
+  }
+  if(scene===5&&sec>=65&&sec<99){
+   for(let i=0;i<38;i++){
+    const q=(sec-65-i*.32)/22;if(q<0||q>1)continue;
+    at(x+29*cos(i*2.1)+12*q,y-4-(i%11)*3-48*q,i+q*3);
+    c.globalAlpha=sin(PI*q);ellipse(0,0,1.1,2.4,i%4?'#b187de':'#ffda96');end()
+   }
+  }
+  if(inv>0)status+='   '+(Math.ceil(inv/6)/10).toFixed(1)+'s';
+  hud(hp,status,color);
+  if(scene===5)settlement(sec-86)
+ }
+}
+let index=0,frame=0,playing=true,rate=1,loop=false,last,draws=[];
+function focusStage(){
+ const stage=$('#stage');
+ if(stage.getBoundingClientRect().top<0)stage.scrollIntoView({block:'start'})
+}
+function choose(i){
+ index=i;frame=0;const [title,length,note,marks]=chapters[i];
+ $('#seek').max=length-1;$('#note').textContent=note;
+ document.querySelectorAll('nav button').forEach((b,k)=>b.setAttribute('aria-pressed',i===k));
+ $('#marks').replaceChildren();for(const [f,label] of marks){
+  const b=document.createElement('button');b.textContent=label;b.onclick=()=>{seek(f);focusStage()};$('#marks').append(b)
+ }
+ render()
+}
+function render(){
+ const f=Math.floor(frame),ch=chapters[index];for(const draw of draws)draw(index,frame);
+ $('#seek').value=f;$('#phase').textContent=ch[3].filter(a=>a[0]<=f).at(-1)[1];
+ $('#time').textContent=(f/60).toFixed(2)+' s · '+f+' 帧';
+ $('#play').textContent=playing?'暂停':'播放';
+ const current=ch[3].filter(a=>a[0]<=f).length-1;
+ document.querySelectorAll('#marks button').forEach((btn,i)=>btn.toggleAttribute('data-current',i===current))
+}
+function seek(v){playing=false;frame=max(0,min(chapters[index][1]-1,v));render()}
+function tick(now){
+ if(playing){
+  frame+=min(100,now-(last??now))*.06*rate;
+  if(frame>=chapters[index][1])choose(loop?index:(index+1)%chapters.length);
+  else render()
+ }
+ last=now;requestAnimationFrame(tick)
+}
+async function init(){
+ await Promise.all(['parts','hero_v2_v4','ch01_environment'].map(async k=>{
+  const im=new Image();im.src=k==='parts'?'references/ch01-hunters-parts-v1.png':'../../preview/sprites/'+k+'.png';await im.decode();sprites[k]=im
+ }));
+ draws.push(renderer($('#stage'),320,true));
+ for(const [w,h] of [[320,568],[360,640],[393,852],[430,932]]){
+  const div=document.createElement('div'),canvas=document.createElement('canvas');div.textContent=w+' × '+h;div.append(canvas);$('#phones').append(div);draws.push(renderer(canvas,w,false))
+ }
+ chapters.forEach(([title],i)=>{const b=document.createElement('button');b.textContent='0'+(i+1)+'　'+title;b.onclick=()=>{playing=true;choose(i);focusStage()};$('nav').append(b)});
+ $('#seek').oninput=e=>seek(+e.target.value);$('#next').onclick=()=>seek(Math.floor(frame)+1);$('#back').onclick=()=>seek(Math.floor(frame)-1);
+ $('#play').onclick=()=>{playing=!playing;render()};$('#reset').onclick=()=>{playing=true;choose(index)};
+ $('#rate').onclick=e=>{rate=rate===1?.5:rate===.5?.25:1;e.target.textContent=rate+'×'};
+ $('#loop').onclick=e=>{loop=!loop;e.target.setAttribute('aria-pressed',loop);e.target.textContent=loop?'单段循环':'连续播放六组'};
+ choose(0);requestAnimationFrame(tick)
+}
+init().catch(e=>{$('#phase').textContent='载入失败，请检查图集';console.error(e)});
+</script></html>

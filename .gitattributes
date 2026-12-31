@@ -1,0 +1,8 @@
+# Keep Creator source and imported text identical across macOS and Windows.
+abyss-extraction/** text=auto eol=lf
+abyss-extraction/**/*.png binary
+abyss-extraction/**/*.jpg binary
+abyss-extraction/**/*.ttf binary
+docs/creator-acceptance.csv text eol=lf
+ART_HANDOFF.md text eol=lf
+GAME_DEVLOG.md text eol=lf

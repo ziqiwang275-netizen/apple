@@ -1,0 +1,552 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>月光林廊 · 战利品掉落与拾取 V1</title>
+<style>
+*{box-sizing:border-box}
+:root{--paper:#ffedce;--wine:#672e38;--ink:#492726;--gold:#ffdc9a;--serif:"Songti SC",STSong,SimSun,serif}
+body{margin:0;min-height:100svh;color:var(--ink);font:14px/1.55 "Microsoft YaHei",sans-serif;background:radial-gradient(ellipse at 58% 25%,#fff9ed,#ecd9bb)}
+main{max-width:1020px;margin:auto;min-height:100svh;padding:20px;display:flex;align-items:center;justify-content:center;gap:clamp(30px,5vw,65px)}
+button,select,input{font:inherit;color:inherit;touch-action:manipulation;cursor:pointer;max-width:100%;min-width:0}
+button{border:1px solid transparent;background:none;padding:0}
+button:focus-visible,a:focus-visible,select:focus-visible{outline:2px solid #df9b40;outline-offset:1px}
+button:active{transform:translateY(1px)}
+h1,h2,p,figure{margin:0}
+h1,h2{font-family:var(--serif)}
+figure{position:relative;overflow:hidden;flex:none;background:#0b192a;color:var(--paper);border-radius:14px;box-shadow:0 16px 44px #4c282050,0 0 0 2px #583226,0 0 0 5px #ce9e63;isolation:isolate;user-select:none;font-size:13px}
+#view{position:absolute;inset:0;z-index:-2}
+figure:before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(#06101bf7,#091729cc 78px,transparent 30%,transparent 74%,#0b0c1bda 86%,#080e1bf5)}
+.row,header,nav,.tools,.bar,footer,.line,.summary{display:flex;align-items:center;justify-content:space-between;gap:6px}
+header{padding:10px 12px 7px;color:var(--gold)}
+header b{font:700 18px var(--serif);letter-spacing:.06em}
+header small{font:12px Georgia;color:#ffe4bc}
+nav{margin:0 10px;gap:3px;border-block:1px solid #9b754b88;padding:3px 0}
+nav button,.tools button{flex:1;white-space:nowrap;border-radius:4px;min-height:33px}
+figure button[aria-pressed=true]{background:linear-gradient(#763930,#4a2031);border-color:#d79e63;color:#ffde97}
+#chooser{margin:8px 11px}
+#chooser select{min-width:0;flex:1;text-align:center;border:1px solid #c2a57273;color:#ffe3ad;border-radius:5px;height:34px;background:#111a2ae0}
+#chooser button{width:34px;height:34px;background:#131a2a99;border:1px solid #c2a57273;border-radius:50%;font:24px Georgia}
+.summary{margin:0 13px;text-shadow:0 1px 3px #000}
+#state{color:#ffebba;font-weight:bold}
+#stats{color:#c5f3fa;font-variant-numeric:tabular-nums}
+#pauseNote{position:absolute;top:29%;left:50%;transform:translateX(-50%);padding:4px 10px;background:#291732ee;border:1px solid #e2bd7f;color:var(--gold);border-radius:5px;white-space:nowrap}
+.control{position:absolute;bottom:0;left:0;right:0;padding:10px 11px max(12px,env(safe-area-inset-bottom));background:linear-gradient(transparent,#080e1bf2 26%)}
+#receipt{text-align:center;font-size:13px;line-height:22px;text-shadow:0 2px 3px black;color:#ffe4b1;white-space:nowrap}
+.bar{font:12px/1.1 Georgia,serif;letter-spacing:.01em;height:32px;white-space:nowrap}
+#time{min-width:78px}
+input{flex:1;accent-color:#efb964;margin:0;height:30px}
+.tools{gap:4px}
+.tools button{padding:0 3px;color:#efd5af;border-color:#c590565c;background:#231d2b;height:37px}
+#play{background:linear-gradient(#864531,#612438);border-color:#daa261;color:#ffdf95}
+aside{width:min(445px,46vw)}
+.kicker{font:600 13px Georgia,var(--serif);color:#905a37;letter-spacing:.12em}
+h1{font-size:clamp(26px,3.4vw,37px);line-height:1.38;margin:7px 0 14px;letter-spacing:.05em}
+h2{font-size:19px}
+.line{padding-top:15px;border-top:1px solid #a969394d}
+#origin{font-size:12px;color:var(--wine);background:#c0784320;border-radius:4px;padding:3px 7px}
+#note{min-height:46px;margin:8px 0 11px}
+#strip{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin:0 0 14px}
+#strip button{position:relative;padding:4px 0;display:grid;justify-items:center;gap:3px;font-size:12px;border-bottom:2px solid transparent}
+#strip button[aria-pressed=true]{border-color:#8e3741;color:#6d2534;font-weight:bold}
+#strip img{display:block;width:100%;height:auto;aspect-ratio:1;object-fit:contain;background:radial-gradient(#402e41,#191122);padding:5px;border-radius:6px;border:1.5px solid var(--edge)}
+#strip button:hover img{filter:brightness(1.24)}
+#marks{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:10px 0 16px}
+#marks button{display:flex;align-items:center;text-align:left;font-size:13px;background:#fff8ea66;border:1px solid #ac77524f;min-height:38px;border-radius:5px;padding:4px 7px;gap:9px}
+#marks button[aria-current=true]{color:#fff0d0;background:var(--wine)}
+#marks span{font:12px Georgia;color:#a2693e}
+#marks button[aria-current=true] span{color:#ffda90}
+#size{border:1px solid #cda67b;background:#fff8e5;border-radius:4px;padding:4px 5px}
+#info,footer,.line small{font-size:13px;color:#77513f}
+#info{margin:10px 0}
+a{color:var(--wine);text-underline-offset:4px}
+iframe{display:none}
+@media(max-width:870px){
+ main{flex-direction:column;gap:0;padding:0}
+ figure{border-radius:0;box-shadow:none}
+ aside{padding:26px 14px;width:min(100%,470px)}
+}
+figure.short header{padding:6px 11px}
+figure.short #chooser{margin:5px 10px}
+figure.short .control{padding:6px 9px 9px}
+figure.short .tools button{height:33px}
+figure.narrow,figure.narrow #receipt{font-size:12px}
+.narrow .tools{gap:2px}.narrow .tools button{padding:0 1px}
+@media(max-width:330px){#marks{gap:4px}#marks button{font-size:12px;gap:4px;padding:3px}#strip{gap:1px}.line small,footer{font-size:11px}}
+</style>
+</head>
+<body>
+<main>
+<figure id="phone">
+<canvas id="view"></canvas>
+<header><b>月光林廊</b><small id="dim"></small></header>
+<nav><button>七件巡览</button><button>圣匣</button><button>击败</button><button>密集同屏</button></nav>
+<div id="chooser" class="row"><button id="left" aria-label="上个场景">‹</button><select aria-label="场景" id="case"></select><button id="right" aria-label="下个场景">›</button></div>
+<div class="summary"><span id="state">加载图集与回放…</span><span id="stats"></span></div>
+<div id="pauseNote" hidden>三选一 · 战斗暂停</div>
+<div class="control">
+<div id="receipt"></div>
+<div class="bar"><time id="time"></time><input type="range" id="seek" min="0" value="0" step="1" aria-label="帧位置"><span id="duration"></span></div>
+<div class="tools"><button id="play">暂停</button><button id="back">上帧</button><button id="next">下帧</button><button id="slow">半速</button><button id="anchors">落点</button><button id="compare">对照</button></div>
+</div>
+</figure>
+<aside>
+<div class="kicker">CHAPTER Ⅰ　/　v0.0.13　·　第二批</div>
+<h1>战利品掉落与拾取</h1>
+<div class="line"><h2 id="name"></h2><span id="origin"></span></div>
+<p id="note"></p>
+<div id="strip" aria-label="点选单件演示"></div>
+<div class="line"><h2>动作节点</h2><small>点按定位 · 每帧 1/60 秒</small></div>
+<div id="marks"></div>
+<div class="line"><label for="size">原寸竖屏</label><select id="size"><option>跟随窗口</option><option>320 × 568</option><option>360 × 640</option><option>393 × 852</option><option>430 × 932</option><option>280 × 568</option></select></div>
+<p id="info">独立审阅，不连接游戏或存档。点图标查看单件，落点标出脚点、40 px 拾取范围与物品坐标。对照只切换原样稿的战利品画法。空格播放，左右键逐帧。</p>
+<footer><a href="ch01-loot-v1.html" target="_blank">第一批资源 ↗</a><a href="ch01-props-v2.html" target="_blank">圣匣原稿 ↗</a><a href="ch01-defeat-v1.html" target="_blank">击败原稿 ↗</a></footer>
+</aside>
+</main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id),view=$('view'),screenCtx=view.getContext('2d');
+const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
+const items=[
+ ['loot_coin_pouch','精灵古银币','银币','普通','#d4d4d8','350','🪙'],
+ ['loot_moon_herb','月光灵草','灵草','精良','#4ade80','850','🌿'],
+ ['loot_elf_branch','翡翠灵枝','灵枝','稀有','#60a5fa','2,400','🌱'],
+ ['loot_tree_amber','古树琥珀','琥珀','史诗','#c084fc','7,200','🟡'],
+ ['loot_elf_crown','精灵王冠','王冠','传说','#fbbf24','1.8万','👑'],
+ ['red_tree_heart','生命古树之心','树心','暗黑大红','#ff3b4e','9.5万','💚'],
+ ['loot_unid_chest','未鉴定圣物匣','圣物匣','史诗','#c084fc','1.0万','🎁']
+].map(([key,name,short,tier,col,price,icon],i)=>({key,name,short,tier,col,price,icon,i,
+ height:[38,38,38,56,72,116,56][i],width:[9,9,9,9,14,26,9][i],size:i===5?40:24,img:new Image()}));
+const byKey=Object.fromEntries(items.map(t=>[t.key,t]));
+const sets=[
+ [
+ ['line','七件依次拾取','按 168 px/s 穿过七件战利品。脚点进入 40 px 内才收取。地面图标在入包帧消失，短光迹仅表示已收到。'],
+ ...items.map(t=>['one'+t.i,t.name,t.tier+' · '+t.price+' 金。观察落地、悬浮与靠近拾取。按 40 px 边界停留，再向前走一步。'])
+ ],
+ [
+ ['gold/intro','首箱 · 树心与王冠','黄金圣匣揭盖时两件落在相距 24 px 的位置，角色站在自动拾取范围外。核对红光、锁扣与冠尖。'],
+ ['gold/ground','黄金圣匣 · 两次拾取','同为史诗品质的琥珀和圣物匣先留地，再间隔七帧拾取。'],
+ ['gold/instant','黄金圣匣 · 当帧入包','开盖与灵枝入包同帧发生。保留锁扣弹开和原拾取文字，不补画地面物品。'],
+ ['curse/ground','诅咒圣匣 · 分批拾取','王冠当帧入包。圣物匣与灵枝随后分两次收取，血咒文案独立保留。'],
+ ['curse/instant','诅咒圣匣 · 三件同收','同一帧完成三件拾取。收取光迹不延迟入包，不补画地面光柱。对照血咒和三行原拾取文字。']
+ ],
+ [
+ ['imp/close','魔怪 · 贴身入包','断角、经验与拾取同帧。仅有拾取反馈，不出现可再次拾取的灵枝。'],
+ ['imp/arrow','魔怪 · 远箭后走近','击败时生成灵枝，等脚点进入范围再收取。观察原箭击、断角与入包衔接。'],
+ ['vine/spit','毒芽 · 已发孢子','孢子在毒芽萎缩后仍有伤害。留意弹体与落地灵枝的前后关系。'],
+ ['stone/dive','石像鬼 · 双紫掉落','碎石下落时琥珀和圣物匣已可见。两件相距 20 px，保持各自的横向落点。'],
+ ['stone/red','石像鬼 · 树心','树心在碎裂当帧出现，红光向上收束。保留精英受力方向和原有停顿。'],
+ ['druid/fall','德鲁伊 · 双金与匣','德鲁伊断杖时两顶王冠和一件圣物匣同时落地，脚下位置不变。'],
+ ['druid/change','德鲁伊 · 转阶段','转阶段不触发击败或奖励，作为无掉落对照。'],
+ ['druid/break','德鲁伊 · 破盾','破盾进入虚弱，不能提前发出落地或拾取反馈。']
+ ],
+ [
+ ['pile','七件近邻 · 连拾','七件间隔 25 px，检验同屏光柱、铭牌和连续拾取。仅用于检视密集排列，不代表单次掉落表。'],
+ ['shelf','低台 · 遮光与丢弃','石台下缘限制光柱。树心和王冠进入范围后正常收取，主动丢出的圣物匣保留在地面。'],
+ ['curse/full','满包 · 三件留地','角色走过时背包已满。三件物品保持原位，不播放成功反馈。'],
+ ['druid/call','召仆后 · 树心与匣','两株毒芽仍存活，树心与圣物匣同时出现。活怪、弹体与技能预警优先。'],
+ ['druid/shot','已发弹 · 三件留地','德鲁伊的残片和已发弹体同屏。检查双金、圣物匣与弹体的层级。'],
+ ['crowd/wave','震荡波 · 留地','击败魔怪后仍有震荡波。危险边界不能被物品、名称或光柱覆盖。'],
+ ['crowd/lock','三杀 · 升级暂停','停在三选一时冻结画面。恢复后从原战斗时间继续，不重复生成光柱。']
+ ]
+];
+const routes=sets.flatMap((set,g)=>set.map(([id,title,note],k)=>({id,title,note,g,k})));
+let W,H,route,frames,drops,marks,source,clip,current=0,playing=false,slow=false,debug=false,old=false,frac=0,last=0;
+let props,battle,report;
+const legacy=new Image();legacy.src="../../preview/sprites/red_tree_heart.png";
+const meter=$('seek');
+// 只读加载两份已经验收的回放。隐藏的页面从 F0 暂停，独立画布沿用原场景绘制顺序。
+async function replay(file,hash){
+ const host=document.createElement('iframe');host.title='回放画布';host.src=file+'#'+hash+'@0';
+ await new Promise((ok,no)=>{host.onload=ok;host.onerror=no;document.body.append(host)});
+ const w=host.contentWindow,doc=w.document;
+ for(let n=0;n<300&&!doc.querySelector('#marks button');n++)await new Promise(r=>setTimeout(r,40));
+ if(!doc.querySelector('#marks button'))throw Error(file+' 未就绪');
+ const clipsText=doc.querySelector('script').textContent.match(/const clips=(\[[\s\S]*?\n\]);/)[1];
+ const clips=JSON.parse(clipsText.replace(/,\s*\]$/,']'));
+ const stage=doc.querySelector('#stage'),c=stage.getContext('2d');
+ return {w,stage,c,clips,original:w.loot||w.ground};
+}
+// 独立脚本只表示已知结果，采用脚点距离、同层无遮挡和足够空间的前提。
+function scripted(id){
+ const shelf=id==='shelf',one=id.startsWith('one'),list=one?[items[+id.at(-1)]]:shelf?[items[5],items[4],items[6]]:items;
+ const spacing=shelf?40:id==='pile'?25:30;
+ const ds=list.map((item,j)=>({key:item.key,x:(j-(list.length-1)/2)*spacing,bob:j*1.83,start:one?24:18+(id==='line'?j*9:0),noAuto:shelf&&j===2}));
+ const start=one?-96:ds[0].x-48,stop=ds.at(-1).x+46;
+ const walk=one?[[0,start],[93,start],[113,-40],[133,-40],[164,stop]]:[[0,start],[98,start],[98+Math.ceil((stop-start)/2.8),stop]];
+ const q={kind:'field',id,walk,frames:walk.at(-1)[0]+54,events:[[0,{}]],drops:ds};
+ const track=props.w.buildTrack(q);
+ for(const s of track){
+  for(const d of ds)if(d.start<=s.f&&!d.noAuto&&d.end==null&&Math.abs(s.x-d.x)<40)d.end=s.f;
+  s.cam=clamp(s.x*.19,-26,26);s.drops=ds.filter(d=>d.start<=s.f&&(d.end==null||s.f<d.end));
+ }
+ return {q,track};
+}
+
+// 时钟取自帧记录。所有粒子由事件年龄直接求值，暂停和反向定位没有额外状态。
+const clock=s=>s.tick??Math.round(s.t*60);
+function star(c,x,y,r,color){
+ c.save();c.translate(x,y);c.scale(r,r);c.fillStyle=color;
+ c.beginPath();c.moveTo(0,-1.45);c.lineTo(.2,-.21);c.lineTo(1,0);c.lineTo(.2,.21);
+ c.lineTo(0,1.45);c.lineTo(-.2,.21);c.lineTo(-1,0);c.lineTo(-.2,-.21);c.fill();c.restore();
+}
+function light(c,x,y,r,col){
+ const g=c.createRadialGradient(x,y,0,x,y,r);
+ g.addColorStop(0,col+'b0');g.addColorStop(1,col+'00');
+ c.fillStyle=g;c.fillRect(x-r,y-r,2*r,2*r);
+}
+function ellipse(c,x,y,w,h,col,lw=1){
+ c.beginPath();c.ellipse(x,y,w,h,0,0,Math.PI*2);c.strokeStyle=col;c.lineWidth=lw;c.stroke();
+}
+function beam(c,p,limit,threat){
+ const {x,y,t,age:a,floor}=p,red=t.i===5,rare=t.height>38;
+ const u=clamp(a/.27),rise=1-(1-u)**3,pulse=.5+.5*Math.cos(a*4+t.i);
+ const h=Math.min(y-limit,t.height*(.35+.65*rise)),w=t.width*(.86+.14*pulse);
+ report.beams.push([x,y-h,limit]);
+ if(h<1)return;
+ c.save();c.beginPath();c.rect(x-34,limit,68,floor-limit);c.clip();
+ c.globalAlpha=threat?.43:1;
+ const shaft=(width,top,alpha,core)=>{
+  const g=c.createLinearGradient(0,y,0,y-top);
+  g.addColorStop(0,core?'#fffadf':t.col);g.addColorStop(.36,t.col+'b5');g.addColorStop(1,t.col+'00');
+  c.save();c.globalAlpha*=alpha;c.fillStyle=g;
+  c.beginPath();c.moveTo(x-width,y);c.lineTo(x-width*.22,y-top);c.lineTo(x+width*.22,y-top);c.lineTo(x+width,y);c.fill();c.restore();
+ };
+ shaft(w*.77,h,.64+.16*pulse,false);shaft(w*.175,h,.94,true);
+ if(rare)shaft(.65,h,.96,true);
+ light(c,x,y,red?29:17,t.col);
+ ellipse(c,x,floor-2,red?16:11,2,t.col+'b0');
+ if(u<1){
+  c.save();c.globalAlpha*=(1-u);ellipse(c,x,floor-2,5+rise*13,1+rise*2,t.col,2-u);
+  for(let k=0;k<4;k++){
+   const dx=(k%2?1:-1)*(6+k*3)*rise;
+   star(c,x+dx,floor-2-(16+k*3)*4*u*(1-u),2.1*(1-u),'#fff8d4');
+  }c.restore();
+ }
+ for(let j=0;j<(red?6:rare?4:2);j++){
+  const f=(a*(rare?.77:1.1)+j*.387+t.i*.17)%1;
+  const dx=(j%2?1:-1)*(.5+.2*Math.sin(j+a*4))*w*(1-f*.7);
+  c.save();c.globalAlpha*=Math.sin(f*Math.PI);
+  star(c,x+dx,y-h*f,rare?1.45:1,'#fffae2');c.restore();
+ }
+ if(rare)star(c,x,y-.69*h,(red?3.1:2)*(.68+pulse*.32),'#fff3c1');
+ c.restore();
+}
+function body(c,p){
+ const {x,y,t,age}=p,img=t.img;
+ const f=t.size*(1+.105*Math.sin(Math.PI*clamp(age/.18)))/Math.max(img.width,img.height);
+ const w=img.width*f,h=img.height*f;
+ c.save();c.shadowColor='#0a0719';c.shadowBlur=3;c.shadowOffsetY=1.5;
+ c.drawImage(img,x-w/2,y-h/2,w,h);
+ c.restore();
+ if(age<.21)star(c,x+w*.27,y-h*.32,3.2*Math.sin(age/.21*Math.PI),'#fff8c9');
+}
+function pickup(c,d,f,player,floor,origin){
+ const age=clock(f)-clock(frames[d.end]);
+ if(age<0||age>=18)return;
+ const t=d.t,u=age/18;
+ const x=origin+d.x,dx=player-x,sign=dx>0?1:-1;
+ const offset=-sign*16;
+ c.save();c.globalAlpha=.92*(1-u*u);
+ for(let j=0;j<(clip.id==='instant'&&clip.kind==='curse'?1:3);j++){
+  const a=clamp((u-j*.07)*1.18);
+  if(a>=1)continue;
+  const point=v=>[x+dx*v+(j-1)*6*Math.sin(v*Math.PI)+offset*v-sign*5*Math.sin(v*Math.PI),
+   floor-15-24*v-(5+j*2)*Math.sin(v*Math.PI)];
+  const [px,py]=point(a);
+  c.beginPath();c.moveTo(...point(Math.max(0,a-.23)));c.lineTo(px,py);
+  c.lineWidth=1.15;c.strokeStyle=t.col;c.stroke();
+  star(c,px,py,1.2+(1-a)*1.6,j===1?'#fff8d2':t.col);
+ }
+ if(u>.45){
+  const r=Math.sin((u-.45)/.55*Math.PI);
+  light(c,player+offset,floor-39,10*r,t.col);
+  star(c,player+offset,floor-39,4.6*r,'#fff1c7');
+ }
+ c.restore();
+}
+// 只更换两个隔离画布的战利品层。敌人、危险弹体、箱盖及原拾取文字仍按原顺序绘制。
+function layer(c,s,origin,floor,player){
+ const fight=source===battle,ceiling=route.id==='shelf'?floor-88:0;
+ const pending=[];
+ report.origin=origin;report.floor=floor;report.player=player;
+ for(const d of drops){
+  if(d.end!=null&&s.f>=d.end){
+   report.kept.push(d);
+   if(!old&&fight&&s.enemyProjs.length)pickup(c,d,s,player,floor,origin);
+   continue;
+  }
+  const live=fight?s.loots.find(v=>v.id===d.id):s.drops.find(v=>v.key===d.key&&v.x===d.x);
+  if(!live)continue;
+  const {t}=d,age=(clock(s)-d.tick)/60;
+  const bob=fight?live.bob:d.bob+(clock(s)-d.tick+1)*4/60;
+  const x=origin+live.x;
+  const lift=old?0:d.lane+5*Math.sin(Math.PI*clamp(age/.245));
+  const y=floor-18+4*Math.sin(bob)-lift;
+  const p={x,y,floor,t,age,d};
+  report.ground.push(p);
+  if(old)continue;
+  const under=fight&&s.enemies.some(e=>Math.abs(live.x-e.x)<e.size+t.size/2&&Math.abs(live.y-e.y)<85);
+  const wave=fight&&(s.slashes.some(a=>a.kind==='druidWave')||
+   s.enemies.some(e=>e.castTimer>0&&e.castKind==='shockwave'));
+  const danger=fight&&(under||wave||s.enemyProjs.length);
+  beam(c,p,ceiling,danger);
+  if(fight&&!under&&!wave&&Math.abs(x-player)>30)pending.push(()=>body(c,p));
+  else body(c,p);
+ }
+ return pending;
+}
+function wire(){
+ const b=battle,p=props;
+ b.w.loot=(s,q,X,Y,w,h)=>{
+  const frontIcons=layer(b.c,s,X(0),Y(1200),X(s.px));
+  if(old)return b.original(s,q,X,Y,w,h);
+  return {frontIcons,badges:[]};
+ };
+ p.w.ground=(s,q,v,front=false)=>{
+  if(!front){
+   const m=p.c.getTransform();
+   p.c.save();p.c.setTransform(1,0,0,1,0,0);layer(p.c,s,m.e,m.f,m.e+s.x);p.c.restore();
+  }
+  if(old)return p.original(s,q,v,front);
+ };
+}
+function fieldScene(s){
+ const {c,w}=props,base=H*.56+46,ox=W/2-s.cam;
+ w.background(W,H,s.t,s.cam);c.save();c.translate(ox,base);
+ w.terrace(0,W,H);
+ if(route.id==='shelf')w.platform(-80,-108,4);
+ // 按世界坐标裁光，角色、物品及平台使用同一相机。
+ c.restore();
+ layer(c,s,ox,base,ox+s.x);
+ c.save();c.translate(ox,base);
+ if(old){
+  for(const {x,y,t} of report.ground){
+   c.save();c.translate(x-ox,y-base);
+   const g=c.createLinearGradient(0,0,0,-t.height);g.addColorStop(0,t.col+(t.i===5?'cc':'88'));g.addColorStop(1,t.col+'00');
+   c.fillStyle=g;c.fillRect(-t.width/2,-t.height,t.width,t.height);
+   if(t.i===5)c.drawImage(legacy,-20,-20,40,40);
+   else{c.beginPath();c.arc(0,0,10,0,Math.PI*2);c.fillStyle=t.col;c.fill();c.strokeStyle='#100922';c.stroke();
+    c.fillStyle='#fff';c.font='12px sans-serif';c.textAlign='center';c.fillText(t.icon,0,4)}
+   c.restore();
+  }
+ }
+ w.hunter(s);c.restore();w.foreground(W,H);
+}
+function tags(c,list,floor){
+ if(!list.length)return;
+ c.save();c.textAlign='center';c.textBaseline='middle';
+ const dense=list.length>=4,compact=dense&&W<365;
+ const chip=!old&&clip.kind!=='field';
+ c.font='bold 11px "Microsoft YaHei",sans-serif';
+ const rows=[[]];let len=0;
+ for(const p of list){
+  const label=(compact?p.t.short:p.t.name)+' '+p.t.price+(p.d.noAuto?' · 已丢':'');
+  const w=Math.ceil(c.measureText(label).width)+(chip?28:12);
+  if(len+w>W-12){rows.push([]);len=0}
+  rows.at(-1).push({p,w,label});len+=w+4;
+ }
+ const gap=19;
+ for(const [k,row] of rows.entries()){
+  const span=row.reduce((n,r)=>n+r.w+4,0)-4;
+  const center=row.reduce((n,r)=>n+r.p.x,0)/row.length;
+  let left=clamp(center-span/2,6,W-6-span);
+  const y=floor+(route.id==='crowd/wave'?34:17)+k*gap;
+  for(const {p,w,label} of row){
+   const x=left+w/2;
+   c.fillStyle='#0c0b1be8';c.strokeStyle=p.t.col;c.lineWidth=1;
+   c.beginPath();c.roundRect(left,y-8,w,16,4);c.fill();c.stroke();
+   c.fillStyle=p.t.i===5?'#ff8b91':p.t.col;c.fillText(label,x+(chip?8:0),y+.5);
+   if(chip){
+    const im=p.t.img,f=15/Math.max(im.width,im.height);
+    c.drawImage(im,left+10-im.width*f/2,y-im.height*f/2,im.width*f,im.height*f);
+   }
+   report.tags.push([left,y-8,w,16]);left+=w+4;
+  }
+ }
+ c.restore();
+}
+function fieldNotes(c,s){
+ const live=report.kept.filter(d=>clock(s)-clock(frames[d.end])<54);
+ c.save();c.font='bold 13px "Microsoft YaHei",sans-serif';c.textAlign='center';
+ for(const [j,d] of live.entries()){
+  const a=(clock(s)-clock(frames[d.end]))/60;
+  const x=clamp(report.origin+frames[d.end].x,54,W-54),y=report.floor-(route.id==='shelf'?133:91)-17*(live.length-1-j)-a*16;
+  c.globalAlpha=clamp((.9-a)*1.8);c.lineWidth=3;c.strokeStyle='#110c22';c.strokeText('+'+d.t.name,x,y);
+  c.fillStyle=d.t.col;c.fillText('+'+d.t.name,x,y);
+ }c.restore();
+}
+
+let frozenKey='';
+function paintSceneFrame(s,c,field){
+
+ report={ground:[],kept:[],beams:[],tags:[]};
+ c.save();
+ if(field)fieldScene(s);
+ else source.w.paintScene(s,clip,frames);
+ c.restore();
+ screenCtx.drawImage(source.stage,0,0);
+ const g=screenCtx;
+ if(!old&&(source===props||!s.enemyProjs.length)){
+  for(const d of report.kept)pickup(g,d,s,report.player,report.floor,report.origin);
+ }
+ if(field)fieldNotes(g,s);
+ if(!old||field)tags(g,report.ground,report.floor);
+ if(debug){
+  g.save();g.setLineDash([3,3]);ellipse(g,report.player,report.floor,40,40,'#fff1bb');
+  g.setLineDash([]);ellipse(g,report.player,report.floor,3,3,'white',2);
+  for(const p of report.ground){
+   ellipse(g,p.x,p.floor,3,3,'#7af5ff',2);
+   g.strokeStyle='#7af5ff';g.beginPath();g.moveTo(p.x,p.floor);g.lineTo(p.x,p.y);g.stroke();
+  }g.restore()
+ }
+}
+// 回放进度可前进，战斗时钟停住时保留同一张画布，避免重绘造成细微亮度变化。
+function paint(){
+ const s=frames[current],field=clip.kind==='field';
+ const key=[route.id,clock(s),old,debug,W,H].join(':');
+ if(source!==battle||key!==frozenKey){
+  paintSceneFrame(s,source.c,field);frozenKey=key;
+ }
+ const count=report.kept.length,remain=report.ground.length;
+ const hits=report.kept.filter(d=>clock(s)-clock(frames[d.end])<24);
+ const start=drops[0]?.start??Infinity;
+ const latest=marks.findLast(([n])=>n<=current);
+ $('state').textContent=s.paused?'升级暂停':clip.full&&s.open?'背包已满':hits.length?'拾取成功':latest?.[1]||'准备';
+ $('stats').textContent='地面 '+remain+'　已拾 '+count;
+ $('pauseNote').hidden=!s.paused;
+ $('receipt').textContent=hits.length?'已拾取 · '+hits.map(d=>d.t.short).join('、'):
+   clip.full&&s.open?'空间不足 · 三件留地':s.paused?'战斗时间冻结':current<start?
+   (field?'脚本演示 · 同层无遮挡':source===props?'原圣匣回放 · '+(s.prog?'搜刮中':'靠近圣匣'):'原击败回放 · '+(drops.length?'等待致命命中':'无击败奖励')):
+   remain?(remain>5?'':'留地 · ')+report.ground.map(p=>p.t.short).join('、'):'本次掉落已全部入包';
+ $('time').textContent='F'+current+' · '+(current/60).toFixed(2)+'s';
+ meter.value=current;
+ $('play').textContent=playing?'暂停':'播放';
+ for(const [i,el] of [...$('marks').children].entries())el.setAttribute('aria-current',marks[i]===latest);
+}
+function timeline(){
+ const list=new Map([[0,clip.kind==='field'?'起始位置':source===battle?'交锋':'靠近圣匣']]);
+ if(clip.kind==='field'){
+  list.set(drops[0].start,'物品落地');
+  if(route.id==='line')list.set(drops.at(-1).start,'七件留地');
+  if(route.id.startsWith('one'))list.set(113,'边界 40 px');
+  if(route.id==='shelf')list.set(72,'低台遮光');
+ }else if(source===props){
+  list.set(61,'搜刮读条');list.set(drops[0].start,'开盖结算');list.set(drops[0].start+13,'箱盖揭开');
+ }else{
+  for(const e of clip.events)if(e.type!=='hit')list.set(e.f,({kill:'击败结算',change:'转阶段',break:'破盾'})[e.type]||e.type);
+  const pause=frames.find(s=>s.paused);
+  if(pause){list.set(pause.f,'三杀暂停');list.set(frames.find(s=>s.f>pause.f&&clock(s)>clock(pause)).f,'恢复战斗')}
+ }
+ if(drops.length&&source===battle&&!frames.some(s=>s.paused))list.set(drops[0].start+12,'碎片留场');
+ for(const d of drops){
+  if(d.end==null)continue;
+  const n=drops.filter(p=>p.end===d.end).length;
+  list.set(d.end,n>1?n+' 件同收':d.end===d.start?'同帧收取':d.t.short+'入包');
+ }
+ if(clip.full)list.set(196,'满包经过');
+ if(route.id==='crowd/wave'){list.set(54,'震荡预警');list.set(69,'震荡波爆发')}
+ if(route.id==='shelf')list.set(160,'丢弃留地');
+ list.set(clip.frames,'末帧');
+ return [...list].sort((a,b)=>a[0]-b[0]);
+}
+function loadCase(r,at=null){
+ route=r;
+ const [kind,id]=r.id.split('/');
+ if(!id){
+  source=props;const {q,track}=scripted(kind);clip=q;frames=track;
+ }else{
+  source=['gold','curse'].includes(kind)?props:battle;
+  clip=source.clips.find(q=>q.kind===kind&&q.id===id);
+  frames=source.w.buildTrack(clip);
+ }
+ drops=clip.drops.map(d=>{
+  const start=d.start??d.at;
+  return {...d,start,tick:clock(frames[start]),t:byKey[d.key],lane:0};
+ });
+ // 近邻只错开图标高度，地面原点、相机和入包判定不变。分层在整段回放中固定。
+ drops.forEach((d,i)=>{
+  if(d.end===d.start)return;
+  const near=drops.slice(0,i).filter(p=>p.end!==p.start&&(p.end??Infinity)>d.start&&Math.abs(p.x-d.x)<(p.t.size+d.t.size)/2);
+  for(const p of near)if(!p.lane)d.lane=18;
+ });
+ marks=timeline();
+ $('name').textContent=r.title;$('note').textContent=r.note;
+ $('origin').textContent=!id?'脚本演示':source===battle?'击败回放':'圣匣回放';
+ $('case').replaceChildren(...sets[r.g].map(([value,name])=>new Option(name,value)));
+ $('case').value=r.id;
+ document.querySelectorAll('nav button').forEach((b,i)=>b.setAttribute('aria-pressed',i===r.g));
+ [...$('strip').children].forEach((b,i)=>b.setAttribute('aria-pressed',r.id==='one'+i));
+ $('marks').replaceChildren(...marks.map(([n,label])=>{
+  const b=document.createElement('button'),num=document.createElement('span');num.textContent='F'+String(n).padStart(3,'0');
+  b.append(num,label);b.onclick=()=>{seek(n);$('phone').scrollIntoView({block:'start'})};return b;
+ }));
+ meter.max=clip.frames;$('duration').textContent=(clip.frames/60).toFixed(2)+'s';
+ playing=at==null;current=clamp(at??0,0,clip.frames);frac=0;last=performance.now();paint();
+}
+function size(){
+ const vw=document.documentElement.clientWidth,vh=document.documentElement.clientHeight,select=$('size');
+ for(const opt of select.options)opt.disabled=opt.index>0&&parseInt(opt.value)>vw;
+ if(select.selectedOptions[0].disabled)select.selectedIndex=0;
+ const auto=vw<=870?[Math.min(vw,440),Math.max(vh,540)]:[393,clamp(vh-48,640,852)];
+ [W,H]=select.selectedIndex?select.value.split(' × ').map(Number):auto;
+ Object.assign($('phone').style,{width:W+'px',height:H+'px'});
+ $('phone').classList.toggle('short',H<=680);$('phone').classList.toggle('narrow',W<=320);
+ frozenKey='';
+ for(const el of [view,battle.stage,props.stage]){el.width=W;el.height=H}
+ $('dim').textContent=W+' × '+H+'　/　'+(old?'原图标':'V1');
+ if(route)paint();
+}
+function address(){
+ const [raw,f]=location.hash.slice(1).split('@');
+ loadCase(routes.find(r=>r.id===raw)||routes[0],/^\d+$/.test(f)?Number(f):null);
+}
+function go(id){
+ history.replaceState(null,'','#'+id);address();
+}
+function seek(f){
+ playing=false;current=(f+frames.length)%frames.length;frac=0;
+ history.replaceState(null,'','#'+route.id+'@'+current);paint();
+}
+function step(delta){go(sets[route.g][(route.k+delta+sets[route.g].length)%sets[route.g].length][0])}
+function loop(now){
+ if(playing&&!document.hidden){
+  frac+=clamp(now-last,0,100)*(slow?.03:.06);
+  if(frac>=1){current=(current+Math.floor(frac))%frames.length;frac%=1;paint()}
+ }
+ last=now;requestAnimationFrame(loop);
+}
+async function setup(){
+ [battle,props]=await Promise.all([
+  replay('ch01-defeat-v1.html','imp/blade'),replay('ch01-props-v2.html','gold/ground'),
+  legacy.decode(),...items.map(async t=>{t.img.src='ch01-loot-v1/'+t.key+'.png';await t.img.decode()})
+ ]);
+ wire();size();
+ for(const t of items){
+  const b=document.createElement('button');b.title=t.name;b.style.setProperty('--edge',t.col);t.img.alt=t.name;
+  b.append(t.img,t.short);$('strip').append(b);b.onclick=()=>{go('one'+t.i);$('phone').scrollIntoView({block:'start'})};
+ }
+ document.querySelectorAll('nav button').forEach((b,i)=>b.onclick=()=>go(sets[i][0][0]));
+ $('case').onchange=e=>go(e.target.value);$('size').onchange=size;
+ $('left').onclick=()=>step(-1);$('right').onclick=()=>step(1);
+ $('play').onclick=()=>{if(playing)return seek(current);playing=true;last=performance.now();paint()};
+ $('back').onclick=()=>seek(current-1);$('next').onclick=()=>seek(current+1);meter.oninput=()=>seek(+meter.value);
+ $('slow').onclick=()=>{$('slow').setAttribute('aria-pressed',slow=!slow)};
+ $('anchors').onclick=()=>{$('anchors').setAttribute('aria-pressed',debug=!debug);paint()};
+ $('compare').onclick=()=>{
+  $('compare').setAttribute('aria-pressed',old=!old);$('compare').textContent=old?'返回':'对照';size()
+ };
+ window.addEventListener('keydown',e=>{
+  if(e.target.matches('input,select')||e.altKey||e.ctrlKey||e.metaKey)return;
+  if(e.key===' '){e.preventDefault();$('play').click()}
+  if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();seek(current+(e.key==='ArrowLeft'?-1:1))}
+ });
+ window.addEventListener('resize',size);window.addEventListener('hashchange',address);
+ document.addEventListener('visibilitychange',()=>last=performance.now());
+ address();document.body.dataset.ready='yes';requestAnimationFrame(loop);
+}
+setup().catch(err=>{$('state').textContent='回放加载失败，请用本地服务打开';console.error(err)});
+</script>
+</body>
+</html>

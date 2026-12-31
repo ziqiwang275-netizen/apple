@@ -1,0 +1,852 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>月光林廊 · 探险背包与安全魔匣 V1</title>
+<style>
+*{box-sizing:border-box}
+:root{--paper:#fff1d6;--ink:#49262a;--wine:#72313b;--serif:"Songti SC",STSong,SimSun,serif;--gold:#ffdb93;--safe:#9ce8cd;--warn:#ff9c93}
+body{margin:0;min-height:100svh;font:14px/1.55 "Microsoft YaHei",sans-serif;background:radial-gradient(ellipse at 60% 20%,#fff9ee,#ecd8bb);color:var(--ink)}
+[hidden]{display:none!important}
+main{margin:auto;padding:22px 14px;display:flex;gap:clamp(24px,5vw,68px);align-items:center;justify-content:center;min-height:100svh}
+h1,h2,h3,p,figure{margin:0}
+h1,h2,h3{font-family:var(--serif)}
+button,select{font:inherit;color:inherit;min-width:0;max-width:100%;cursor:pointer;touch-action:manipulation}
+button{background:none;border:0;padding:0}
+button:disabled{opacity:.52;cursor:default}
+button:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid #f3b455;outline-offset:1px}
+button:active:not(:disabled,.piece){transform:translateY(1px)}
+canvas{display:block;pointer-events:none}
+.row,.tools,header,nav,.pair,.caption,.ledger,footer{display:flex;align-items:center;justify-content:space-between;gap:5px}
+figure{--pad:13px;--space:11px;--btn:39px;--small:12px;--ground:57px;
+ background:#091522;position:relative;isolation:isolate;display:flex;flex-direction:column;justify-content:space-evenly;flex:none;color:var(--paper);font-size:13px;box-shadow:0 16px 44px #4c282050,0 0 0 2px #583226,0 0 0 5px #ce9e63;border-radius:15px;overflow:hidden;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#sky{position:absolute;inset:0;z-index:-2}
+figure:before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(#050c19e8,transparent 28%,#060a18a8)}
+nav{margin:0 9px;padding:4px 0;gap:3px}
+nav button{color:#ffe2ae;background:#111428ad;border:1px solid #cd9b5e66;border-radius:5px;min-height:var(--btn);flex:1;white-space:nowrap}
+nav button[aria-pressed=true]{background:linear-gradient(#833e35,#48202e);border-color:#e4ae6b}
+#reset{flex:.7}
+#panel{margin:0 10px;border:var(--pad) solid transparent;border-image:url("../../preview/sprites/battle_frame_v3.png") 60 fill / 20px;padding:0 4px;box-shadow:0 8px 24px #04040eee;display:grid;gap:var(--space)}
+header{color:var(--gold);height:30px;padding-left:5px}
+h2{font-size:21px;letter-spacing:.05em}
+#total{font:bold 19px Georgia,var(--serif);letter-spacing:.015em}
+.coin{width:17px;height:17px;background:url("../../preview/sprites/battle_ui_v3.png") 66.6667% 66.6667%/400%}
+#progress{display:flex;align-items:center;gap:6px;color:#e1c9aa;font-size:11px;line-height:15px}
+#progress span{flex:1;height:7px;border:1px solid #ab8054;background:#100b18;border-radius:5px;overflow:hidden}
+#progress i{display:block;height:100%;background:linear-gradient(#fff9b8,#f6b553 45%,#a14827)}
+#boxes{display:flex;justify-content:center;align-items:flex-start;gap:20px}
+.box{flex:none;min-width:78px}
+.caption{height:25px;font-size:var(--small)}
+.caption b{font:700 15px var(--serif)}
+#vault{color:var(--safe);min-width:89px}
+.grid{margin:auto;position:relative;outline:1px solid #865c74;background:#120b1c;border-radius:5px;touch-action:none}
+#safe{outline-color:#62a896;background:#0e1d21}
+.cell{position:absolute;border-radius:4px;border:1px solid #f4cdad38;background:linear-gradient(140deg,#32223e,#1f1527)}
+#safe .cell{background:linear-gradient(140deg,#234440,#13272b)}
+.valuation{font-size:11px;line-height:19px;text-align:center;margin-top:4px;color:#ffc5b9;white-space:nowrap}
+#vault .valuation{color:#acebd5}
+.valuation b{font:700 13px Georgia,var(--serif)}
+#lock{width:11px;height:13px;vertical-align:-1px}
+#cover{text-align:center;font-size:11px;line-height:18px}
+.piece{position:absolute;touch-action:none;cursor:grab;border-radius:4px}
+.piece.chip{position:relative;display:grid;grid-template-columns:26px auto;align-content:center;align-items:center;text-align:left;column-gap:5px;padding:2px 4px;height:var(--ground);background:#201327;border:1px solid var(--tone);font-size:12px;line-height:1.45}
+.chip canvas{grid-row:1/3}
+.chip b,.chip small{white-space:nowrap}
+.chip small{font-size:11px;color:#e8ceb2}
+.chip b{color:var(--tone)}
+.piece[aria-pressed=true]{z-index:2;outline:1.5px solid #fff7d4;outline-offset:1px;box-shadow:0 0 9px #fff5b733}
+.piece[aria-pressed=true]:after{content:"";position:absolute;right:-3px;top:-3px;width:6px;height:6px;transform:rotate(45deg);background:#fff6ce;border:1px solid #94573b}
+.piece.origin{opacity:.28}
+.piece.hit{outline:2px solid var(--mark);outline-offset:0;box-shadow:0 0 6px var(--mark)}
+#footprint{position:absolute;z-index:4;border:2px dashed var(--mark);border-radius:5px;pointer-events:none;box-shadow:inset 0 0 12px #180c24aa;background:color-mix(in srgb,var(--mark) 16%,transparent)}
+#phone[data-mode=bad] #footprint{background:linear-gradient(45deg,transparent 45%,#ff847a 47% 53%,transparent 55%),linear-gradient(-45deg,transparent 45%,#ff847a 47% 53%,transparent 55%),#3a0b1a66}
+#footprint:before{content:"";position:absolute;inset:2px;border:1px solid var(--mark);border-radius:3px}
+#phone{--mark:#91fbd0}
+#phone[data-mode=swap]{--mark:#ffd66e}
+#phone[data-mode=replace]{--mark:#ffb378}
+#phone[data-mode=bad],#phone[data-mode=risk]{--mark:#ff918e}
+.tools button{border-radius:7px;border:1px solid #b38a61;background:linear-gradient(#64343c,#381d2f);color:#ffe7b3;box-shadow:inset 0 1px #ffebb345,0 2px 3px #0a04124d;flex:auto;height:var(--btn);font-weight:bold;white-space:nowrap}
+.tools button.em{background:linear-gradient(#8f4f28,#582223);border-color:#efbd72}
+.tools button.danger{border-color:#e57970;color:#ffb8b1;background:linear-gradient(#672438,#361322)}
+#tray{border:1px dashed #b28758;background:#160e21d1;border-radius:7px;padding:5px 7px 8px}
+#tray.target{background:#522136;outline:2px solid var(--mark)}
+#tray .row{height:28px;color:#ffde9c;font-size:var(--small)}
+#pager{gap:3px;font:12px Georgia}
+#pager button{height:28px;width:31px;font-size:20px}
+#chips{display:grid;gap:7px;min-height:var(--ground);margin-top:2px;align-items:center}
+#chips p{grid-column:1/-1;text-align:center;font-size:12px;color:#e7d2bd}
+#detail{display:grid;gap:6px}
+#picked{font-size:13px;min-height:21px}
+#picked b:last-child{color:var(--gold);white-space:nowrap}
+#desc{color:#dfc8b7;font-size:var(--small);line-height:17px;min-height:17px}
+#feedback{margin:0 10px;padding:5px 7px;min-height:50px;display:flex;flex-direction:column;justify-content:center;text-align:center;background:#100e1fd1;border-radius:6px;border:1px solid #d2a56866;line-height:18px}
+#feedback b{color:var(--mark)}
+#feedback span{font-size:var(--small)}
+#ghost{pointer-events:none;position:fixed;z-index:20;filter:drop-shadow(0 3px 5px #000b)}
+#ghost canvas{margin:auto}
+#ghost div{font-size:11px;background:#140e1fef;color:#ffecbe;text-align:center;border-radius:4px;padding:1px 5px;white-space:nowrap}
+aside{width:min(435px,45vw)}
+.kicker{font:600 13px Georgia,var(--serif);color:#925930;letter-spacing:.12em}
+h1{font-size:clamp(25px,3.4vw,36px);line-height:1.34;margin:8px 0 18px}
+aside .row{border-top:1px solid #945c304f;padding-top:14px;margin-top:15px}
+h3{font-size:18px}
+#type{font-size:13px;color:#8f572e}
+aside p{margin:9px 0;line-height:1.7}
+#inspection{border:1px solid #a4754c;border-radius:8px;padding:13px;background:linear-gradient(120deg,#321e32,#191323);color:#f9e6cc;display:flex;gap:14px;align-items:center;min-height:104px}
+#inspection small{display:block;color:#dac6b0;font-size:12px}
+#inspection strong{font-size:16px;display:block;margin-bottom:3px}
+.ledger{font-size:13px;padding:7px 1px;border-bottom:1px solid #b88c664d}
+.ledger b{font-variant-numeric:tabular-nums}
+aside select{background:#fff5df;border:1px solid #b69065;border-radius:4px;padding:5px 7px}
+#instructions,footer{color:#774e3c;font-size:13px}
+a{color:var(--wine);text-underline-offset:4px}
+#phone.medium{--pad:10px;--space:6px;--btn:34px;--ground:46px}
+.medium #detail{gap:4px}
+.medium .caption{height:21px}
+.medium #tray{padding:2px 6px 6px}
+.medium #feedback{min-height:44px;padding:3px}
+#phone.short{--pad:10px;--space:4px;--btn:32px;--ground:41px}
+.short header{height:24px;padding-left:5px}
+.short h2{font-size:18px}
+.short #total{font-size:16px}
+.short .valuation{margin-top:1px}
+.short #tray .row,.short #pager button{height:23px}
+.short #feedback{min-height:39px;line-height:16px}
+.narrow{font-size:12px;--small:11px}
+.narrow #panel{margin-inline:6px;padding:0 1px}
+.narrow .caption b{font-size:13px}
+.narrow #boxes{gap:15px}
+.narrow #picked{font-size:12px}
+.narrow .piece.chip{font-size:11px;column-gap:2px;padding-inline:2px}
+.narrow #chips{gap:6px}
+.narrow .chip small{font-size:10px}
+.narrow #vault{min-width:77px}
+@media(max-width:870px){
+ main{flex-direction:column;gap:0;padding:0}
+ figure{border-radius:0;box-shadow:none}
+ aside{padding:26px 14px;width:min(100%,480px)}
+}
+</style>
+</head>
+<body>
+<main>
+<figure id="phone">
+<canvas id="sky"></canvas>
+<nav aria-label="预设布局"><button>初始</button><button>满包</button><button>受限</button><button>扩容</button><button id="reset">复位</button></nav>
+<div id="panel">
+<header><h2>探险背包</h2><div class="pair"><span>总估值</span><i class="coin"></i><b id="total"></b></div></header>
+<div id="progress">征服进度<span><i></i></span><b></b></div>
+<div id="boxes">
+<div class="box">
+<div class="caption"><b>背包</b><span id="mainCount"></span></div>
+<div class="grid" id="bag"></div>
+<div class="valuation">阵亡损失 <b id="risk"></b></div>
+</div>
+<div class="box" id="vault">
+<div class="caption"><b><svg id="lock" viewBox="0 0 12 14"><path d="M3 7V4a3 3 0 0 1 6 0v3" stroke="currentColor" stroke-width="2" fill="none"/><rect y="6" width="12" height="8" rx="2" fill="currentColor"/><path stroke="#10291e" stroke-width="2" d="M6 8v4"/></svg> 魔匣</b><span id="safeCount"></span></div>
+<div class="grid" id="safe"></div>
+<div class="valuation">保底 <b id="protected"></b></div><div id="cover">阵亡不掉落</div>
+</div>
+</div>
+<div class="tools"><button id="protect">大红入匣</button><button id="batch">智能换高价</button><button id="sort">排序</button></div>
+<div id="tray">
+<div class="row"><b id="near"></b><div class="pair" id="pager"><button id="prev" aria-label="上一页">‹</button><span id="page"></span><button id="next" aria-label="下一页">›</button></div></div>
+<div id="chips"></div>
+</div>
+<div id="detail"><div id="picked" class="row"></div><div id="desc"></div><div class="tools" id="actions"></div></div>
+</div>
+<div id="feedback" role="status"><b></b><span></span></div>
+<div id="footprint" hidden></div>
+</figure>
+<aside>
+<div class="kicker">月光林廊　/　v0.0.13　·　第三批</div>
+<h1>背包与安全魔匣</h1>
+<div class="row"><h3 id="title"></h3><span id="type"></span></div>
+<p id="example"></p>
+<div id="inspection"><canvas id="art"></canvas><div><strong id="subject"></strong><small id="location"></small><small id="inspect"></small></div></div>
+<div class="ledger"><span>背包估值</span><b id="bagValue"></b></div>
+<div class="ledger"><span>魔匣估值</span><b id="safeValue"></b></div>
+<div class="ledger"><span>合计</span><b id="sum"></b></div>
+<div class="row"><h3>竖屏原寸</h3><select id="size" aria-label="预览尺寸"><option>跟随窗口</option><option>320 × 568</option><option>360 × 640</option><option>393 × 852</option><option>430 × 932</option><option>280 × 568</option></select></div>
+<p id="instructions">轻点选中，拖动查看占格和去向。选中灵枝后可点旋转，键盘 R 也可在拖动中使用。格子不足 32 px 时，点选看价格。切换布局会还原对应预设。</p>
+<p id="scope">独立样稿使用临时数据。附近物品按同层无遮挡预设，翻页查看。征服进度按零累计演示。未连接战斗、融合、地图或存档。</p>
+<footer><a href="ch01-loot-v1.html">第一批 · 资源 ↗</a><a href="ch01-loot-v2.html">第二批 · 掉落 ↗</a></footer>
+</aside>
+</main>
+<div id="ghost" hidden><canvas></canvas><div></div></div>
+<script src="ch01-loot-v1/frames.js"></script>
+<script>
+'use strict';
+
+// preview/index.html @ dacb0df 的配置与 GridBag 原样快照。只实例化样稿内存对象。
+const RARITY_COLORS = { white:'#d4d4d8', green:'#4ade80', blue:'#60a5fa', purple:'#c084fc', gold:'#fbbf24', red:'#ff3b4e' };
+const RARITY_NAMES  = { white:'普通', green:'精良', blue:'稀有', purple:'史诗', gold:'传说', red:'暗黑大红' };
+const BAG_TIERS = [
+  { lv:1, cols:4, rows:5, costGold:0,      name:'初始行囊' },
+  { lv:2, cols:5, rows:5, costGold:15000,  name:'秘银行囊' },
+  { lv:3, cols:5, rows:6, costGold:45000,  name:'星界行囊' },
+  { lv:4, cols:6, rows:6, costGold:120000, name:'虚空行囊' },
+  { lv:5, cols:6, rows:7, costGold:280000, name:'深渊至尊行囊' }
+];
+// 5 阶安全魔匣/保险格（2×2 → 3×2 → 3×3 → 4×3 → 4×4）：支持【闯关免费解锁】或【金币/钻石提前升级】双路径！
+const SAFEBOX_TIERS = [
+  { lv:1, cols:2, rows:2, clearChapter:0, costGold:0,      costDia:0,   desc:'初始即可稳装 1 件 2×2 顶级大红' },
+  { lv:2, cols:3, rows:2, clearChapter:2, costGold:25000,  costDia:80,  desc:'可装入 1×3 禁咒魔导书 + 额外古董' },
+  { lv:3, cols:3, rows:3, clearChapter:4, costGold:70000,  costDia:120, desc:'可装入 2×3 炽天使断翼或双大红' },
+  { lv:4, cols:4, rows:3, clearChapter:6, costGold:180000, costDia:180, desc:'12 格豪华保险匣，稳保多件大红' },
+  { lv:5, cols:4, rows:4, clearChapter:8, costGold:400000, costDia:260, desc:'16 格古神终极保险匣，同时稳保 4 件 2×2 大红' }
+];
+const items=[
+  { id:'loot_coin_pouch', name:'精灵古银币', rarity:'white', w:1, h:1, value:350, chapterId:1, desc:'【第1章专属】古树石龛遗落的银币', icon:'🪙' },
+  { id:'loot_moon_herb', name:'月光灵草', rarity:'green', w:1, h:1, value:850, chapterId:1, desc:'【第1章专属】月光泉畔生长的草药', icon:'🌿' },
+  { id:'loot_elf_branch', name:'翡翠灵枝', rarity:'blue', w:1, h:2, value:2400, chapterId:1, desc:'【第1章专属】蕴含生命露珠的世界树枝', icon:'🌱' },
+  { id:'loot_tree_amber', name:'古树琥珀', rarity:'purple', w:2, h:2, value:7200, chapterId:1, desc:'【第1章专属】封存千年灵蝶的翡翠琥珀', icon:'🟡' },
+  { id:'loot_elf_crown', name:'精灵王冠', rarity:'gold', w:2, h:2, value:18000, chapterId:1, desc:'【第1章专属】镶嵌翠钻的古代精灵王冠', icon:'👑' },
+  { id:'red_tree_heart', name:'生命古树之心', rarity:'red', w:2, h:2, value:95000, chapterId:1, desc:'【第1章独占大红】融合/神铸[精灵月神弓]', isBigRed:true, fuseWeaponId:'bow_elf', carryEffect:'携带缓慢回血', icon:'💚' },
+  { id:'loot_unid_chest', name:'未鉴定圣物匣', rarity:'purple', w:2, h:2, value:10000, chapterId:0, desc:'带回魔法学院鉴定，严格产出当前选中章节的专属宝物！', isUnidentified:true, icon:'🎁' },
+];
+const fmtGold = v => v >= 10000 ? (v / 10000).toFixed(1) + '万' : v.toLocaleString();
+const byLoot=id=>items.find(t=>t.id===id);
+class GridBag {
+  constructor(mc, mr, sc, sr) { this.mainCols=mc; this.mainRows=mr; this.safeCols=sc; this.safeRows=sr; this.items=[]; this.seq=1; }
+  expandOneRow() { this.mainRows += 1; }
+  isAreaFree(inSafe, x, y, w, h, ig) {
+    const cols = inSafe ? this.safeCols : this.mainCols, rows = inSafe ? this.safeRows : this.mainRows;
+    if (x<0||y<0||x+w>cols||y+h>rows) return false;
+    return !this.items.some(it => it.inSafeBox===inSafe && it.uid!==ig && !(x+w<=it.x||it.x+it.w<=x||y+h<=it.y||it.y+it.h<=y));
+  }
+  findSlot(inSafe, w, h, ig) {
+    const cols = inSafe ? this.safeCols : this.mainCols, rows = inSafe ? this.safeRows : this.mainRows;
+    for (let y=0;y<=rows-h;y++) for (let x=0;x<=cols-w;x++) if (this.isAreaFree(inSafe,x,y,w,h,ig)) return {x,y,w,h};
+    if (w!==h) for (let y=0;y<=rows-w;y++) for (let x=0;x<=cols-h;x++) if (this.isAreaFree(inSafe,x,y,h,w,ig)) return {x,y,w:h,h:w};
+    return null;
+  }
+  tryAdd(lootId) {
+    const cfg = byLoot(lootId);
+    if (cfg.isBigRed) { const s = this.findSlot(true,cfg.w,cfg.h); if(s){const it={uid:'i'+this.seq++,lootId,...s,inSafeBox:true};this.items.push(it);return it;} }
+    let m = this.findSlot(false,cfg.w,cfg.h);
+    if (!m && this.autoSort()) { m = this.findSlot(false,cfg.w,cfg.h); }
+    if (m) { const it={uid:'i'+this.seq++,lootId,...m,inSafeBox:false}; this.items.push(it); return it; }
+    const s2 = this.findSlot(true,cfg.w,cfg.h);
+    if (s2) { const it={uid:'i'+this.seq++,lootId,...s2,inSafeBox:true}; this.items.push(it); return it; }
+    return null;
+  }
+  toggleSafe(uid) {
+    const it = this.items.find(i => i.uid===uid); if (!it) return {ok:false,msg:'物品不存在'};
+    const target = !it.inSafeBox, slot = this.findSlot(target,it.w,it.h,it.uid);
+    if (!slot) {
+      if (target) {
+        const fitsDims = (it.w <= this.safeCols && it.h <= this.safeRows) || (it.h <= this.safeCols && it.w <= this.safeRows);
+        if (!fitsDims) return {ok:false, msg:`物品尺寸(${it.w}×${it.h})超出当前安全魔匣(${this.safeCols}×${this.safeRows})`};
+        return {ok:false, msg:`安全魔匣(${this.safeCols}×${this.safeRows})剩余空间不足，请先移出其他物品`};
+      }
+      return {ok:false, msg:'主背包空间不足'};
+    }
+    Object.assign(it, slot, {inSafeBox:target});
+    return {ok:true,msg:target?'🔒 已存入安全魔匣（阵亡永不掉落）':'已移回探险背包'};
+  }
+  remove(uid) {
+    const idx = this.items.findIndex(i => i.uid === uid);
+    if (idx < 0) return null;
+    return this.items.splice(idx, 1)[0];
+  }
+  getOverlaps(inSafe, x, y, w, h, ig) {
+    return this.items.filter(it => it.inSafeBox===inSafe && it.uid!==ig && !(x+w<=it.x||it.x+it.w<=x||y+h<=it.y||it.y+it.h<=y));
+  }
+  fitsInBox(inSafe, x, y, w, h) {
+    const cols = inSafe ? this.safeCols : this.mainCols, rows = inSafe ? this.safeRows : this.mainRows;
+    return x >= 0 && y >= 0 && x + w <= cols && y + h <= rows;
+  }
+  rotateItem(uid) {
+    const it = this.items.find(i => i.uid === uid);
+    if (!it) return { ok: false, msg: '物品不存在' };
+    if (it.w === it.h) return { ok: false, msg: '正方形圣物无需旋转' };
+    const nw = it.h, nh = it.w;
+    if (this.isAreaFree(it.inSafeBox, it.x, it.y, nw, nh, it.uid)) {
+      it.w = nw; it.h = nh; return { ok: true, msg: '🔄 已旋转方向' };
+    }
+    const cols = it.inSafeBox ? this.safeCols : this.mainCols, rows = it.inSafeBox ? this.safeRows : this.mainRows;
+    for (let dy = 0; dy <= Math.max(rows, cols); dy++) {
+      for (let ty = Math.max(0, it.y - dy); ty <= Math.min(rows - nh, it.y + dy); ty++) {
+        for (let tx = Math.max(0, it.x - dy); tx <= Math.min(cols - nw, it.x + dy); tx++) {
+          if (this.isAreaFree(it.inSafeBox, tx, ty, nw, nh, it.uid)) {
+            it.x = tx; it.y = ty; it.w = nw; it.h = nh;
+            return { ok: true, msg: '🔄 已旋转并自动微调位置' };
+          }
+        }
+      }
+    }
+    return { ok: false, msg: '当前剩余空间不足以旋转该物品' };
+  }
+  placeOrSwapItem(uid, targetSafe, x, y, w, h, dryRun = false) {
+    const orig = this.items.find(i => i.uid === uid);
+    if (!orig) return { ok: false, state: 'bad', overlapUids: [], msg: '物品不存在' };
+    if (!this.fitsInBox(targetSafe, x, y, w, h)) {
+      return { ok: false, state: 'bad', overlapUids: [], msg: targetSafe ? `超出安全魔匣(${this.safeCols}×${this.safeRows})尺寸范围` : '超出背包边界' };
+    }
+    const overlaps = this.getOverlaps(targetSafe, x, y, w, h, uid);
+    const overlapUids = overlaps.map(o => o.uid);
+    if (overlaps.length === 0) {
+      if (!dryRun) {
+        const movedBox = orig.inSafeBox !== targetSafe;
+        orig.inSafeBox = targetSafe; orig.x = x; orig.y = y; orig.w = w; orig.h = h;
+        return { ok: true, state: 'ok', swapped: false, overlapUids: [], msg: movedBox ? (targetSafe ? '🔒 已拖入安全魔匣（阵亡不掉）' : '📦 已移回探险背包') : '已放置战利品' };
+      }
+      return { ok: true, state: 'ok', swapped: false, overlapUids: [] };
+    }
+    // 原子化互换：先移走自己与重叠物品，放置自己，再把被顶替的物品优先放回原位或另一空间
+    const snapshot = this.items.map(it => ({ ...it }));
+    const origBox = orig.inSafeBox, origX = orig.x, origY = orig.y;
+    const displaced = overlaps.map(o => ({ ...o })).sort((a, b) => b.w * b.h - a.w * a.h);
+    this.items = this.items.filter(i => i.uid !== uid && !overlapUids.includes(i.uid));
+    this.items.push({ ...orig, inSafeBox: targetSafe, x, y, w, h });
+    let allPlaced = true;
+    for (const d of displaced) {
+      let placed = null;
+      if (this.isAreaFree(origBox, origX, origY, d.w, d.h)) placed = { inSafeBox: origBox, x: origX, y: origY, w: d.w, h: d.h };
+      else if (d.w !== d.h && this.isAreaFree(origBox, origX, origY, d.h, d.w)) placed = { inSafeBox: origBox, x: origX, y: origY, w: d.h, h: d.w };
+      else {
+        const s1 = this.findSlot(origBox, d.w, d.h);
+        if (s1) placed = { inSafeBox: origBox, ...s1 };
+        else {
+          const s2 = this.findSlot(targetSafe, d.w, d.h);
+          if (s2) placed = { inSafeBox: targetSafe, ...s2 };
+        }
+      }
+      if (placed) this.items.push({ ...d, ...placed });
+      else { allPlaced = false; break; }
+    }
+    if (!allPlaced || dryRun) {
+      this.items = snapshot;
+      if (!allPlaced) return { ok: false, state: 'bad', overlapUids, msg: '剩余空间不足，无法互换这两个物品' };
+      return { ok: true, state: 'swap', swapped: true, overlapUids };
+    }
+    return { ok: true, state: 'swap', swapped: true, overlapUids, msg: '🔄 已与目标战利品互换位置' };
+  }
+  placeGroundLootAt(lootId, targetSafe, x, y, w, h, dryRun = false) {
+    if (!this.fitsInBox(targetSafe, x, y, w, h)) {
+      return { ok: false, state: 'bad', overlapUids: [], msg: targetSafe ? `超出安全魔匣(${this.safeCols}×${this.safeRows})范围` : '超出背包边界' };
+    }
+    const overlaps = this.getOverlaps(targetSafe, x, y, w, h, null);
+    const overlapUids = overlaps.map(o => o.uid);
+    if (dryRun) {
+      return { ok: true, state: overlaps.length > 0 ? 'swap' : 'ok', overlapUids };
+    }
+    const displaced = overlaps.map(o => ({ ...o }));
+    this.items = this.items.filter(i => !overlapUids.includes(i.uid));
+    const added = { uid: 'i' + this.seq++, lootId, x, y, w, h, inSafeBox: targetSafe };
+    this.items.push(added);
+    const droppedLootIds = [];
+    let relocatedCount = 0;
+    for (const d of displaced) {
+      // 如果原物品是从安全魔匣被顶出来的，优先尝试挪到主背包空位；否则若空位放不下则直接落回脚下地面！
+      const reloc = targetSafe ? this.findSlot(false, d.w, d.h) : null;
+      if (reloc) {
+        this.items.push({ ...d, inSafeBox: false, ...reloc });
+        relocatedCount++;
+      } else {
+        droppedLootIds.push(d.lootId);
+      }
+    }
+    return { ok: true, state: overlaps.length > 0 ? 'swap' : 'ok', added, droppedLootIds, relocatedCount };
+  }
+  autoSort() {
+    // 原子化安全整理：若贪心重排无法放回全部物品，则完整保留原布局，杜绝吞道具 Bug！
+    const snapshot = this.items.map(it => ({...it}));
+    const cmp = (a, b) => (byLoot(b.lootId).isBigRed ? 1 : 0) - (byLoot(a.lootId).isBigRed ? 1 : 0) || b.w * b.h - a.w * a.h || byLoot(b.lootId).value - byLoot(a.lootId).value;
+    const main = this.items.filter(i=>!i.inSafeBox).sort(cmp);
+    this.items = this.items.filter(i=>i.inSafeBox);
+    let ok = true;
+    for (const it of main) {
+      const s = this.findSlot(false, it.w, it.h);
+      if (s) this.items.push({...it, ...s});
+      else { ok = false; break; }
+    }
+    if (!ok) { this.items = snapshot; return false; }
+    return true;
+  }
+  autoSortAll() {
+    const snapshot = this.items.map(it => ({...it}));
+    const cmp = (a, b) => (byLoot(b.lootId).isBigRed ? 1 : 0) - (byLoot(a.lootId).isBigRed ? 1 : 0) || b.w * b.h - a.w * a.h || byLoot(b.lootId).value - byLoot(a.lootId).value;
+    const safe = this.items.filter(i => i.inSafeBox).sort(cmp);
+    const main = this.items.filter(i => !i.inSafeBox).sort(cmp);
+    this.items = [];
+    for (const it of safe) {
+      const s = this.findSlot(true, it.w, it.h);
+      if (!s) { this.items = snapshot; return false; }
+      this.items.push({...it, ...s, inSafeBox: true});
+    }
+    for (const it of main) {
+      const s = this.findSlot(false, it.w, it.h);
+      if (!s) { this.items = snapshot; return false; }
+      this.items.push({...it, ...s, inSafeBox: false});
+    }
+    return true;
+  }
+  packBigRedsToSafeBox() {
+    const unprotectedReds = this.items
+      .filter(it => !it.inSafeBox && byLoot(it.lootId).isBigRed)
+      .sort((a, b) => byLoot(b.lootId).value - byLoot(a.lootId).value);
+    if (!unprotectedReds.length) {
+      const already = this.items.filter(it => it.inSafeBox && byLoot(it.lootId).isBigRed).length;
+      return { moved: 0, msg: already > 0 ? '所有大红已在安全魔匣保护中！' : '背包里当前没有大红圣物' };
+    }
+    let moved = 0;
+    for (const red of unprotectedReds) {
+      const live = this.items.find(i => i.uid === red.uid);
+      if (!live || live.inSafeBox) continue;
+      const direct = this.findSlot(true, live.w, live.h, live.uid);
+      if (direct) {
+        Object.assign(live, direct, { inSafeBox: true });
+        moved++;
+        continue;
+      }
+      const snap = this.items.map(it => ({ ...it }));
+      const nonRedSafe = this.items
+        .filter(i => i.inSafeBox && !byLoot(i.lootId).isBigRed)
+        .sort((a, b) => byLoot(a.lootId).value - byLoot(b.lootId).value);
+      if (!nonRedSafe.length) continue;
+      let placed = false;
+      const toEvict = [];
+      for (const sItem of nonRedSafe) {
+        toEvict.push(sItem);
+        this.items = snap.map(it => ({ ...it })).filter(i => i.uid !== live.uid && !toEvict.some(e => e.uid === i.uid));
+        const slot = this.findSlot(true, live.w, live.h);
+        if (!slot) continue;
+        this.items.push({ ...live, inSafeBox: true, ...slot });
+        this.autoSort();
+        let evictOk = true;
+        for (const ev of toEvict) {
+          let ms = this.findSlot(false, ev.w, ev.h);
+          if (!ms && this.autoSort()) ms = this.findSlot(false, ev.w, ev.h);
+          if (ms) this.items.push({ ...ev, inSafeBox: false, ...ms });
+          else { evictOk = false; break; }
+        }
+        if (evictOk) { placed = true; moved++; break; }
+      }
+      if (!placed) this.items = snap;
+    }
+    return moved > 0
+      ? { moved, msg: `🔴 已一键将 ${moved} 件大红存入安全魔匣（阵亡永不掉落）！` }
+      : { moved: 0, msg: `安全魔匣(${this.safeCols}×${this.safeRows})已满大红或空间不足，请先清理或扩容魔匣` };
+  }
+  findBestReplacement(lootId) {
+    const cfg = byLoot(lootId);
+    if (cfg.isBigRed) {
+      const ss = this.findSlot(true, cfg.w, cfg.h);
+      if (ss) return { direct: true, inSafe: true, ...ss, lostVal: 0, netGain: cfg.value };
+    }
+    const ms = this.findSlot(false, cfg.w, cfg.h);
+    if (ms) return { direct: true, inSafe: false, ...ms, lostVal: 0, netGain: cfg.value };
+    const ss2 = this.findSlot(true, cfg.w, cfg.h);
+    if (ss2) return { direct: true, inSafe: true, ...ss2, lostVal: 0, netGain: cfg.value };
+    let best = null;
+    const scan = (inSafe, w, h) => {
+      const cols = inSafe ? this.safeCols : this.mainCols, rows = inSafe ? this.safeRows : this.mainRows;
+      for (let y = 0; y <= rows - h; y++) {
+        for (let x = 0; x <= cols - w; x++) {
+          const ovs = this.getOverlaps(inSafe, x, y, w, h, null);
+          if (!ovs.length || ovs.some(o => byLoot(o.lootId).isBigRed)) continue;
+          const lostVal = ovs.reduce((s, o) => s + byLoot(o.lootId).value, 0);
+          if (!best || lostVal < best.lostVal) best = { inSafe, x, y, w, h, lostVal };
+        }
+      }
+    };
+    scan(false, cfg.w, cfg.h);
+    if (cfg.w !== cfg.h) scan(false, cfg.h, cfg.w);
+    if (!best) { scan(true, cfg.w, cfg.h); if (cfg.w !== cfg.h) scan(true, cfg.h, cfg.w); }
+    return best ? { direct: false, ...best, netGain: cfg.value - best.lostVal } : null;
+  }
+  getValueBreakdown() {
+    let totalVal = 0, safeVal = 0, bigRedCount = 0, unprotectedRedCount = 0, usedMain = 0, usedSafe = 0;
+    for (const it of this.items) {
+      const cfg = byLoot(it.lootId);
+      totalVal += cfg.value;
+      if (it.inSafeBox) { safeVal += cfg.value; usedSafe += it.w * it.h; }
+      else { usedMain += it.w * it.h; if (cfg.isBigRed) unprotectedRedCount++; }
+      if (cfg.isBigRed) bigRedCount++;
+    }
+    return {
+      totalVal, safeVal, riskVal: totalVal - safeVal, bigRedCount, unprotectedRedCount,
+      usedMain, capMain: this.mainCols * this.mainRows, usedSafe, capSafe: this.safeCols * this.safeRows
+    };
+  }
+  totalVal() { return this.items.reduce((s,it)=>s+byLoot(it.lootId).value,0); }
+  fusableBigReds(eqIds) {
+    return this.items.filter(it => { const c = byLoot(it.lootId); return c.isBigRed && c.fuseWeaponId && (c.fuseWeaponId==='ALL'?eqIds.length>0:eqIds.includes(c.fuseWeaponId)); });
+  }
+}
+
+
+const $=id=>document.getElementById(id),el=(tag,txt)=>{const e=document.createElement(tag);if(txt!=null)e.textContent=txt;return e};
+const clamp=(x,a,b)=>Math.max(a,Math.min(x,b));
+const zone=safe=>safe?'魔匣':'背包',exact=n=>n.toLocaleString('en-US'),signed=n=>(n>=0?'+':'−')+exact(Math.abs(n));
+const cfg=it=>byLoot(it.lootId), short=it=>cfg(it).short;
+items.forEach((t,i)=>{
+ t.short=['银币','灵草','灵枝','琥珀','王冠','树心','圣物匣'][i];t.img=new Image();
+ t.col=RARITY_COLORS[t.rarity];t.color=t.isBigRed?'#ff848d':t.col;
+});
+const scenes=[
+ ['初始行囊','旋转选中的灵枝，再把它拖入魔匣。观察树心能否挪回背包。也可以把王冠拖到树心上直接互换。'],
+ ['满包替换','拖动地面树心覆盖背包左上四件古董，再拖到魔匣上比较去向。这里没有空位，魔匣原物也可能落地。'],
+ ['空间受限','先旋转灵枝，再把银币拖到王冠上。留意无法互换时的提示。把王冠放到地面后，可再次尝试旋转。'],
+ ['扩容行囊','检查最高档的六列背包与四列魔匣。把地面王冠拖到魔匣里的树心上，查看原物转入背包后的风险。']
+];
+let bag,ground,seq,selected,page,perPage,W,H,cell,vCell,mode,drag=null;
+const current=()=>bag.items.find(i=>i.uid===selected)||ground.find(i=>i.uid===selected);
+const isGround=it=>it?.uid.startsWith('g');
+const nearby=()=>ground.filter(d=>Math.abs(d.x)<=135&&Math.abs(d.y)<=52&&!d.blocked)
+ .sort((a,b)=>Number(!!cfg(b).isBigRed)-Number(!!cfg(a).isBigRed)||cfg(b).value-cfg(a).value||Math.hypot(a.x,a.y)-Math.hypot(b.x,b.y));
+function putGround(lootId,x=0,y=0,noAuto=true){
+ const t=byLoot(lootId),d={uid:'g'+seq++,lootId,x,y,w:t.w,h:t.h,noAuto};
+ ground.push(d);return d;
+}
+function reset(n){
+ cancel();mode=n;page=0;ground=[];seq=1;
+ const b=BAG_TIERS[n===3?4:0],s=SAFEBOX_TIERS[n===3?4:0];
+ bag=new GridBag(b.cols,b.rows,s.cols,s.rows);
+ const put=(i,x,y,safe=false,turn=false)=>{
+  const t=items[i],r=bag.placeGroundLootAt(t.id,safe,x,y,turn?t.h:t.w,turn?t.w:t.h);
+  if(!r.ok||r.state!=='ok')throw Error('预设占格异常');return r.added.uid;
+ };
+ let row;
+ if(n===0){
+  put(0,0,0);put(1,1,0);selected=put(2,2,0);
+  put(3,0,1);put(4,0,3);put(6,2,3);put(5,0,0,true);row=[4,6,2,0];
+ }else if(n===1){
+  put(0,0,0);put(1,1,0);put(1,0,1);put(0,1,1);
+  put(2,2,0);put(2,3,0);put(3,0,2);put(6,2,2);put(2,0,4,false,true);put(2,2,4,false,true);put(4,0,0,true);
+  row=[5,4,3,1,0];
+ }else if(n===2){
+  selected=put(2,0,0);put(0,1,0);put(1,1,1);put(4,2,0);
+  put(6,0,2);put(3,2,2);put(0,0,4);put(1,1,4);put(0,2,4);put(1,3,4);put(5,0,0,true);
+  row=[2,1,0];
+ }else{
+  put(4,0,0);put(3,2,0);put(6,4,0);put(2,0,2);put(2,1,2,false,true);put(1,3,2);put(0,4,2);
+  put(4,0,4);put(3,2,5);put(2,4,4);put(1,5,6);
+  selected=put(5,0,0,true);put(6,2,0,true);put(1,0,2,true);put(2,1,2,true);
+  row=[4,6,3,2,1,0];
+ }
+ row.forEach((i,k)=>putGround(items[i].id,45+k*15,0,false));
+ if(n===1)selected=ground[0].uid;
+ document.querySelectorAll('nav button:not(#reset)').forEach((btn,i)=>btn.setAttribute('aria-pressed',i===mode));
+ $('title').textContent=scenes[n][0];$('example').textContent=scenes[n][1];
+ layout();feedback(['灵枝可旋转','背包与魔匣已满','没有连续的横向空位','扩容尺寸预览'][n],
+ ['拖到魔匣，查看树心的去向','拖动地面树心试试替换','尝试旋转，或把银币拖到王冠上','把地面王冠拖到树心上'][n],'idle');
+}
+function surface(canvas,w,h){
+ const ratio=Math.max(2,Math.min(devicePixelRatio,3));
+ canvas.width=Math.round(w*ratio);canvas.height=Math.round(h*ratio);
+ canvas.style.width=w+'px';canvas.style.height=h+'px';
+ const c=canvas.getContext('2d');c.scale(canvas.width/w,canvas.height/h);c.imageSmoothingQuality='high';return c;
+}
+function icon(c,t,x,y,w,h,turn){
+ c.save();c.translate(x,y);if(turn){c.rotate(Math.PI/2);[w,h]=[h,w]}
+ const scale=Math.min(w/t.img.width,h/t.img.height);
+ c.scale(scale,scale);c.drawImage(t.img,-t.img.width/2,-t.img.height/2);c.restore();
+}
+function tile(canvas,it,w,h,price){
+ const t=cfg(it),turn=t.w!==it.w,c=surface(canvas,w,h),side=turn&&price;
+ lootFrames.frame(c,t.rarity,w,h);
+ const top=t.isBigRed?h*.245:3,bot=t.isBigRed?h*.125:price&&!side?5:3;
+ const inset=Math.min(4,Math.max(0,(Math.min(w,h)-30)/9)),iw=w-6-2*inset-(side?29:0),ih=h-top-bot-(price&&!side?12:0);
+ icon(c,t,(w-(side?29:0))/2,top+ih/2,iw,ih,turn);
+ if(price){
+  c.font='bold 10px Georgia,serif';c.textAlign='center';c.fillStyle='#ffe4a9';c.shadowColor='#000';c.shadowBlur=2;
+  if(side)c.fillText(fmtGold(t.value),w-18,h/2+3,26);
+  else c.fillText(fmtGold(t.value),w/2,h-bot-1,w-7);
+ }
+}
+const env=new Image();
+function layout(){
+ cancel();
+ const vw=document.documentElement.clientWidth,vh=document.documentElement.clientHeight,select=$('size');
+ for(const opt of select.options)opt.disabled=opt.index>0&&parseInt(opt.value)>vw;
+ if(select.selectedOptions[0].disabled)select.selectedIndex=0;
+ [W,H]=select.selectedIndex?select.value.split(' × ').map(Number):vw<=870?[Math.min(440,vw),Math.max(540,vh)]:[393,clamp(vh-50,640,852)];
+ const phone=$('phone');Object.assign(phone.style,{width:W+'px',height:H+'px'});
+ phone.classList.toggle('narrow',W<=310);phone.classList.toggle('medium',H<790);phone.classList.toggle('short',H<=620);
+ const c=surface($('sky'),W,H);
+ c.drawImage(env,499,118,123,190,0,0,W,H);
+ c.drawImage(env,4,4,362,486,W/2-140,0,280,390);
+ c.drawImage(env,742,111,234,199,W/2-240,10,480,374);
+ c.fillStyle='#080e246b';c.fillRect(0,0,W,H);
+ const available=W-78,limit=H<=600?168:H<=680?185:240,byWidth=Math.floor(available/(bag.mainCols+bag.safeCols));
+ cell=Math.min(44,byWidth,Math.floor(limit/bag.mainRows),Math.floor((available-89)/bag.mainCols));
+ vCell=Math.min(44,byWidth,Math.floor(limit/bag.safeRows));
+ perPage=W>=430?3:2;
+ $('type').textContent=W+' × '+H+'　·　'+cell+' / '+vCell+' px';
+ page=0;render(true);
+}
+function feedback(title,msg='',type='idle'){
+ $('phone').dataset.mode=type;
+ $('feedback').firstElementChild.textContent=title;
+ $('feedback').lastElementChild.textContent=msg;
+}
+function piece(it){
+ const b=el('button'),t=cfg(it);
+ b.className='piece';b.dataset.uid=it.uid;
+ b.setAttribute('aria-label',t.name+'，'+it.w+'×'+it.h+'，'+exact(t.value)+' 金');
+ b.setAttribute('aria-pressed',it.uid===selected);
+ b.onpointerdown=e=>begin(e,it);
+ b.onclick=e=>{if(!e.detail)selectItem(it.uid)};
+ return b;
+}
+function grid(safe){
+ const host=$(safe?'safe':'bag'),cols=safe?bag.safeCols:bag.mainCols,rows=safe?bag.safeRows:bag.mainRows,d=safe?vCell:cell;
+ host.replaceChildren();host.style.width=cols*d+'px';host.style.height=rows*d+'px';
+ for(let j=0;j<rows*cols;j++){
+  const e=el('div');e.className='cell';
+  Object.assign(e.style,{left:j%cols*d+2+'px',top:Math.floor(j/cols)*d+2+'px',width:d-4+'px',height:d-4+'px'});host.append(e)
+ }
+ for(const it of bag.items){
+  if(it.inSafeBox!==safe)continue;
+  const b=piece(it),art=el('canvas'),w=it.w*d-4,h=it.h*d-4;
+  b.style.left=it.x*d+2+'px';b.style.top=it.y*d+2+'px';
+  tile(art,it,w,h,Math.min(w,h)>=32);b.append(art);host.append(b);
+ }
+}
+function tray(list,follow){
+ const n=Math.max(1,Math.ceil(list.length/perPage)),i=list.findIndex(d=>d.uid===selected);
+ if(i>=0&&follow)page=Math.floor(i/perPage);
+ page=clamp(page,0,n-1);
+ $('near').textContent='附近地面 · '+list.length+' 件';
+ $('page').textContent=(page+1)+' / '+n;$('prev').disabled=!page;$('next').disabled=page===n-1;
+ const host=$('chips');host.replaceChildren();host.style.gridTemplateColumns='repeat('+perPage+',minmax(0,1fr))';
+ if(!list.length)host.append(el('p','拖到这里可放回地面'));
+ for(const d of list.slice(page*perPage,(page+1)*perPage)){
+  const t=cfg(d),b=piece(d),art=el('canvas');
+  b.classList.add('chip');b.style.setProperty('--tone',t.color);tile(art,d,26,26,false);
+  b.append(art,el('b',t.name),el('small',fmtGold(t.value)+' 金 · '+d.w+'×'+d.h));host.append(b);
+ }
+}
+function inspect(it){
+ const t=cfg(it);
+ tile($('art'),it,it.w>it.h?78:it.w<it.h?40:74,it.h>it.w?78:it.h<it.w?40:74,false);
+ $('subject').textContent=t.name;$('subject').style.color=t.color;
+ $('location').textContent=(isGround(it)?it.noAuto?'地面 · 已丢弃':'附近地面':it.inSafeBox?'安全魔匣':'探险背包')+'　'+it.w+' × '+it.h+'　'+exact(t.value)+' 金';
+ $('inspect').textContent=t.desc.replace(/^【.*?】/,'');
+}
+function details(it){
+ const t=cfg(it),onFloor=isGround(it),actions=$('actions');actions.replaceChildren();
+ const title=el('b',RARITY_NAMES[t.rarity]+'　'+t.name+'　'+it.w+'×'+it.h);title.style.color=t.color;
+ $('picked').replaceChildren(title,el('b',exact(t.value)+' 金'));
+ $('desc').textContent=onFloor?(it.noAuto?'已丢弃 · 不会自动拾回':'附近地面 · 可拖入背包或魔匣'):
+  it.inSafeBox?'安全魔匣 · 阵亡不掉落':'探险背包 · 阵亡时损失 '+exact(t.value)+' 金';
+ const btn=(id,txt,fn,cls='')=>{const b=el('button',txt);b.id=id;b.onclick=fn;b.className=cls;actions.append(b)};
+ if(onFloor){
+  const p=bag.findBestReplacement(it.lootId);
+  btn('take','拾取入包',()=>pickup(it,false),'em');
+  btn('replace','一键替换'+(p?' '+signed(p.netGain):''),()=>pickup(it,true),p?.netGain<0?'danger':'');
+ }else{
+  btn('transfer',it.inSafeBox?'移出魔匣':'放入魔匣',()=>applyAction('transfer'),'em');
+  if(it.w!==it.h)btn('rotate','旋转',()=>applyAction('rotate'));
+  btn('drop','放到地面',()=>drop(it),it.inSafeBox?'danger':'');
+ }
+ inspect(it);
+}
+function render(follow=false){
+ const val=bag.getValueBreakdown(),list=nearby();
+ if(!current())selected=bag.items[0]?.uid||list[0]?.uid;
+ $('total').textContent=fmtGold(val.totalVal);$('risk').textContent=fmtGold(val.riskVal)+' 金';$('protected').textContent=fmtGold(val.safeVal)+' 金';
+ $('bagValue').textContent=exact(val.riskVal)+' 金';$('safeValue').textContent=exact(val.safeVal)+' 金';$('sum').textContent=exact(val.totalVal)+' 金';
+ $('mainCount').textContent=val.usedMain+'/'+val.capMain+' 格';$('safeCount').textContent=val.usedSafe+'/'+val.capSafe;
+ const regular=bag.items.reduce((n,it)=>n+(cfg(it).isBigRed||cfg(it).isUnidentified?0:cfg(it).value),0);
+ const pct=Math.min(100,Math.round(regular/35000*100));
+ $('progress').querySelector('i').style.width=pct+'%';$('progress').lastElementChild.textContent=regular>=35000?'已达成':pct+'%';
+ $('protect').textContent='大红入匣'+(val.unprotectedRedCount?' ('+val.unprotectedRedCount+')':'');
+ $('protect').classList.toggle('danger',!!val.unprotectedRedCount);
+ $('batch').classList.toggle('em',list.some(it=>{const p=bag.findBestReplacement(it.lootId);return p&&(p.direct||p.netGain>0||cfg(it).isBigRed)}));
+ grid(false);grid(true);tray(list,follow);details(current());
+}
+
+
+function clean(msg){return msg.replace(/^[^\u4e00-\u9fff]+/,'')}
+function selectItem(uid){
+ selected=uid;const it=current();render(true);
+ feedback(cfg(it).name+' · '+exact(cfg(it).value)+' 金',isGround(it)?'拖入格子预览替换结果':it.w!==it.h?'可旋转方向，也可拖到另一栏':'可拖动互换，或放回附近地面');
+}
+function applyAction(kind){
+ const it=current();if(isGround(it))return;
+ const r=kind==='rotate'?bag.rotateItem(it.uid):bag.toggleSafe(it.uid);
+ render();feedback(clean(r.msg),r.ok?short(it)+' · '+zone(current().inSafeBox)+' '+current().w+'×'+current().h:'原位置保留',r.ok?'idle':'bad');
+}
+function drop(it){
+ bag.remove(it.uid);const d=putGround(it.lootId);selected=d.uid;render(true);
+ feedback(short(d)+' 已放回地面','不会自动拾回，可从附近地面拖回','risk')
+}
+function detach(uid){ground=ground.filter(d=>d.uid!==uid)}
+function replaceFloor(it,r){
+ detach(it.uid);
+ r.droppedLootIds.forEach((id,i)=>putGround(id,(i-(r.droppedLootIds.length-1)/2)*26));
+ selected=r.added.uid;
+}
+function pickup(it,smart){
+ const direct=bag.tryAdd(it.lootId);
+ if(direct){
+  detach(it.uid);selected=direct.uid;render(true);
+  feedback(short(it)+' 已放入'+zone(direct.inSafeBox),'总估值 '+signed(cfg(it).value)+' 金');return;
+ }
+ if(!smart){render();feedback('没有足够的连续空位','可手动拖入目标格替换','bad');return}
+ const p=bag.findBestReplacement(it.lootId);
+ if(!p){render();feedback('无法自动替换','一键替换不会顶出树心','bad');return}
+ commit(plan(it,p.inSafe,p.x,p.y,p.w,p.h))
+}
+function batch(){
+ const list=nearby(),old=bag.totalVal(),pick=selected;
+ let n=0;
+ for(const d of list){
+  const p=bag.findBestReplacement(d.lootId);
+  if(!p||(!p.direct&&p.netGain<=0&&!cfg(d).isBigRed))continue;
+  const r=bag.placeGroundLootAt(d.lootId,p.inSafe,p.x,p.y,p.w,p.h);
+  if(!r.ok)continue;
+  replaceFloor(d,r);n++;
+ }
+ if(n)bag.packBigRedsToSafeBox();
+ if(bag.items.concat(ground).some(it=>it.uid===pick))selected=pick;
+ render(true);feedback(n?'换入 '+n+' 件 · '+signed(bag.totalVal()-old)+' 金':'附近没有可提升估值的物品',n?'已按现有规则尝试保护大红':'当前布局保留');
+}
+// 用隔离副本执行完整放置，预览可见的物品去向与松手共用同一次推演。
+function plan(it,safe,x,y,w,h){
+ const after=Object.assign(new GridBag(),bag,{items:bag.items.map(o=>({...o}))});
+ const from=isGround(it);
+ const r=from?after.placeGroundLootAt(it.lootId,safe,x,y,w,h):after.placeOrSwapItem(it.uid,safe,x,y,w,h);
+ const affected=bag.getOverlaps(safe,x,y,w,h,it.uid);
+ const lost=[],moved=[[],[]];
+ let danger=!from&&it.inSafeBox&&!safe&&cfg(it).isBigRed;
+ for(const o of affected){
+  const to=after.items.find(q=>q.uid===o.uid);
+  if(!to)lost.push(o);
+  else moved[+to.inSafeBox].push(o);
+  if(cfg(o).isBigRed&&(!to||o.inSafeBox&&!to.inSafeBox))danger=true;
+ }
+ const names=arr=>{
+  const counts=new Map();
+  arr.forEach(o=>counts.set(short(o),(counts.get(short(o))||0)+1));
+  return [...counts].map(([n,k])=>n+(k>1?'×'+k:'')).join('、')
+ };
+ const info=[lost.length&&names(lost)+'落地',moved[0].length&&names(moved[0])+'回背包',moved[1].length&&names(moved[1])+'入匣'].filter(Boolean).join(' · ');
+ const delta=after.totalVal()-bag.totalVal();
+ const verb=!r.ok?'无法放置':!affected.length?'放置':from?'替换':'互换';
+ const label=verb+' · '+short(it)+' → '+zone(safe)+(delta?' '+signed(delta)+' 金':'');
+ const message=!r.ok?clean(r.msg):danger?(info.endsWith('树心回背包')?info+'，将失去保护':(info?info+' · ':'')+'树心将失去保护'):
+   info||(safe?'放入魔匣后阵亡不掉落':'放入背包后阵亡会掉落');
+ const type=!r.ok?'bad':danger?'risk':affected.length?from?'replace':'swap':'ok';
+ return {it,safe,x,y,w,h,after,r,label,message,type,danger,affected};
+}
+function commit(p){
+ if(p.r.ok){
+  bag=p.after;
+  if(isGround(p.it))replaceFloor(p.it,p.r);else selected=p.it.uid;
+ }
+ render(true);feedback((p.r.ok?'已':'')+p.label,p.message.replace('将失去','已失去'),p.type)
+}
+function begin(e,it){
+ if(drag||!e.isPrimary||e.button!==0)return;
+ e.preventDefault();const b=e.currentTarget;b.setPointerCapture(e.pointerId);
+ drag={id:e.pointerId,it,b,x:e.clientX,y:e.clientY,cx:e.clientX,cy:e.clientY,w:it.w,h:it.h,active:false,target:null};
+}
+function clearMarks(){
+ $('footprint').hidden=true;$('tray').classList.remove('target');
+ document.querySelectorAll('.hit').forEach(b=>b.classList.remove('hit'));
+}
+function cancel(){
+ if(!drag)return;
+ const d=drag;drag=null;clearMarks();$('ghost').hidden=true;d.b.classList.remove('origin');
+ if(d.b.hasPointerCapture(d.id))d.b.releasePointerCapture(d.id);
+ if(d.active)details(current());feedback('已取消拖动','保留原位置');
+}
+function cursor(){
+ const d=drag,g=$('ghost');
+ tile(g.firstElementChild,{...d.it,w:d.w,h:d.h},Math.max(40,d.w*cell-4),Math.max(40,d.h*cell-4),false);
+ g.lastElementChild.textContent=short(d.it)+' '+d.w+'×'+d.h+' · '+fmtGold(cfg(d.it).value);
+ g.hidden=false;inspect({...d.it,w:d.w,h:d.h});
+}
+function aim(x,y){
+ const d=drag;d.cx=x;d.cy=y;d.target=null;clearMarks();
+ const ph=$('phone').getBoundingClientRect(),g=$('ghost');
+ // 手指仍是实际落点，浮图避开手指和高亮范围。
+ const gw=g.offsetWidth,gh=g.offsetHeight;
+ const offset=Math.max(42,Math.max(vCell,cell)*d.w/2+6);
+ const topEdge=$('boxes').getBoundingClientRect().top;
+ const nearTop=y-22<topEdge+gh+26;
+ const left=x<ph.left+ph.width/2?x+offset:x-offset-gw;
+ g.style.left=clamp(nearTop?ph.left+ph.width*.46-gw/2:left,ph.left+3,ph.right-gw-3)+'px';
+ g.style.top=clamp(nearTop?topEdge-gh-5:y-gh-22,Math.max(3,ph.top+3),Math.min(innerHeight,ph.bottom)-gh-3)+'px';
+ for(const safe of [true,false]){
+  const grid=$(safe?'safe':'bag'),r=grid.getBoundingClientRect();
+  if(x<r.left-8||x>r.right+8||y<r.top-8||y>r.bottom+8)continue;
+  const cols=safe?bag.safeCols:bag.mainCols,rows=safe?bag.safeRows:bag.mainRows,k=safe?vCell:cell;
+  let {w,h}=d;
+  if((w>cols||h>rows)&&h<=cols&&w<=rows)[w,h]=[h,w];
+  const gx=clamp(Math.round((x-r.left)/k-w/2),0,cols-w),gy=clamp(Math.round((y-r.top)/k-h/2),0,rows-h);
+  const p=plan(d.it,safe,gx,gy,w,h);d.target=p;
+  for(const o of p.affected)grid.querySelector('[data-uid="'+o.uid+'"]').classList.add('hit');
+  const rect=$('footprint');rect.hidden=false;
+  Object.assign(rect.style,{left:r.left-ph.left+gx*k+1+'px',top:r.top-ph.top+gy*k+1+'px',width:w*k-2+'px',height:h*k-2+'px'});
+  feedback(p.label,p.message,p.type);
+  $('inspect').textContent=p.message;
+  $('location').textContent=p.label;
+  return;
+ }
+ const r=$('tray').getBoundingClientRect();
+ if(!isGround(d.it)&&x>=r.left-8&&x<=r.right+8&&y>=r.top-8&&y<=r.bottom+14){
+  d.target='drop';$('tray').classList.add('target');
+  feedback('放回地面 · '+short(d.it),d.it.inSafeBox?'将失去保护，不会自动拾回':'松手后不会自动拾回','risk');
+ }else feedback('松手取消','拖入格子查看落点');
+}
+function move(e){
+ if(!drag||e.pointerId!==drag.id)return;
+ if(!drag.active){
+  if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<6)return;
+  drag.active=true;drag.b.classList.add('origin');details(drag.it);cursor();
+ }
+ aim(e.clientX,e.clientY);
+}
+function end(e){
+ if(!drag||drag.id!==e.pointerId)return;
+ const d=drag;if(d.active)aim(e.clientX,e.clientY);
+ cancel();
+ if(!d.active)return selectItem(d.it.uid);
+ if(d.target==='drop')drop(d.it);
+ else if(d.target)commit(d.target);
+}
+function setup(){
+ const ids=['start','full','tight','large'];
+ const show=()=>reset(Math.max(0,ids.indexOf(location.hash.slice(1))));
+ document.querySelectorAll('nav button:not(#reset)').forEach((b,i)=>b.onclick=()=>{
+  if(drag)return;history.replaceState(null,'','#'+ids[i]);reset(i)
+ });
+ $('reset').onclick=()=>reset(mode);
+ $('size').onchange=layout;
+ $('prev').onclick=()=>{page--;render()};$('next').onclick=()=>{page++;render()};
+ $('sort').onclick=()=>{
+  const ok=bag.autoSortAll();render();feedback(ok?'已按价值和占格整理':'无法紧凑排列，已保留原布局','两个区域分别整理',ok?'idle':'bad')
+ };
+ $('batch').onclick=batch;
+ $('protect').onclick=()=>{
+  const r=bag.packBigRedsToSafeBox();render();
+  feedback(r.moved?'已保护 '+r.moved+' 件大红':'没有移动大红',r.moved?'原物已安置，未丢弃物品':clean(r.msg),r.moved?'idle':'swap');
+ };
+ window.addEventListener('resize',layout);window.addEventListener('blur',cancel);
+ window.addEventListener('hashchange',show);
+ window.addEventListener('pointermove',move);window.addEventListener('pointerup',end);
+ window.addEventListener('pointercancel',cancel);
+ window.addEventListener('lostpointercapture',e=>{if(drag?.id===e.pointerId)cancel()});
+ document.addEventListener('click',e=>{if(drag){e.stopPropagation();e.preventDefault()}},true);
+ window.addEventListener('keydown',e=>{
+  if(e.key==='Escape')cancel();
+  if(e.code!=='KeyR'||e.ctrlKey||e.metaKey||e.altKey||e.repeat||e.target===$('size'))return;
+  if(drag?.active){
+   [drag.w,drag.h]=[drag.h,drag.w];cursor();aim(drag.cx,drag.cy);
+  }else if(!drag)applyAction('rotate')
+ });
+ show();document.body.dataset.ready='yes';
+}
+env.src='../../preview/sprites/ch01_environment.png';
+Promise.all([env.decode(),...items.map(t=>{t.img.src='ch01-loot-v1/'+t.id+'.png';return t.img.decode()})])
+ .then(setup).catch(err=>{feedback('样稿载入失败','请检查本地服务和图集','bad');console.error(err)});
+</script>
+</body>
+</html>

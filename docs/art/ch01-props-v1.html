@@ -1,0 +1,916 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>月光林廊 · 交互物件动画样稿 V1</title>
+<style>
+*{box-sizing:border-box}
+:root{--paper:#fff4dc;--brown:#522e26;--ochre:#98633a;--line:#a36b3d55;--gold:#ffda8e;--wine:#552832;--serif:"STSong","Songti SC",SimSun,serif;color-scheme:light}
+body{margin:0;min-height:100svh;background:radial-gradient(ellipse at 35% 12%,#fffaf1,#f0e2c8);color:var(--brown);font:15px/1.6 "Source Han Sans SC","Microsoft YaHei",sans-serif}
+h1,h2,p,figure{margin:0}
+h1,h2,.kicker{font-family:var(--serif);letter-spacing:.055em}
+main{width:min(960px,100%);margin:auto;display:grid;grid-template-columns:minmax(350px,420px) minmax(300px,1fr);gap:clamp(24px,4vw,58px);align-items:start;padding:clamp(16px,3vh,40px) 28px}
+button,input{font:inherit;color:inherit;touch-action:manipulation}
+button{cursor:pointer;border:1px solid transparent;background:none;min-width:0;min-height:38px;padding:5px 6px;font-weight:600;line-height:1.28}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid #e4a855;outline-offset:-2px}
+button:hover{border-color:#c99660}
+button:disabled{opacity:.38;cursor:default}
+[hidden]{display:none!important}
+figure{height:clamp(620px,94svh,868px);position:relative;isolation:isolate;background:#101b2a;color:var(--paper);overflow:hidden;border-radius:12px;outline:1px solid #a87845;box-shadow:0 0 0 4px #201628,0 16px 34px #41171444}
+#stage{display:block;width:100%;height:100%;position:absolute;inset:0;z-index:-2}
+figure::before{content:"";position:absolute;inset:0;background:linear-gradient(#0a0c1ae8,transparent 38%,transparent 65%,#070e20bd 76%,#080f1e 98%);pointer-events:none;z-index:-1}
+header,.row,.line,.tools,footer,.track{display:flex;align-items:center;gap:6px}
+header,.line,footer{justify-content:space-between}
+header{padding:11px 13px 7px}
+h1{font-size:20px;color:#ffebbf;display:flex;align-items:center;gap:7px}
+h1 svg{width:22px;height:24px}
+header small{font:12px Georgia,serif;letter-spacing:.07em;color:#eec888}
+nav{display:grid;grid-template-columns:repeat(3,1fr);gap:2px;margin:0 10px;padding:3px;border-block:1px solid #b991636e;background:#11162aca}
+nav button{font-size:14px;color:#efdcc0;border-radius:3px}
+figure button[aria-pressed=true]{background:linear-gradient(#7a3930,#512332);color:#ffdda1;border-color:#dbab65}
+#state{padding:7px 13px 0;display:flex;align-items:center;gap:10px;font-size:13px;line-height:1.5;justify-content:space-between;text-shadow:0 2px 3px #060515}
+#phase{color:#ffe9a9;font-weight:bold}
+#stats{color:#d0ecf9;font-variant-numeric:tabular-nums;white-space:nowrap}
+.playback{position:absolute;inset:auto 0 0;padding:5px 11px max(12px,env(safe-area-inset-bottom));font-size:13px;background:linear-gradient(transparent,#060d1cc9 23%)}
+#result{text-align:center;color:#ffe7ab;letter-spacing:.02em;min-height:24px;line-height:1.45;text-shadow:0 1px 4px #000;font-size:13px}
+#cases{display:flex;padding:4px 0 7px;gap:4px}
+#cases button,.tools button{font-size:13px;flex:1;white-space:nowrap;border:1px solid #d3af7a55;border-radius:4px;background-color:#211b2cbd;padding:4px 2px}
+#cases button[aria-pressed=true],.tools button[aria-pressed=true]{border-color:#d7a76d}
+.track{font:12px/1.3 ui-monospace,Consolas,monospace;font-variant-numeric:tabular-nums;white-space:nowrap}
+input{height:25px;min-width:0;flex:1;accent-color:#f2be73;margin:0;cursor:pointer}
+.tools{gap:4px;margin-top:4px}
+.tools #play{color:#341d22;background:linear-gradient(#ffe3a0,#e3a85c);border-color:#fff0bd}
+.tools button{min-height:39px}
+aside{padding-top:14px}
+.kicker{font-size:14px;color:var(--ochre);font-weight:bold}
+h2{font-size:32px;margin:5px 0}
+.badge{font-size:13px;color:#703526;border-block:1px solid var(--line);padding:4px 0;white-space:nowrap}
+#info{font-size:15px;color:#614338;min-height:3.2em}
+#readout{margin:18px 0 9px}
+#readout small,footer,.muted{font-size:13px;color:#815d46}
+#marks{border-block:1px solid #b2845a}
+#marks button{width:100%;display:flex;gap:12px;align-items:center;min-height:41px;text-align:left;font-size:14px;line-height:1.45;border-bottom:1px solid var(--line);padding:8px}
+#marks button:last-child{border-bottom:0}
+#marks button.current{background:#ab63211e;color:#8a3922}
+#marks span{flex:none;color:#985b34;font:600 13px/1.3 ui-monospace,Consolas,monospace}
+#marks button.current::after{content:"";margin-left:auto;margin-right:4px;border:4px solid #953e29;transform:rotate(45deg)}
+#bounds{font-size:14px;margin:16px 0 9px;line-height:1.7}
+footer{border-top:1px solid var(--line);margin-top:22px;padding-top:12px;flex-wrap:wrap}
+a{color:#793c25;text-underline-offset:4px}
+@media(max-width:760px){
+ html{scrollbar-width:none}
+ html::-webkit-scrollbar{display:none}
+ main{display:block;padding:0;max-width:490px}
+ figure{height:100vh;height:100svh;min-height:550px;max-height:932px;border-radius:0;outline:0;box-shadow:none}
+ aside{padding:20px 16px 26px}
+ h2{font-size:26px}
+ header{padding-top:max(5px,env(safe-area-inset-top));padding-bottom:4px}
+ h1{font-size:clamp(16px,5vw,20px);letter-spacing:.02em;gap:4px;white-space:nowrap}
+ h1 svg{width:18px;height:21px}
+ header small{font-size:11px;letter-spacing:.02em;white-space:nowrap}
+ nav button{min-height:35px}
+ .tools,#cases{gap:3px}
+}
+@media(max-width:357px){
+ header{padding-inline:9px}header small{letter-spacing:0}
+ .playback{padding-inline:7px}#stats,#phase,#cases button,.tools button,#result{font-size:12px}
+ nav{margin-inline:7px}nav button{font-size:13px}
+}
+@media(max-height:675px){
+ .playback{padding-bottom:max(5px,env(safe-area-inset-bottom))}
+ #result{min-height:20px}#cases{padding-block:2px 3px}
+ .tools button,#cases button{min-height:34px}.tools{margin-top:2px}
+}
+</style></head>
+<body><main>
+<figure aria-label="月光林廊竖屏物件动画">
+<canvas id="stage" width="360" height="640" aria-label="第一章独立演示，角色按脚本靠近场景物件"></canvas>
+<header><h1><svg viewBox="0 0 24 26" fill="none" stroke="#f0bc6d" stroke-width="1.5" aria-hidden="true"><path d="M12 1L5 11 12 24 19 11Z M1 10Q10 13 12 24 Q14 13 23 10"/><path d="M12 6L10 11 12 15 14 11Z" fill="#ffe8a1"/></svg>月光林廊 · 交互物件</h1><small>v0.0.11 · 样稿 V1</small></header>
+<nav aria-label="选择交互物件"><button>古树书架</button><button>遗迹石棺</button><button>血祭坛</button><button>秘境符石台</button><button>星象祭坛</button><button>同屏对照</button></nav>
+<div id="state"><output id="phase"></output><span id="stats"></span></div>
+<div class="playback">
+<div id="result"></div>
+<div id="cases" role="group" aria-label="演示情形"></div>
+<div class="track"><time>0.00 s</time><input type="range" aria-label="回放进度" min="0" max="300" step="1" value="0"><span id="total"></span></div>
+<div class="tools"><button id="play">暂停</button><button id="prev">上一帧</button><button id="next">下一帧</button><button id="slow" aria-pressed="false">半速</button><button id="zoom" aria-pressed="false">细看</button><button id="range" aria-pressed="false">范围</button></div>
+</div>
+</figure>
+<aside>
+<div class="kicker">第一章　/　独立动画样稿</div>
+<div class="line"><h2></h2><span class="badge" id="kind"></span></div>
+<p id="info"></p>
+<div class="line" id="readout"><strong>动作节点</strong><small>点按定位 · 每帧 1/60 秒</small></div>
+<div id="marks"></div>
+<p id="bounds"></p>
+<p class="muted" id="context"></p>
+<footer><span>每轮自动重播。走位、按键和掉落均为编排，未接入实战。</span><a href="references/ch01-supplement-v1.png" target="_blank" rel="noopener">查看缺项补图 V1 ↗</a></footer>
+</aside>
+</main>
+<script>
+'use strict';
+const $=s=>document.querySelector(s), stage=$('#stage'), c=stage.getContext('2d');
+const {PI,cos,sin,min,max,abs}=Math, clamp=t=>max(0,min(1,t)), ease=u=>clamp(u)**2*(3-2*clamp(u));
+const sprites={}, getSprite=id=>sprites[id];
+// 只取现有角色拆件及跑跳姿态，不加载战斗逻辑、存档或输入系统。
+function createHeroMotion(c) {
+  const {sin,cos,PI,hypot,atan2,min,max,abs}=Math, TAU=PI*2, D=PI/180;
+  const clamp=x=>min(1,max(0,x)), mix=(a,b,f)=>a+(b-a)*f, smooth=x=>x*x*(3-2*x);
+  const ramp=(t,a,b)=>smooth(clamp((t-a)/(b-a)));
+  const pulse=(t,a,b,d)=>ramp(t,a,b)*(1-ramp(t,b,d));
+  const vec=(x,y)=>({x,y}), add=(p,x,y)=>vec(p.x+x,p.y+y);
+  const polar=(p,r,a)=>add(p,r*cos(a),r*sin(a));
+  const turn=(p,x,y,a)=>add(p,x*cos(a)-y*sin(a),x*sin(a)+y*cos(a));
+  const origin=vec(0,0);
+  const scale=.14;
+  function path(d,fill,line,width=1){
+    const p=typeof d==='string'?new Path2D(d):d;
+    if(fill){c.fillStyle=fill;c.fill(p)}
+    if(line){c.strokeStyle=line;c.lineWidth=width;c.stroke(p)}
+  }
+  function ellipse(x,y,w,h,fill){
+    c.fillStyle=fill;c.beginPath();c.ellipse(x,y,w,h,0,0,TAU);c.fill()
+  }
+  function glow(x,y,r,col){
+    const g=c.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,col);g.addColorStop(1,'transparent');ellipse(x,y,r,r,g)
+  }
+  function gradient(x,y,u,v,...colors){
+    const g=c.createLinearGradient(x,y,u,v);colors.forEach((k,i)=>g.addColorStop(i/(colors.length-1),k));return g
+  }
+  function at(p,a=0,s=1,sy=s){c.save();c.translate(p.x,p.y);c.rotate(a);c.scale(s,sy)}
+  function end(){c.restore()}
+  // 拆件图集。末四项为原尺寸下的枢轴和宽高，远腿暗色已烘焙。
+  const atlas={
+    sword:[0,0,158,318,138,448,272,548],
+    bow:[161,0,78,310,82,268,134,535],
+    arrow:[242,0,35,251,30,421,60,432],
+    head:[280,0,253,206,237,323,436,356],
+    coat:[0,321,110,116,94,130,190,200],
+    thigh:[113,321,59,82,51,31,102,142],
+    thighFar:[175,321,59,82,51,31,102,142],
+    cape:[237,321,185,80,304,14,319,138],
+    sleeve:[425,321,70,78,69,41,121,134],
+    boot:[0,440,78,75,45,43,134,129],
+    bootFar:[81,440,78,75,45,43,134,129],
+    open:[162,440,88,64,62,52,152,110],
+    bottle:[253,440,37,61,32,21,63,106],
+    tail:[293,440,181,57,300,13,312,98],
+    cuff:[477,440,55,56,40,35,95,96],
+    fist:[0,518,66,49,63,42,114,85],
+    scarf:[69,518,91,45,77,36,157,77],
+    belt:[163,518,103,41,85,33,177,71],
+  };
+  const rig={};
+  for(const name of Object.keys(atlas)){
+    rig[name]=(point,a=0,s=1,sy=s,shade=0)=>{
+      const [u,v,w,h,x,y,dw,dh]=atlas[shade?name+'Far':name];
+      at(point,a,s,sy);
+      c.drawImage(getSprite('hero_v2_v4'),u,v,w,h,-x,-y,dw,dh);end();
+    };
+  }
+  // 肩肘与膝踝按二维侧面投影解算。
+  function ik(start,tip,len1,len2,side){
+    const x=tip.x-start.x,y=tip.y-start.y,l=max(.01,hypot(x,y));
+    const proj=(l*l+len1*len1-len2*len2)/(2*l), bend=Math.sqrt(max(0,len1*len1-proj*proj));
+    return turn(start,l>len1+len2||l<abs(len1-len2)?l*len1/(len1+len2):proj,side*bend,atan2(y,x))
+  }
+  function leg(hip,foot,back){
+    const ankle=turn(foot,0,-73,foot.angle), k=ik(hip,ankle,71,51,-1);
+    const a=atan2(k.y-hip.y,k.x-hip.x), b=atan2(ankle.y-k.y,ankle.x-k.x);
+    at(k,b-PI/2);
+    path('M-34 -12Q-45 16 -26 60L25 60L35 -14Z',gradient(-35,0,33,0,'#311627','#5b3048','#261121'),'#271324',4);end();
+    rig.thigh(hip,a-1.73,.97,(hypot(k.x-hip.x,k.y-hip.y)+21)/100);
+    rig.boot(ankle,foot.angle,.95);
+    if(back){at(ankle,foot.angle);ellipse(0,-7,28,13,'#2d102419');end()}
+  }
+  function arm(shoulder,hand,side,e=ik(shoulder,hand,77,64,side)){
+    const a=atan2(e.y-shoulder.y,e.x-shoulder.x),b=atan2(hand.y-e.y,hand.x-e.x);
+    at(e,b-PI/2);
+    path('M-22 3Q-22 -20 0 -20Q22 -20 22 3L20 53H-20Z',gradient(-23,0,22,0,'#542c32','#b97667','#713948'),'#2c1424',3);end();
+    rig.sleeve(shoulder,a-2.07,.82,(hypot(e.x-shoulder.x,e.y-shoulder.y)+14)/91);
+    rig.cuff(polar(e,hypot(hand.x-e.x,hand.y-e.y)*.42,b),b-1.03,.74);
+    return b
+  }
+  function hand(p,a){rig.fist(p,a,.56)}
+  // 跑动仅用侧身的髋距。落地从后跟过渡到前掌，接地点与台面同速后移。
+  // 离地后以踝点和靴子的角度描出提跟、过膝和送腿，首尾衔接接地速度。
+  const runPeriod=.60,runSpeed=855,contact=.36;
+  function runHeight(f){return 160-13*cos(TAU*(2*f-.30))}
+  function support(f){
+    const r=-.12*(1-ramp(f,0,.075))+.30*ramp(f,.24,.4);
+    const edge=r<0 ? -32 : 72;
+    return [69-f*runPeriod*runSpeed+edge*(1-cos(r))+72*sin(r),
+      -72*cos(r)-edge*sin(r),r];
+  }
+  const flightKeys=[
+    [contact,...support(contact)],
+    [.43,-110,-114,.71],[.515,-110,-138,1.06],[.58,-78,-132,.81],
+    [.66,-22,-118,.36],[.74,32,-109,.09],[.82,85,-103,-.06],
+    [.90,96,-95,-.16],[1,...support(0)]
+  ];
+  function swingFoot(f){
+    if(f<=contact)return support(f);
+    let i=1;while(i<flightKeys.length-1&&f>flightKeys[i][0])i++;
+    const a=flightKeys[i-1],b=flightKeys[i],delta=b[0]-a[0],u=(f-a[0])/delta;
+    const left=flightKeys[i-2]||[contact-.002,...support(contact-.002)];
+    const right=flightKeys[i+1]||[1.002,...support(.002)];
+    return [1,2,3].map(j=>{
+      const m=i===1?(a[j]-left[j])/(a[0]-left[0]):(b[j]-left[j])/(b[0]-left[0]);
+      const n=i===flightKeys.length-1?(right[j]-b[j])/(right[0]-b[0]):(right[j]-a[j])/(right[0]-a[0]);
+      return mix(a[j],b[j],smooth(u))+delta*u*(1-u)*((1-u)*m-u*n)
+    })
+  }
+  function runLeg(f,h){
+    const [x,y,angle]=swingFoot(f),ankle=vec(x*168/(runSpeed*scale),h+y);
+    const hip=vec(4*cos(TAU*f),0);
+    const knee=ik(hip,ankle,68,63,-1);
+    // 收腿过支撑脚时提靴，膝盖仍沿原轨迹前送，避免踝点过近使解算突然翻转。
+    ankle.y-=12*pulse(f,.55,.685,.855);
+    return {ankle,knee,hip,angle}
+  }
+  function drawRunnerLeg({hip,knee,ankle,angle},distant){
+    const shade=distant ? .48 : 0;
+    const a=atan2(knee.y-hip.y,knee.x-hip.x),b=atan2(ankle.y-knee.y,ankle.x-knee.x);
+    at(knee,b-PI/2);
+    path('M-33 -5Q-38 23 -26 66H26L33 -5Z',gradient(-33,0,29,0,'#2d1628','#5b3045','#311126'),'#231121',4);
+    ellipse(0,0,33,29,'#3b1b30');end();
+    rig.thigh(hip,a-1.71,.95,.92,shade);
+    rig.boot(ankle,angle,.94,.94,shade)
+  }
+  function pump(shoulder,swing){
+    // 摆臂与同侧的脚反相，前送时屈肘，后摆时拳头不穿过腰带。
+    const elbow=polar(shoulder,77,1.82+1.12*swing);
+    return polar(elbow,64,.23+1.21*swing)
+  }
+  function pose(id,t){
+    const phase=t*TAU/2.8,breath=cos(phase);
+    let x=0,height=168+4*breath,air=0,lean=.025,look=-.035,spin=0,tuck=0,wind=0,ground=0;
+    let near={x:-88,y:0,angle:0},far={x:91,y:0,angle:0};
+    let front=vec(-27,-7),back=vec(92,-35),sword,bow;
+    if(id===0){
+      sword={p:vec(136+3*sin(phase),-65-3*breath),a:(-48+2*sin(phase))*D};
+      look-=.025*breath
+    }
+    if(id===1){
+      const f=t/runPeriod%1,swing=cos(TAU*(f+.04));
+      height=runHeight(f);wind=1;
+      lean=.225+.021*cos(TAU*(2*f-.24));look=-.125-.021*cos(TAU*(2*f-.39));
+      near=runLeg(f,height);far=runLeg((f+.5)%1,height);
+      front=pump(turn(origin,-24,-85,lean),swing);
+      back=pump(turn(origin,36,-87,lean),-swing);
+      ground=runSpeed*t
+    }
+    if(sword){front=polar(sword.p,-23,sword.a);back=polar(sword.p,23,sword.a)}
+    return {x,height,air,lean,look,spin,tuck,wind,near,far,front,back,sword,bow,ground}
+  }
+  function character(id,t,q){
+    const {x,height,lean,look,spin,tuck,near,far,front,back,sword,bow,wind}=q;
+    const clothTime=t;
+    const wobble=sin(clothTime*TAU/(id===0?2.8:.6));
+    const body=(x,y)=>turn(origin,x,y,lean);
+    const neck=body(0,-130);
+    const mid=vec(97*tuck,-61*tuck);
+    at(vec(x+mid.x,-height),spin);
+    c.translate(-mid.x,-mid.y);
+    const shoulder=body(-24,-85),other=body(36,-87);
+    const tail=body(-29,-123);
+    const drag=-spin+.27*sin(spin);
+    rig.tail(tail,-.15+.27*wind+.12*wobble+.17*tuck+drag,.73);
+    rig.cape(tail,-.49+.46*wind+.088*sin(clothTime*TAU/(id===0?2.8:.6)-.9)+.13*tuck+drag,.78);
+    const bAngle=arm(other,back,1);
+    if(!sword&&!bow)hand(back,bAngle);
+    if(near.ankle){
+      drawRunnerLeg(far,true);drawRunnerLeg(near,false)
+    }else{
+      leg(vec(36,-2),{...far,y:far.y+height},true);
+      leg(vec(-35,-1),{...near,y:near.y+height},false);
+    }
+    rig.coat(body(0,-25),lean,1.01);
+    rig.belt(body(0,-30),lean+.05,.92);
+    rig.bottle(body(-60,-34),lean+.23+wind*.29+.09*wobble,.82);
+    // 剑从远肩上方绕出，固定在帽檐后面，避免挥动时前后层突然切换。
+    if(sword){rig.sword(sword.p,sword.a+PI/2,.99);hand(back,sword.a+.41)}
+    rig.head(neck,lean+look,.79);
+    rig.scarf(neck,lean,.995);
+      const a=arm(shoulder,front,1);
+      hand(front,sword?sword.a+.7:a)
+    end()
+  }
+  return {hero(id,t){at(origin,0,scale);character(id,t,pose(id,t));end()}}
+}
+const actors=createHeroMotion(c);
+function path(d,fill,edge,width=1){
+ const p=new Path2D(d);
+ if(fill){c.fillStyle=fill;c.fill(p)}
+ if(edge){c.strokeStyle=edge;c.lineWidth=width;c.stroke(p)}
+}
+function oval(x,y,w,h,color,border,lw=1){
+ c.beginPath();c.ellipse(x,y,w,h,0,0,PI*2);c.fillStyle=color;c.fill();
+ if(border){c.strokeStyle=border;c.lineWidth=lw;c.stroke()}
+}
+function halo(x,y,r,color){
+ const g=c.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,color);g.addColorStop(1,"transparent");oval(x,y,r,r,g)
+}
+function grad(y1,y2,...colors){
+ const g=c.createLinearGradient(0,y1,0,y2);colors.forEach((a,i)=>g.addColorStop(i/(colors.length-1),a));return g
+}
+
+// 与 Web 同一组世界像素和门槛。只预演单个目标，整段预计算，逐帧跳转不重复记账。
+const types=[
+ {key:'bookshelf',name:'古树书架',dur:.55,w:56*320/384,h:56,bottom:2,dust:35,act:'抽出书卷',item:[6,'精灵古银币','#d4d4d8'],
+  note:'树根包住双层书脊。看下层的书从木架里抽出，翻页、扬尘，最后撤掉书架和可搜亮点。'},
+ {key:'coffin',name:'遗迹石棺',dur:.75,w:42*384/274,h:42,bottom:3,dust:22,act:'推移石盖',item:[7,'月光灵草','#4ade80'],
+  note:'低长斜切盖板先松脱，再沿棺口横移。看暗缝和落下的石屑，留意它与圆盖、棘盖圣匣的区别。'},
+ {key:'blood_altar',name:'血祭坛',w:66,h:66,bottom:3,act:'献祭',item:[10,'精灵王冠','#fbbf24'],
+  note:'金杯、双烛和垂布构成三层轮廓。脚点进入范围仅出现 E 提示，献祭扣血与开启三选一在同一帧。'},
+ {key:'runestone_pedestal',name:'秘境符石台',dur:.6,w:30,h:52,bottom:0,dust:22,act:'收取符石',ledge:true,
+  note:'一枚红石悬在矮座上。刻纹先亮，石座中央的红线随后收光。取得的是解封用的秘境符石。'},
+ {key:'arcane_shrine',name:'星象祭坛',dur:.85,w:30,h:52,bottom:0,dust:22,act:'合拢星轨',ledge:true,
+  note:'双弧向上托住四芒星。星轨在共鸣前收口，完成时星光退到选择层背后，场景暂停。'},
+ {key:'compare',name:'同屏对照',note:'上排比石棺与两种圣匣，下排比符石台与星象祭坛。先看无名称、去色的画面，再打开名称核对。两排均为实战原寸。' }
+];
+const autoCases=['正常','离开折返','加速搜刮','封印阻隔'];
+const modeNames=[autoCases,autoCases,['正常献祭','血族契约','生命不足','契约低血'],autoCases,autoCases,['隐藏名称','隐名去色','显示名称','近邻遮挡']];
+const modeKeys=[['normal','retreat','haste','sealed'],['normal','retreat','haste','sealed'],['normal','pact','refused','pact-low'],['normal','retreat','haste','sealed'],['normal','retreat','haste','sealed'],['plain','mono','names','overlap']];
+const relics=['黄金圣匣','遗迹石棺','诅咒圣匣','秘境符石台','星象祭坛'];
+const contact=72,press=106,choiceHold=54;
+function buildTrack(i,m){
+ const cfg=types[i],manual=i===2,fast=!manual&&m===2,sealed=!manual&&m===3;
+ if(i===5)return {frames:Array.from({length:240},(_,f)=>({f,t:f/60})),marks:m===3?
+   [[0,'上排 · 星环与盖板'],[90,'下排 · 树根与左烛'],[180,'对照两处原始间距']]:
+   [[0,'上层 · 三种容器'],[90,'下层 · 取符石与星象共鸣'],[180,'留意棺盖、石座与外环']]};
+ const pact=manual&&!!(m%2),cost=pact ? .15 : .25,hp0=manual&&m>=2?(pact?200:300):1000;
+ const speed=(fast?181:168)/60,reach=manual?70:46,near=-reach+speed*(manual?4:1);
+ const turn=!manual&&m===1?contact+Math.round(36*cfg.dur):Infinity;
+ const frames=[],marks=[[0,'待机 · 观察轮廓'],[contact,'脚点到达 '+reach+' px · 尚未进入']];
+ const dt=1/60;
+ let opened=false,done=Infinity,exit=Infinity,progress=0,refused=false,entered=false;
+ let picked=false,hp=hp0,previous=-reach-speed*24,facing=1,walk=0,total=200;
+ for(let f=0;f<total;f++){
+  let x=min(near,-reach+speed*(max(f,48)-contact));
+  if(f>turn&&f<turn+12)x=near-speed*(6-abs(f-turn-6));
+  if(f>=exit)x=min(98,near+(f-exit+1)*speed*(fast?1.25:1));
+  const moving=abs(previous-x)>.001;
+  if(moving){facing=x>previous?1:-1;walk+=abs(previous-x)/168}
+  previous=x;
+  const inRange=abs(x)<reach;
+  if(inRange&&!entered){
+   entered=true;
+   marks.push([f,manual?'靠近 · 等待 E':sealed?'封印阻隔 · 无法读条':cfg.act+' · 开始读条'])
+  }
+  if(f===turn+1)marks.push([f,'离开范围 · 进度回退']);
+  if(f===turn+12)marks.push([f,'回到范围 · 从余量续读']);
+  if(!opened){
+   if(manual){
+    if(f===press&&inRange){
+     if(hp<=1000*(cost+.05)){
+       refused=true;marks.push([f,'按 E · 生命不足，未消耗']);total=f+108
+     }else{hp-=1000*cost;opened=true}
+    }
+   }else{
+    progress=inRange?(sealed?0:progress+dt*(fast?1.3:1)):max(0,progress-dt);
+    opened=progress>=cfg.dur
+   }
+   if(opened){
+    done=f;
+    const modal=manual||i===4;
+    if(!manual){
+      const peak=['翻页 · 书卷抽出','盖板横移 · 露出暗缝','','刻纹聚光','双翼合拢 · 星轨成环'][i];
+      const target=i===0 ? .65 : .94;
+      const last=frames.findLast(s=>s.p<target);
+      marks.push([min(done-1,(last?.f??contact)+1),peak]);
+    }
+    marks.push([done,manual?'按 E · 献祭并触发三选一':i===4?'星轨闭合 · 触发三选一':i===3?'符石入账 · 收光':'搜刮完成 · 掉落出现']);
+    if(modal)marks.push([done+choiceHold,'示意选择结束 · 回到场景']);
+    marks.push([done+(modal?choiceHold:0)+8,['纸页散落','石粉落下','血光回收','光束收拢','星光消散'][i]+' · 实体已撤']);
+    exit=f+(modal?choiceHold:0)+27;
+    total=exit+90;
+   }
+  }
+  const age=f-done,choosing=(manual||i===4)&&age>=0&&age<choiceHold;
+  if(opened&&!picked&&cfg.item&&!choosing&&abs(x)<40){picked=true;marks.push([f,'进入拾取范围 · 示例入包'])}
+  if(f===exit+45)marks.push([f,'已用尽 · 无再次交互']);
+  const worldFrame=(manual||i===4)&&opened?f-min(age,choiceHold):f;
+  frames.push({f,t:worldFrame/60,x,moving,facing,walk,inRange,progress,p:manual?0:clamp(progress/cfg.dur),
+   opened,done,age:worldFrame-done,refused,choosing,picked,blocked:sealed&&inRange,hp,cost,pact,fast,reach});
+ }
+ return {frames,marks,done,turn,exit}
+}
+
+// 补图只读。路径按原图坐标标记各个活动部件，不带纸面、标题、阴影或相邻物件。
+const outline={
+ tree:'M40 372 Q38 348 61 332 Q50 332 35 353 Q42 320 65 320 L56 311 Q64 308 78 317 L91 296 L79 304 Q83 283 65 259 L74 262 L56 229 L46 241 Q29 225 59 210 Q72 208 82 218 L101 190 L91 199 L96 159 Q85 161 72 176 Q68 158 84 151 L63 151 Q72 130 96 139 Q104 124 119 134 L133 126 L120 121 Q131 114 146 119 L135 105 Q155 101 160 117 L178 101 L190 89 L210 119 L226 128 L221 117 L235 122 Q242 107 249 111 L245 123 Q260 116 270 128 L250 129 L265 153 L285 166 L279 155 Q293 159 295 174 Q314 162 324 194 L302 183 L312 198 L300 193 L307 215 L317 236 L307 230 L294 265 L306 259 L296 284 L302 305 Q319 295 328 317 L311 312 L304 322 Q325 333 324 354 L313 344 L324 372 L221 373 L150 373 Z',
+ volume:'M152 282Q154 271 171 272Q182 272 188 279Q196 268 216 274L225 283L229 322L220 324L199 322L193 327L182 327L176 323L147 324Z',
+ tomb:'M351 371L354 354L369 346L372 316L364 311L361 304L358 308L354 298L354 289L360 281L371 278L420 272L636 273L669 276L678 284L681 297L676 303L674 294L667 313L661 307L658 349L681 355L686 371L665 375L352 373Z',
+ lid:'M370 275L372 268L398 258L418 240L454 240L470 243L484 239L519 240L528 235L548 238L554 234L579 235Q592 222 600 235L616 235L625 241L627 249L650 262L659 267L660 275L650 280L384 280Z',
+ altar:'M713 368 Q711 349 725 349 L718 344 L729 335 Q732 318 744 321 L743 289 L734 284 L727 305 L724 286 L719 270 Q716 255 730 253 L739 247 L756 246 L778 246 L783 242 L797 247 L913 246 L921 242 L946 246 L963 247 L978 260 L980 281 L972 287 L968 280 L961 302 L956 294 L954 324 Q967 312 972 326 L960 329 Q981 326 982 343 L967 340 L968 352 L981 354 L982 370 L902 373 L868 371 L855 378 L846 362 L824 345 L806 338 L804 322 L798 346 L787 347 L784 373 L715 372Z',
+ cup:'M806 183 Q807 172 851 172 Q886 170 897 181 Q892 211 864 220 L861 231 L868 238 L880 245 L881 252 Q855 256 822 252 L822 246 L835 237 L841 232 L839 221 Q809 212 806 183Z',
+ runeBase:'M1006 367L1010 348L1018 337L1031 333L1025 312L1030 293L1041 282L1070 279L1100 274L1150 275L1181 278L1198 287L1203 309L1198 327Q1219 329 1222 348L1216 344L1221 371L1086 374Z',
+ rune:'M1059 201L1085 143L1126 112L1168 184L1157 224L1111 273L1075 236Z',
+ plinth:'M1250 371L1255 345L1270 343L1281 322L1299 319L1300 304Q1307 293 1321 297L1438 297L1454 300L1458 321L1476 324L1480 342L1496 345L1502 371L1396 374L1314 373Z',
+ west:'M1361 110L1364 117Q1312 137 1318 194L1331 190L1336 194L1320 204Q1324 239 1367 260L1362 296L1330 296L1338 275Q1305 261 1292 230L1270 236Q1255 225 1282 207Q1277 137 1361 110Z',
+ east:'M1400 118Q1469 128 1476 207L1491 216L1488 228L1469 226Q1456 261 1423 275L1430 296L1399 297L1390 260Q1435 244 1437 208L1428 195L1431 192L1450 199Q1457 142 1400 120Z',
+ star:'M1382 133L1393 170L1425 183L1391 192L1381 232L1370 192L1338 182L1370 169Z'
+};
+const masks=Object.fromEntries(Object.entries(outline).map(([key,d])=>[key,new Path2D(d)]));
+function part(key){
+ c.save();c.clip(masks[key]);c.drawImage(sprites.supplement,0,0);c.restore()
+}
+function at(x,y,angle=0){
+ c.save();c.translate(x,y);if(angle)c.rotate(angle)
+}
+function end(){c.restore()}
+function line(d,color,weight=1){path(d,null,color,weight)}
+function glint(x,y,r,hue='#fff3bd'){
+ at(x,y);c.scale(r,r);
+ path('M0 -1.3L.21 -.23L1 0L.21 .2L0 1.3L-.2 .2L-1 0L-.2 -.24Z',hue);end()
+}
+function grains(age,n,w,h,color){
+ if(age<0||age>.55)return;
+ const opacity=c.globalAlpha;
+ c.save();
+ for(let j=0;j<n;j++){
+  const a=age-.018*(j%4);if(a<0)continue;
+  const u=(j*37%19)/18,dx=(u-.5)*w+a*(22*sin(j*2.3)+5),dy=h-a*(22+54*abs(sin(j)))+a*a*144;
+  if(dy>2)continue;
+  c.globalAlpha=opacity*clamp(1-a*2);
+  at(dx,dy,j*2+a*5);c.fillStyle=color;
+  c.fillRect(-1.2,-.4,1.2+.8*(j%3),.9+.6*(j%2));end();
+ }
+ c.restore()
+}
+// 书架的树干、书框不动。以书脊为支点，抽书时两片书页先后翻过中心。
+function book(t,p){
+ const pull=ease((p-.03)/.68);
+ at(0,2);c.scale((56*320/384)/298,(56*320/384)/298);c.translate(-181,-373);
+ part('tree');
+ if(pull>0){
+   c.save();c.globalAlpha*=ease(pull*3);
+   path('M146 266H229V329H145Z',grad(265,329,'#1e1726','#362127','#19141a'));
+   path('M150 275L160 320L222 327L150 327Z','#0c1019');c.restore()
+ }
+ at(187+60*pull,299-66*pull,-.135*pull);
+ c.scale(1+.49*pull,1+.42*pull);c.translate(-187,-299);
+ if(pull>0){c.strokeStyle='#391d22';c.lineWidth=5*pull;c.stroke(masks.volume)}
+ part('volume');
+ if(p>.06){
+   for(let j=0;j<2;j++){
+     const f=clamp((p-.09-j*.29)/.43);
+     if(f===0||f===1)continue;
+     const u=cos(f*PI),x=187+38*u,y=279-42*sin(f*PI);
+     path('M187 282Q'+(x+7*u)+' '+(y-6)+' '+x+' '+y+'l'+(6*u)+' 40Q'+(x+6)+' '+(y+31)+' 187 321Z',
+       grad(y,322,'#fff0bb','#ecd3a6','#cc9a6c'),'#6e4035',2)
+   }
+ }
+ halo(187,294,29,'#c66bff93');glint(187,294,9+3*cos(t*4),'#fff7e8');
+ end();end();
+ if(!p)glint(2,-12,1.8+sin(3*t),'#ffeaff');
+ if(p>.24)grains((p-.24)*.58,8,27,-21,'#efc589')
+}
+function coffin(t,p){
+ const r=ease((p-.15)/.81),lift=ease(p/.21)*(1-.52*r);
+ at(0,3);c.scale((42*384/274)/338,(42*384/274)/338);c.translate(-518,-374);
+ part('tomb');
+ path('M372 275L419 244L611 244L660 275L638 283H384Z','#213547','#708587',4);
+ path('M388 274L421 252H609L645 273L631 278H400Z',grad(250,278,'#020716','#162434'),'#0a1120',5);
+ at(r*92,-lift*25-r*6);part('lid');end();
+ if(!p)glint(518,299,8+3*sin(t*2.1),'#fff8c9');
+ end();
+ if(p>.15)grains((p-.15)*.59,10,48,-14,'#bdd1ca');
+ if(p>.65)grains((p-.65)*.5,4,47,-16,'#e7d488')
+}
+function candle(x,t,fail){
+ const l=1+sin(t*9+x)*1.4,u=6+1.6*sin(7*t+x)+.7*sin(18*t-x);
+ at(x,-35.9);c.scale(1,fail ? .43 : 1);
+ halo(0,-3,9,'#ff9f24a6');
+ path('M0 .3C-4 -1 -1 -5 '+l+' '+(-u)+'Q5 1 0 .3',grad(-7,0,'#ff650a','#ffeb6e','#ffaa12'),'#bd5514',.38);
+ oval(0,-1.4,.85,1.6,'#fffada');end()
+}
+function blood(t,failed){
+ at(0,3);c.scale(66/272,66/272);c.translate(-847,-375);
+ part('altar');
+ for(const x of [767,934]){
+   at(x,217);
+   path('M-16 38L-16 10Q-14 2 0 3Q14 2 16 8L14 37Z',grad(0,39,'#fff5c8','#dea462','#835345'),'#45222c',3);
+   path('M-15 13Q-17 5 -8 3H11Q21 6 16 17L11 15V25Q7 29 6 23L4 12L-5 13L-8 22L-10 13Z','#ffe4ab');
+   end()
+ }
+ part('cup');end();
+ candle(-19.4,t,failed);candle(21.1,t,failed);
+ if(failed){
+  line('M-4 -47L6 -37M-4 -37L6 -47','#361724',3.4);
+  line('M-4 -47L6 -37M-4 -37L6 -47','#ff9389',1.65)
+ }else{
+  halo(1,-43,10,'#ff354973');glint(1+sin(t*1.9)*5,-43,1.7+.7*cos(t*4));
+  const y=(t*.76)%1;
+  if(y<.75)oval(1,-50+7*y,1.12,1.5,'#ff4f58','#ffd491',.38)
+ }
+}
+
+
+// 两台同用三十像素宽度。符石为独立刻纹晶体，双轨为两块沿底座转轴合拢的铜翼。
+function rune(t,p){
+ at(0,0);c.scale(30/218,.164);c.translate(-1113,-374);part('runeBase');end();
+ // 读条时晶体向石座下沉，将刻纹留在剑刃下方。
+ const y=-35+sin(4*t)*3.4*(1-p)+5*ease(p);
+ halo(0,-15,12,'#ff343c66');
+ line('M0 -5V-11','#ffb3a0',1.35);
+ if(p>0){
+   line('M0 -14L0 '+(y+11),'#ffdc99',1+p);
+   const wave=sin(PI*p);
+   for(const d of [-1,1]){
+     const x=12*d*(1-ease(p));
+     line('M'+x+' -13Q'+(14*d)+' -19 '+(d*5)+' '+(y+5),'#ffd7a4',.35+wave*.8)
+   }
+   for(let j=0;j<4;j++){
+     const u=(p*1.45+.25*j)%1;
+     glint(8*cos(u*4+j*4)*(1-u),-12+(y+12)*u,.6+sin(u*PI),'#ffc276')
+   }
+ }
+ at(0,y,.04*sin(2.8*t));halo(0,0,17+4*p,'#ff514e70');
+ c.scale(.15,.15);c.translate(-1114,-193);part('rune');
+ line('M1087 194L1117 158L1137 191L1111 218L1102 202L1119 187','#fff0c9',5.2+3.8*ease(p));
+ end();glint(2,y-6,1.6+.65*cos(4*t),'#fffce3')
+}
+function shrine(t,p){
+ const v=ease((p-.21)/.77),d=.021*sin(1.8*t)*(1-p);
+ at(0,-.1);c.scale(30/254,.138);c.translate(-1376,-374);part('plinth');end();
+ for(const dir of [-1,1]){
+   const pivot=dir<0?1350:1414;
+   at(dir*4.1,-10.3,-dir*(.087*v+d));
+   c.scale(.127,.159);c.translate(-pivot,-296);part(dir<0?'west':'east');end()
+ }
+ const y=-28+1.7*sin(2.4*t)*(1-p);
+ at(0,y);
+ c.save();c.rotate(-.37);
+ c.strokeStyle='#f9ca78';c.lineWidth=1;c.beginPath();c.ellipse(0,0,14.8,4.8,0,.2,PI+.27);c.stroke();
+ const a=t*1.8+v*PI;
+ glint(cos(a)*14.7,sin(a)*4.8,1.8,'#fff3cd');c.restore();
+ halo(0,0,13,'#9855ffb5');
+ at(0,0,.075*sin(1.5*t)+v*PI*.5);c.scale(.175,.175);c.translate(-1381,-183);part('star');end();
+ glint(0,0,2.1+.5*cos(t*4),'#fff9ef');
+ if(v>0){
+  for(const dir of [-1,1]){
+   c.save();c.scale(dir,1);c.strokeStyle='#fff2af';c.lineWidth=1.25;c.beginPath();
+   c.arc(0,0,11,PI/2-PI*v,PI/2);c.stroke();
+   glint(11*sin(PI*v),11*cos(PI*v),1.45);c.restore()
+  }
+ }
+ end()
+}
+function drawProp(i,t,p=0,failed=false){
+ const w=types[i].w;
+ oval(0,.6,w*.52,2.2,'#020818a6');
+ [book,coffin,()=>blood(t,failed),rune,shrine][i](t,p)
+}
+// opened 当帧停止画可交互实体。收尾只有纸屑、石粉、光迹，绝不保留可再次领取的主体。
+function residue(i,t){
+ if(t<0||t>=.46)return;
+ const q=clamp(t/.46);c.save();c.globalAlpha=(1-q)**1.35;
+ if(i===0||i===1){
+  grains(t,14,i===0?34:54,i===0?-26:-13,i===0?'#f8db9f':'#d0dbcc');
+  if(i===0)for(let j=0;j<4;j++){
+    at(4+(j-1.5)*q*22,-22-28*q-7*sin(j*3.5+q*5),j+q*5);
+    path('M-3 -3L2 -4L4 1L-1 3Z','#ffe2a4','#bb7042',.5);end()
+  }
+  if(i===1)for(const d of [-1,1])for(let j=0;j<3;j++){
+    const y=-13-q*(34+j*7)+q*q*95;
+    if(y>0)continue;
+    at(d*(13+5*j+q*(j+1)*6),y,j+q*7*d);
+    path('M-1 -1L1.7 -1.5L2 .5L-1.8 1.9Z',j===1?'#bdc7a7':'#80939b','#203643',.6);end()
+  }
+ }else if(i===2){
+  for(const s of [-1,1]){
+    at(0,-36);c.scale(s,1);
+    const u=1-ease(q*1.45);
+    path('M0 0Q'+(32*u)+' '+(-14*u)+' '+(21*u)+' '+(10*u)+'Q'+(19*u)+' '+(-4*u)+' 0 0','#ff5875','#ffbb8d',1.1);
+    for(let j=0;j<5;j++)oval(u*(4+4*j),u*(34-7*j),1,2,'#ffac7e');
+    end()
+  }
+  glint(0,-36,7*(1-q),'#ffdfad')
+ }else if(i===3){
+  // 石座灭光，窄束随残影向刻纹中心收拢。
+  const y=-30-8*ease(q);line('M0 '+(-13-25*q)+'L0 '+y,'#ffd59d',1.7);
+  for(let j=0;j<7;j++){
+   const r=(1-ease(q*1.4))*13;
+   glint(cos(j*.9+q)*r,y+sin(j*.9+q)*r,2,'#ff7b68')
+  }
+  glint(0,y,5*(1-q))
+ }else{
+   c.strokeStyle='#ffe5a1';c.lineWidth=1.3;c.beginPath();c.arc(0,-28,11+q*5,0,2*PI);c.stroke();
+   glint(0,-28,7*(1-q),'#edcaff')
+ }
+ c.restore()
+}
+function chest(x,y,cursed,t){
+ const u=cursed?195:26,v=cursed?821:834,w=cursed?148:163,k=cursed ? .39 : .35;
+ at(x,y);stamp(u,v,w,933-v,-w*k/2,-(930-v)*k,w*k,(933-v)*k);
+ halo(cursed?5:6,cursed?-18:-15,12,cursed?'#ff32766e':'#ffe28b70');end()
+}
+
+const tile=40;
+// 以物件底部的地面中心为 (0,0)，沿用月光林廊图集。
+const stamp=(...a)=>c.drawImage(sprites.ch01_environment,...a);
+function bricks(x,y,w,h){
+ c.save();c.beginPath();c.rect(x,y,w,h);c.clip();
+ c.fillStyle='#0a1829';c.fillRect(x,y,w,h);
+ for(let j=0;j<h;j+=tile)for(let i=j%80?-40:0;i<w;i+=tile*2)
+   stamp(513,578,102,45,x+i,y+j,80.4,tile+.3);
+ c.restore()
+}
+function platform(x,y,n){
+ for(let i=0;i<n;i++)stamp(i===0?1113:i===n-1?1415:1205,480,80,46,x+i*tile,y-4.77,tile+.3,24.38)
+}
+function background(w,h,t,cam){
+ const dx=sin(cam/370+.6),dy=.3,now=t;
+    const cx=w*.5, cy=h*.56-100-8*dy;
+    const span=Math.max(w+110,500);
+    c.save();
+    c.fillStyle='#0d2638'; c.fillRect(0,0,w,h);
+    // 雾林从画面两侧延伸，中央留出原画的月牙和桥。各层独立随镜头偏移。
+    stamp(499,118,123,190,cx-span/2-8*dx,cy-214,span,496);
+    stamp(4,4,362,486,cx-139-14*dx,cy-171-5*dy,252,338);
+    stamp(742,111,234,199,cx-262-26*dx,cy-186-14*dy,482,377);
+    const shade=c.createLinearGradient(0,cy-210,0,cy+240);
+    shade.addColorStop(0,'#081828'); shade.addColorStop(.25,'rgba(8,27,42,.08)');
+    shade.addColorStop(.46,'rgba(24,68,87,.04)'); shade.addColorStop(.70,'rgba(10,33,51,.32)');
+    shade.addColorStop(1,'#0a1c2d'); c.fillStyle=shade; c.fillRect(0,0,w,h);
+    const rim=c.createRadialGradient(cx,cy,65,cx,cy,Math.max(w*.67,255));
+    rim.addColorStop(0,'transparent'); rim.addColorStop(1,'rgba(3,13,27,.72)');
+    c.fillStyle=rim; c.fillRect(0,0,w,h);
+
+    c.fillStyle='#d2ffff';
+    for(let i=0;i<26;i++) {
+      const x=(i*137.1+now*3+w)%w+6*Math.sin(now*.6+i);
+      const y=cy+173-(i*83+now*7)%336;
+      c.globalAlpha=.28+.24*Math.sin(i*11+now*1.7);
+      c.fillRect(x,y,1.4,1.4);
+    }
+    c.restore();
+  }
+
+
+function terrace(y,width,height){
+ const span=Math.ceil(width/80)*80+80;
+ at(0,y);
+ bricks(-span,0,2*span,height);
+ for(let j=-span;j<span;j+=tile){
+  const index=Math.abs(j/40)%3;
+  stamp([1186,1315,1240][index],387,80,77,j,-7.8,40.4,40);
+ }
+ c.fillStyle=grad(3,height,'#0f1a3109','#030b19ce','#030b19f5');
+ c.fillRect(-span,4,2*span,height);
+ end()
+}
+function foreground(w,h){
+ c.save();c.globalAlpha=.62;
+ stamp(1266,244,236,65,-4,h-134,w+8,134);c.restore()
+}
+function caption(text,x,y,col='#ffedbe',font=11){
+ c.save();c.font='bold '+font+'px "Microsoft YaHei",sans-serif';c.textAlign='center';
+ c.strokeStyle='#091322';c.lineWidth=3.2;c.strokeText(text,x,y);c.fillStyle=col;c.fillText(text,x,y);c.restore()
+}
+function seal(){
+ at(-16,0);
+ line('M0 0V-120','#390f25',5.6);line('M0 0V-120','#ff4345',3.5);line('M0 0V-120','#ffdbaf',1.3);
+ for(const y of [-17,-60,-103]){
+  at(0,y);const side=y!==-60;halo(0,0,side?11:18,'#fb2839bc');if(side)c.scale(.57,.56);
+  path('M0 -11L8 0L0 11L-8 0Z','#ab0f28','#2e1221',3.6);
+  line('M0 -11L8 0L0 11L-8 0Z','#ffe6ba',1.9);
+  path('M0 -5L3.5 0L0 5L-3.5 0Z','#fff3cf');end()
+ }
+ end()
+}
+function hunter(s){
+ at(s.x,0);
+ oval(0,0,18,2.6,'#08192fa6');
+ c.scale(s.facing,1);actors.hero(s.moving?1:0,s.moving?s.walk:s.t);end()
+}
+function bounds(q,s){
+ c.save();c.setLineDash([4,3]);c.lineWidth=1;c.strokeStyle='#f4f5cbba';c.beginPath();c.arc(0,0,s.reach,0,2*PI);c.stroke();
+ c.strokeStyle='#89ffe8';c.strokeRect(-q.w/2,-q.h+q.bottom,q.w,q.h);
+ c.setLineDash([]);oval(0,0,2.2,2.2,'#80fff0','#0a1a25');oval(s.x,0,2.5,2.5,'#fff','#101021',1.2);
+ c.restore()
+}
+function loot(cfg,t){
+ const [index,,tone]=cfg.item,y=-18+4*sin(t*4);
+ const atlas=sprites.battle_inventory_v3,sw=atlas.naturalWidth/4,sh=atlas.naturalHeight/3;
+ at(0,y);
+ const top=index===10?-72:-38,bw=index===10?14:9;
+ c.fillStyle=grad(top,0,tone+'00',tone+'89');c.fillRect(-bw/2,top,bw,-top);
+ halo(0,0,17,tone+'9a');
+ c.drawImage(atlas,index%4*sw,Math.floor(index/4)*sh,sw,sh,-13,-13,26,26);
+ end()
+}
+function lootTitle(cfg,t){
+ const [,name,tone]=cfg.item;
+ // 标签与光柱独立绘制，角色抬剑时仍能读到示例物品名称。
+ const w=name.length*10+12;
+ at(11,-52+4*sin(t*4));
+ c.fillStyle='#0a0712ed';c.strokeStyle=tone;c.lineWidth=1;
+ c.beginPath();c.roundRect(-w/2,-11,w,16,4);c.fill();c.stroke();
+ caption(name,0,1,tone,10);
+ end()
+}
+function drawRangeBar(p){
+ c.fillStyle='#0c0812';c.fillRect(-22,-68,44,5);
+ c.fillStyle='#3ec98e';c.fillRect(-22,-68,44*p,5)
+}
+function choice(w,h){
+ // 只检验真实弹层时机与遮光顺序。遮罩之上没有场景粒子，也不代选奖励。
+ c.fillStyle='#050917a6';c.fillRect(0,0,w,h);
+ at(w/2,h*.48);
+ c.fillStyle='#140f21f5';c.fillRect(-117,-54,234,105);
+ c.strokeStyle='#a17a4d';c.lineWidth=1;c.strokeRect(-116.5,-53.5,233,104);
+ caption('三选一示意  ·  战斗暂停',0,-31,'#ffdf95',13);
+ for(let i=-1;i<=1;i++){
+  at(i*63,10);
+  path('M-20 -30H20L25 -25V25L20 30H-20L-25 25V-25Z',grad(-30,30,'#442339','#291b31'),'#c38b54',1.4);
+  line('M-18 -25H18L20 -22V22L18 25H-18L-20 22V-22Z','#955839');
+  line('M0 -17L12 0L0 17L-12 0Z','#d39a57',1.2);glint(0,0,7,'#f9d28a');end()
+ }
+ end()
+}
+
+
+const nav=[...document.querySelectorAll('nav button')],slider=$('input'),play=$('#play');
+let index=0,mode=0,frame=0,seq,ready=false,playing=true,slow=false,debug=false,zoom=false,frac=0,last=0;
+function comparison(s){
+ const w=stage.width,h=stage.height,step=min(96,w*.3),center=w/2,y=h*.56+46;
+ background(w,h,s.t,0);
+ at(center,y);terrace(0,w,h-y);platform(-140,-120,7);
+ if(mode===3){
+  // 第一章原地图生成器的固定样本 1019。按各自房间内的水平距离及 B.props 顺序绘制。
+  const pair=(a,b,gap,level)=>{
+    for(const [i,x] of [[a,-gap/2],[b,gap/2]]){
+      at(x,level);drawProp(i,s.t);end()
+    }
+  };
+  pair(4,1,1201.75666044548-1160,-120);
+  pair(2,0,1245.2167598275546-1268.5254865365687,0);
+  caption('星象祭坛与石棺   41.8 px',0,-176);
+  caption('书架与血祭坛   23.3 px',0,-66)
+ }else{
+  chest(-step,-120,false,s.t);chest(step,-120,true,s.t);
+  at(0,-120);drawProp(1,s.t);end();
+  for(const [i,x] of [[3,-step*.58],[4,step*.58]]){
+   at(x,0);drawProp(i,s.t);end()
+  }
+  if(mode===2)relics.forEach((label,i)=>{
+    const x=i<3?(i-1)*step:step*.58*(i===3?-1:1);
+    caption(label,x,i<3?-170:-65,'#ffefc9',11)
+  })
+ }
+ end();foreground(w,h)
+}
+function playbackScene(s,q){
+ const w=stage.width,h=stage.height;
+ const z=zoom?min(2,Math.floor(w/19)/10):1,base=h*.56+46;
+ const cam=s.x*.52-6;
+ background(w,h,s.t,cam);
+ at(w/2-cam*z,base);c.scale(z,z);
+ if(q.ledge){terrace(80,w,h);platform(-140,0,7)}
+ else terrace(0,w,h);
+ if(!s.opened)drawProp(index,s.t,s.p,s.refused&&s.f-press<28);
+ else{
+  residue(index,s.age/60);
+  if(q.item&&!s.picked)loot(q,s.t)
+ }
+ if(index!==2&&mode===3)seal();
+ hunter(s);
+ if(debug&&!s.opened)bounds(q,s);
+ if(s.opened&&q.item&&!s.picked)lootTitle(q,s.t);
+ if(index===2&&!s.opened&&s.inRange){
+  // 仅标出实战 E 键可用时机，独立脚本不接收战斗输入。
+  at(0,-66);
+  path('M-11 -7H11V7H-11Z','#130f1e','#fcd46b',1);
+  caption('E',0,4,'#fee394',10);end();
+ }else if(!s.opened&&s.progress>0)drawRangeBar(s.p);
+ end();foreground(w,h);
+ if(s.choosing)choice(w,h)
+}
+function status(s,q){
+ if(index===5&&mode===3)return ['近邻遮挡','原寸 · 原间距','两个房间分行展示 · 保留各自绘制顺序'];
+ if(index===5)return ['原寸对照',mode===1?'无名称 · 去色':mode?'有名称 · 原色':'无名称 · 原色','同屏仅比轮廓，不触发搜刮'];
+ const manual=index===2;
+ const stat=manual?'生命 '+s.hp+' / 1000':index===3?'符石 '+(s.opened?1:0)+'　魔尘 '+(60+(s.opened?q.dust:0)):'魔尘 '+(60+(s.opened?q.dust:0))+(index===0?'　经验 '+(s.opened?8:0):'');
+ const summary=(phase,line)=>[phase,stat,line];
+ if(s.refused)return summary('生命不足','未扣血 · 未触发三选一 · 祭坛保留');
+ if(s.opened){
+  if(s.choosing)return summary(manual?'献祭成立':'星轨闭合',manual?'生命 −'+s.cost*100+'% · 掉落与三选一同时触发':'魔尘 +22 · 进入三选一');
+  if(s.picked)return summary('示例已拾取',q.item[1]+'入包 · 物件已用尽');
+  if(q.item)return summary(manual?'祭坛已用尽':'搜刮完成',manual?'精灵王冠待拾取 · 示例掉落':(index===0?'经验 +8 · 魔尘 +35':'魔尘 +22')+' · 示例掉落待拾取');
+  return summary('已用尽',index===3?'秘境符石 +1 · 魔尘 +22':'已退出选择层 · 祭坛不再显示')
+ }
+ if(s.blocked)return summary('受封印阻隔','距离已满足 · 读条清零');
+ if(s.inRange){
+  if(manual)return summary('等待献祭','脚本将按 E · 需消耗 '+Math.round(s.cost*100)+'% 最大生命');
+  return summary(q.act+' '+Math.floor(100*s.p)+'%',(s.fast?'1.30 倍搜刮':'自动搜刮')+' · '+s.progress.toFixed(2)+' / '+q.dur.toFixed(2)+' 秒')
+ }
+ if(s.progress>0)return summary('离开范围','进度回退 · 剩余积累 '+s.progress.toFixed(2)+' 秒');
+ return summary(s.f<=48?'待机':s.f===contact?'边界未进入':'靠近中',debug?'白点为脚点 · 青框为原绘制占位':'脚点距离 '+Math.round(abs(s.x))+' px · '+(manual?'小于 70 px 可按 E':'小于 46 px 开始读条'))
+}
+function draw(){
+ if(!ready||!seq)return;
+ const s=seq.frames[frame],q=types[index];
+ c.save();c.lineJoin='round';c.lineCap='round';c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high';
+ if(index===5)comparison(s);else playbackScene(s,q);
+ c.restore();
+ const [phase,stats,message]=status(s,q);
+ const result=index!==5&&seq.frames.length-frame<=21?'本轮结束 · 即将重播':message;
+ for(const [sel,value] of [['#phase',phase],['#stats',stats],['#result',result],['time',(frame/60).toFixed(2)+' s'],['#play',playing?'暂停':'播放']]){
+  const el=$(sel);if(el.textContent!==value)el.textContent=value
+ }
+ slider.value=frame;
+ const mark=seq.marks.findLastIndex(([f])=>f<=frame);
+ Array.from($('#marks').children).forEach((b,k)=>b.classList.toggle('current',k===mark))
+}
+
+
+function updateSize(){
+ const w=stage.clientWidth,h=stage.clientHeight;
+ if(w&&h&&(stage.width!==w||stage.height!==h)){stage.width=w;stage.height=h}
+ draw()
+}
+function syncDetail(){
+ const q=types[index],isPair=index===5;
+ const factor=zoom&&!isPair?min(2,Math.floor(stage.width/19)/10).toFixed(1)+'× 细看':'实战原寸';
+ $('h2').textContent=q.name;$('#kind').textContent=factor;
+ if(isPair&&mode===3){
+  $('#info').textContent='第一章地图样本 1019。上排取自房间 5，下排取自房间 4。两组都按原始水平间距和先后顺序绘制。';
+  $('#bounds').textContent='上排看石棺左端和星象祭坛的底座。下排看书架挡住了血祭坛多少，杯口、双烛和垂布还剩哪些可见。';
+  $('#context').textContent='为便于同屏检查，两个房间分行排列，未复现房间高度与地形。这里只演示待机，不触发搜刮或献祭。';
+  return
+ }
+ $('#info').textContent=q.note;
+ $('#bounds').textContent=isPair?'上方三件占同一条薄台，下方两件在同一地面。画面固定原尺寸，去色只作用于画布。':
+  index===2?'脚点距离小于 70 px，按 E 当帧生效。普通献祭消耗最大生命的 25%，持有血族契约时为 15%。剩余生命不高于 30% 或契约下的 20% 时拒绝。':
+  '脚点距离小于 46 px 开始读条，达到 46 px 后按经过时间回退。封印阻断、密藏未解封或视线不通时清零。'+(mode===2?'按暗影潜行者 1.30 倍搜刮，完成后移速提高 25%，不叠加进阶卡。':'基础用时 '+q.dur.toFixed(2)+' 秒。');
+ const slot=isPair?'试着在无名称、去色时指认三件容器，再核对下方两件的外轮廓。':
+  '原占位 '+Number(q.w.toFixed(1))+' × '+q.h+' px。'+(q.ledge?'高度包含原本的悬浮行程。':'待机主体按补图比例放入，活动部件和特效可短暂越出。');
+ const extra=isPair?'':(q.item?'掉落为一种示例。距离小于 40 px、路径通畅且背包能装下时才拾取。':'')+
+   (index===2||index===4?'三选一示意层暂停场景 0.90 秒，实战等玩家选择。':'')+(index===0?'示例不触发随机回血。':'');
+ $('#context').textContent=slot+extra
+}
+function setup(){
+ seq=buildTrack(index,mode);frame=0;frac=0;last=performance.now();
+ const isPair=index===5;
+ nav.forEach((b,i)=>b.setAttribute('aria-pressed',i===index));
+ $('#zoom').disabled=$('#range').disabled=isPair;
+ $('#zoom').setAttribute('aria-pressed',!isPair&&zoom);
+ $('#range').setAttribute('aria-pressed',!isPair&&debug);
+ stage.style.filter=isPair&&mode===1?'grayscale(1)':'none';
+ $('#cases').replaceChildren(...modeNames[index].map((name,m)=>{
+   const b=document.createElement('button');b.textContent=name;b.setAttribute('aria-pressed',m===mode);
+   b.onclick=()=>go(index,m);return b
+ }));
+ $('#marks').replaceChildren(...seq.marks.map(([n,text])=>{
+  const b=document.createElement('button'),time=document.createElement('span');
+  time.textContent=(n/60).toFixed(2)+' s';b.append(time,text);
+  b.onclick=()=>{seek(n);$('figure').scrollIntoView({block:'start'})};return b
+ }));
+ slider.max=seq.frames.length-1;$('#total').textContent=(seq.frames.length/60).toFixed(2)+' s';
+ syncDetail();draw()
+}
+function seek(n){
+ if(!seq)return;
+ playing=false;frac=0;frame=(n+seq.frames.length)%seq.frames.length;draw()
+}
+function go(i,m){
+ const id='#'+types[i].key+(m?'/'+modeKeys[i][m]:'');
+ if(location.hash===id)openPage();else location.hash=id
+}
+function openPage(){
+ const [a,b]=location.hash.slice(1).split('/');
+ index=max(0,types.findIndex(v=>v.key===a));mode=max(0,modeKeys[index].indexOf(b));
+ if(ready)setup()
+}
+nav.forEach((button,i)=>button.onclick=()=>go(i,0));
+$('figure').addEventListener('click',e=>{
+ if(e.target.closest('button')&&stage.height<=innerHeight&&stage.getBoundingClientRect().top<0)$('figure').scrollIntoView({block:'start'})
+});
+window.addEventListener('hashchange',openPage);
+slider.oninput=()=>seek(+slider.value);
+$('#prev').onclick=()=>seek(frame-1);$('#next').onclick=()=>seek(frame+1);
+play.onclick=()=>{playing=!playing;last=performance.now();draw()};
+$('#slow').onclick=e=>{slow=!slow;e.currentTarget.setAttribute('aria-pressed',slow)};
+$('#range').onclick=e=>{debug=!debug;e.currentTarget.setAttribute('aria-pressed',debug);draw()};
+$('#zoom').onclick=e=>{zoom=!zoom;e.currentTarget.setAttribute('aria-pressed',zoom);syncDetail();draw()};
+function tick(now){
+ if(playing&&!document.hidden){
+  frac+=min(100,max(0,now-last))*(slow ? .03 : .06);
+  if(frac>=1){frame=(frame+Math.floor(frac))%seq.frames.length;frac%=1;draw()}
+ }
+ last=now;requestAnimationFrame(tick)
+}
+new ResizeObserver(()=>{updateSize();if(ready)syncDetail()}).observe(stage);
+Promise.all(['hero_v2_v4','ch01_environment','battle_inventory_v3','supplement'].map(async id=>{
+ const img=new Image();sprites[id]=img;
+ img.src=id==='supplement'?'references/ch01-supplement-v1.png':'../../preview/sprites/'+id+'.png';
+ await img.decode()
+})).then(()=>{updateSize();ready=true;openPage();requestAnimationFrame(tick)}).catch(e=>{
+ $('#phase').textContent='样稿载入失败';$('#info').textContent=e.message;console.error(e)
+});
+</script>
+</body>
+</html>

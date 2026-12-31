@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>月光林廊 · 陷阱动作与特效</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;color:#362013;background:radial-gradient(ellipse at 50% 0,#fff9ed,#efe0ca);min-height:100vh;font:16px/1.55 "Microsoft YaHei",sans-serif}
+main{width:min(1400px,94%);margin:auto;padding:5vh 0}
+header,h2{display:flex;align-items:center;justify-content:space-between}
+header{border-bottom:1px solid #aa7545;padding-bottom:13px}
+h1,h2{font-family:"Songti SC","SimSun",serif;margin:0;font-weight:800}
+h1{font-size:clamp(22px,3vw,38px);letter-spacing:.02em}
+small{color:#84562e;font-size:14px;font-weight:bold}
+section{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin:30px 0}
+h2{font-size:23px;margin-bottom:10px}
+output{color:#88391a;font:600 15px "Microsoft YaHei",sans-serif}
+canvas{width:100%;display:block;background:#153042;aspect-ratio:380/238}
+p{margin:12px 0 0;color:#644d3a;font-size:15px}
+nav{display:flex;gap:10px;align-items:center;border-top:1px solid #b78b60;padding-top:18px}
+button{color:#513524;background:#fffa;border:1px solid #aa7545;padding:8px 16px;font:inherit;border-radius:5px;cursor:pointer}
+button:first-child{color:#fff7df;background:#542d21;min-width:76px}
+button[aria-pressed=true]{background:#e8be7b}
+input{flex:1;min-width:50px;accent-color:#9f541c;cursor:pointer}
+time{font-variant-numeric:tabular-nums;min-width:54px}
+footer{font-size:13px;color:#735c43;margin-top:16px}
+@media(max-width:880px){main{width:min(96%,560px);padding:18px 8px}section{grid-template-columns:1fr;margin:16px 0;gap:16px}h2{font-size:18px;margin-bottom:6px}p{font-size:14px;margin:5px 0}nav{position:sticky;bottom:0;background:#f7ebd6;padding:10px 3px;gap:6px}button{padding:7px 10px}small{font-size:12px}}
+</style>
+<main>
+  <header><h1>月光林廊 · 陷阱动作与特效</h1><small>V1</small></header>
+  <section>
+    <article><h2>剧毒荆棘<output></output></h2><canvas aria-label="荆棘触发与复位"></canvas>
+      <p>踩中后预警 0.55 秒。刺尖弹出瞬间结算伤害，留场 1.6 秒后复位。</p></article>
+    <article><h2>龙息喷口<output></output></h2><canvas aria-label="龙息喷火与冷却"></canvas>
+      <p>先亮喷口和两侧边界，预警 1.1 秒后喷火 1.25 秒。火舌上冲，余烬不造成伤害。</p></article>
+    <article><h2>监控魔眼<output></output></h2><canvas aria-label="魔眼扫描与警报"></canvas>
+      <p>紫色扫视，发现目标后转红示警，随后闭合待机。警报冷却共 7.5 秒，光束不造成直接伤害。</p></article>
+  </section>
+  <nav aria-label="样片回放">
+    <button id="play">暂停</button><button id="speed" aria-pressed="false">半速</button>
+    <input id="position" aria-label="时间轴，单位秒" type="range" min="0" max="8.8" step="0.01" value="0">
+    <time>0.00 s</time>
+  </nav>
+  <footer>第一章 · 动效试样　拖动时间轴逐段检查。循环示例采用 4.4 秒喷火周期，踩踏与发现目标按演示时间触发。场景取自战斗 V3，范围与命中以游戏判定为准。</footer>
+</main>
+<script>
+// 只读美术样稿。场景取自本地参考图，所有机关及其动画独立绘制。
+const views = [...document.querySelectorAll("canvas")].map(canvas => {
+  canvas.width=1140; canvas.height=714;
+  const ctx=canvas.getContext("2d");ctx.scale(3,3);return ctx;
+});
+const labels=document.querySelectorAll('output'), clock=document.querySelector('time');
+const slider=document.querySelector('#position'), play=document.querySelector('#play'), speed=document.querySelector('#speed');
+const forest = new Image();forest.src="references/ch01-moonlit-gallery-v3.png";
+const {sin,cos,PI}=Math, floor=202, mid=190, clamp=x=>Math.max(0,Math.min(1,x));
+let c;
+function path(d,fill,stroke,w=1){
+  const p=new Path2D(d);
+  if(fill){c.fillStyle=fill;c.fill(p)}
+  if(stroke){c.strokeStyle=stroke;c.lineWidth=w;c.stroke(p)}
+}
+function oval(x,y,w,h,color,border,lw=1){
+  c.beginPath();c.ellipse(x,y,w,h,0,0,PI*2);c.fillStyle=color;c.fill();
+  if(border){c.strokeStyle=border;c.lineWidth=lw;c.stroke()}
+}
+function halo(x,y,r,color){
+  const g=c.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,color);g.addColorStop(1,"transparent");
+  oval(x,y,r,r,g);
+}
+function grad(y1,y2,...colors){
+  const g=c.createLinearGradient(0,y1,0,y2);
+  colors.forEach((a,i)=>g.addColorStop(i/(colors.length-1),a));return g
+}
+function ground(i,t){
+  c.fillStyle="#224659";c.fillRect(0,0,380,238);
+  if(forest.naturalWidth) c.drawImage(forest,[195,277,330][i],[328,453,376][i],380,238,0,0,380,238);
+  c.fillStyle=grad(0,238,"#07142980","#0b263958","#062536be");c.fillRect(0,0,380,238);
+  for(let n=0;n<24;++n){
+    const x=(n*67+8*sin(n+t)),y=185-(n*59)%154-8*cos(t*1.1+n);
+    oval(x%380,y,.95,.95,"rgba(247,246,181,"+(.34+.23*sin(n+t*3))+")")
+  }
+  c.save();c.translate(0,floor);
+  c.fillStyle="#0c2031";c.fillRect(0,0,380,36);
+  for(let n=-1;n<=12;n++){
+    c.save();c.translate(33*n,0);
+    path('M0 0H33L31 17L24 21H4L1 17Z',grad(1,21,'#647567','#354952','#152e40'),'#0b202e',1.4);
+    path('M-14 22L-11 20H11L17 24V37H-16Z',grad(20,36,'#324855','#132c3e'),'#0a1e2c');
+    if(n!==5&&n!==6) {
+      path('M0 1L10 -2L21 0L33 -1V5L23 5L20 9L17 5L3 7Z','#758530','#243624');
+      path('M0 0Q9 -4 16 0L33 -1L21 3L10 1L0 3Z','#d9cb57');
+      for(let j=0;j<3;j++){let a=4+j*10;c.save();c.translate(a,0);c.scale(sin(52*n+j),.55+.4*sin(n*4+j));path('M0 1Q-3 -11 -12 -7Q-6 -7 0 1','#acc949');c.restore()}
+    }
+    c.restore();
+  }
+  c.restore();
+}
+function thorns(t){
+  const p=Math.floor(t*1000+1e-6)%4400, a=(p-750)/1000, fired=p>=1300&&p<2900, warn=p>=750&&p<1300;
+  labels[0].textContent=warn?'蓄势预警':fired?(a<.68?'刺出':a<1.88?'留场':'回落'):'潜伏';
+  c.save();c.translate(mid,floor);
+  oval(0,0,41,6,"#0d1826");
+  const h=fired?clamp((2.15-a)/.27):0;
+  if(fired&&a>=.68)c.globalAlpha=.62;
+  if(warn){
+    halo(0,-5,50,'#f8385477');
+    oval(0,-1,32,7,"#fc19403a","#ff6a5d",2);
+    oval(0,-1,32+16*(1-a/.55),10,"#ff404018","#ffcb7b");
+  }
+  for(let k=-2;k<=2;k++){
+    c.save();c.translate(12*k,0);c.rotate(k*.09);
+    const height=6+(warn?4*a/.55:0)+h*(29-5*Math.abs(k));
+    c.scale(1,height/34);
+    path("M-7 1Q-6 -15 3 -34Q1 -17 7 1Z",grad(-34,2,warn?'#fff596':'#edc9ff',warn?'#ff4a44':'#a65bdb','#321747'),'#261431',1.5);
+    path('M-6 -1Q-4 -20 3 -34L0 -7Z',warn?'#ffb94e':'#e6aaff');
+    c.restore()
+  }
+  if(fired&&a<.78){
+    let u=(a-.55)/.23;c.globalAlpha=1-u;oval(0,0,31+u*6,6+u*3,'#ad46f320','#efc0ff',2);
+    for(let n=0;n<7;n++)oval((n-3)*9*(1+.4*u),-u*(28+15*sin(n)),2,3,'#ffd8ff');
+  }
+  c.restore();
+}
+function vent(t){
+  const p=(Math.floor(t*1000+1e-6)%4400)/1000, warn=p>=2.05&&p<3.15, hot=p>=3.15;
+  labels[1].textContent=hot?'喷发':warn?'热流预警':'冷却';
+  c.save();c.translate(mid,floor);
+  oval(0,-1,39,8,'#112538');
+  for(const s of [-1,1]){
+    c.save();c.scale(s,1);
+    path('M17 3L23 -12L34 -8L41 3L31 7Z',grad(-11,6,'#b19b69','#646560','#25313b'),'#101e2c',1.6);
+    path('M22 -9L33 -7L39 1L31 -4L20 -5Z','#cfb887');c.restore()
+  }
+  oval(0,-1,25,6,hot?'#ffca55':warn?'#e24620':'#522529','#bc7952',1.3);
+  if(warn||hot){
+    c.fillStyle=grad(-120,8,'#ff4c3717','#ff49265c','#ff6928bd');c.fillRect(-26,-120,52,128);
+    path("M-26 8V-120H-19 M19 -120H26V8",null,'#ff7848',1.4);
+  }
+  if(warn){
+    const q=(p-2.05)/1.1;c.globalAlpha=.5+.5*q;
+    for(let k=0;k<3;k++){
+      c.save();c.translate(0,-9-((q*2+k/3)%1)*98);
+      path("M-10 2L0 -5L10 2",null,'#ffd68a',2);c.restore();
+    }
+  }
+  if(hot){
+    halo(0,-45,100,'#ff662769');
+    c.save();c.beginPath();c.rect(-26,-120,52,120);c.clip();c.scale(1,.97+.03*sin(t*27));
+    for(let j=0;j<3;j++){
+      c.save();c.scale(1-j*.29,1-j*.16);const a=sin(t*19+j)*9,b=cos(t*26+j)*6;
+      path('M-23 0Q-30 -25 -19 -48T-23 -83Q-10 -78 -12 -66Q-6 -87 '+a+' -120Q22 -89 12 -53Q20 -65 23 -81Q'+(29+b)+' -52 20 -38Q28 -18 23 0Z',
+        [grad(-120,0,'#ff8340','#ff4315','#e72e09'),'#ffac1f','#fff7a9'][j]);
+      c.restore()
+    }
+    c.restore()
+  }
+  if(hot||warn||p<.27){
+    for(let j=0;j<14;j++){const q=(t*1.7+j*.39)%1;c.globalAlpha=(1-q)*(p<.27?1-p/.27:1);
+      oval(sin(t*2+j*41)*(20+q*13),-q*(warn?65:142),1.3,2.6,'#ffe59a')}
+  }
+  c.restore()
+}
+function watcher(t){
+  const dx=95*sin(.72*sin(t*.9-1.17)), alarm=t>=1.3&&t<3.8, ready=t<1.3;
+  labels[2].textContent=ready?'扫视':alarm?'警报':'冷却';
+  c.save();c.translate(mid,52);
+  const color=alarm?'#ff4652':'#dc94ff';
+  if(ready){
+    c.fillStyle=grad(-52,150,color+'15',color+'33');c.fillRect(dx-34,-52,68,214);
+    c.strokeStyle=color+'91';c.strokeRect(dx-34,-52,68,214);
+    path('M0 0L'+(dx-34)+' 150h68Z',grad(0,150,color+'80',color+'25'));
+    oval(dx,150,34,4,color+'54',color,1.3)
+  }else if(alarm){
+    halo(0,0,68,'#ff124980');
+    const r=(t-1.3)%0.625/0.625;
+    c.save();c.globalAlpha=1-r;oval(0,0,31+r*36,31+r*36,'transparent',color,2);c.restore();
+  }
+  path('M-28 -52H28L13 -24H-13Z','#233342','#112433',2);
+  for(const s of [-1,1]){
+    c.save();c.scale(s,1);path("M-2 -22Q18 -26 43 -35Q37 -15 28 -11L46 -16Q39 4 21 6L4 12Z",grad(-30,0,"#8d775b","#594855","#2d2636"),"#17182b",2);
+    path("M0 -17L38 -31L10 -15L36 -12L9 -9Z","#d4a568");c.restore()
+  }
+  path("M0 -35L30 -3L0 31L-30 -3Z",grad(-33,31,'#f0bc63','#755038','#c59e64'),'#1d1623',2);
+  oval(0,-2,25,22,'#211d34','#755843',2);
+  c.save();c.scale(1,(ready||alarm)?1:.14);
+  path('M-24 -2Q0 -29 24 -2Q0 24 -24 -2Z','#38244b','#ddb36c',1.6);
+  if(ready||alarm){halo(dx*.12,-2,27,color+'ac');oval(dx*.12,-2,10,11,color);oval(dx*.12,-2,3,9,'#301932');oval(dx*.12-4,-6,2,2,'#fff6d9')}
+  c.restore();c.restore()
+}
+let elapsed=0,playing=!matchMedia('(prefers-reduced-motion: reduce)').matches,rate=1,last=performance.now();
+function paint(){
+  views.forEach((ctx,i)=>{c=ctx;ground(i,elapsed);[thorns,vent,watcher][i](elapsed)});
+  slider.value=elapsed;clock.textContent=elapsed.toFixed(2)+' s';play.textContent=playing?'暂停':'播放'
+}
+function tick(now){
+  if(playing){elapsed=(elapsed+Math.min(.1,(now-last)/1000)*rate)%8.8;paint()}
+  last=now;requestAnimationFrame(tick)
+}
+play.onclick=()=>{playing=!playing;paint()};
+speed.onclick=()=>{rate=rate===1 ? 0.5 : 1;speed.setAttribute('aria-pressed',String(rate===.5))};
+slider.oninput=()=>{playing=false;elapsed=Number(slider.value);paint()};
+forest.onload=paint;paint();requestAnimationFrame(tick)
+</script>
+</html>

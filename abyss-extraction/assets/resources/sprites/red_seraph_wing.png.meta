@@ -1,0 +1,134 @@
+{
+  "ver": "1.0.27",
+  "importer": "image",
+  "imported": true,
+  "uuid": "296a0e07-fe8d-4811-95f6-7ca4fed11c54",
+  "files": [
+    ".json",
+    ".png"
+  ],
+  "subMetas": {
+    "6c48a": {
+      "importer": "texture",
+      "uuid": "296a0e07-fe8d-4811-95f6-7ca4fed11c54@6c48a",
+      "displayName": "red_seraph_wing",
+      "id": "6c48a",
+      "name": "texture",
+      "userData": {
+        "wrapModeS": "repeat",
+        "wrapModeT": "repeat",
+        "minfilter": "linear",
+        "magfilter": "linear",
+        "mipfilter": "none",
+        "anisotropy": 0,
+        "isUuid": true,
+        "imageUuidOrDatabaseUri": "296a0e07-fe8d-4811-95f6-7ca4fed11c54",
+        "visible": false
+      },
+      "ver": "1.0.22",
+      "imported": true,
+      "files": [
+        ".json"
+      ],
+      "subMetas": {}
+    },
+    "f9941": {
+      "importer": "sprite-frame",
+      "uuid": "296a0e07-fe8d-4811-95f6-7ca4fed11c54@f9941",
+      "displayName": "red_seraph_wing",
+      "id": "f9941",
+      "name": "spriteFrame",
+      "userData": {
+        "trimThreshold": 1,
+        "rotated": false,
+        "offsetX": 0,
+        "offsetY": 4,
+        "trimX": 25,
+        "trimY": 21,
+        "width": 334,
+        "height": 334,
+        "rawWidth": 384,
+        "rawHeight": 384,
+        "borderTop": 0,
+        "borderBottom": 0,
+        "borderLeft": 0,
+        "borderRight": 0,
+        "packable": true,
+        "pixelsToUnit": 100,
+        "pivotX": 0.5,
+        "pivotY": 0.5,
+        "meshType": 0,
+        "vertices": {
+          "rawPosition": [
+            -167,
+            -167,
+            0,
+            167,
+            -167,
+            0,
+            -167,
+            167,
+            0,
+            167,
+            167,
+            0
+          ],
+          "indexes": [
+            0,
+            1,
+            2,
+            2,
+            1,
+            3
+          ],
+          "uv": [
+            25,
+            363,
+            359,
+            363,
+            25,
+            29,
+            359,
+            29
+          ],
+          "nuv": [
+            0.06510416666666667,
+            0.07552083333333333,
+            0.9348958333333334,
+            0.07552083333333333,
+            0.06510416666666667,
+            0.9453125,
+            0.9348958333333334,
+            0.9453125
+          ],
+          "minPos": [
+            -167,
+            -167,
+            0
+          ],
+          "maxPos": [
+            167,
+            167,
+            0
+          ]
+        },
+        "isUuid": true,
+        "imageUuidOrDatabaseUri": "296a0e07-fe8d-4811-95f6-7ca4fed11c54@6c48a",
+        "atlasUuid": "",
+        "trimType": "auto"
+      },
+      "ver": "1.0.12",
+      "imported": true,
+      "files": [
+        ".json"
+      ],
+      "subMetas": {}
+    }
+  },
+  "userData": {
+    "type": "sprite-frame",
+    "fixAlphaTransparencyArtifacts": false,
+    "hasAlpha": true,
+    "redirect": "296a0e07-fe8d-4811-95f6-7ca4fed11c54@6c48a"
+  }
+}

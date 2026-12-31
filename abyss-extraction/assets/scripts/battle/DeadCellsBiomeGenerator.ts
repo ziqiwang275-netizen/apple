@@ -231,7 +231,8 @@ export function generateDeadCellsBiome(bossName: string, isFirstRun: boolean, ch
     let guard = 0;
     while (rooms.length < targetRooms && guard++ < 220) {
         const base = pick(rooms.filter(n => n.role !== 'boss'));
-        const dirs: [number, number][] = [[1, 0], [-1, 0], [0, 1], [0, -1]].sort(() => Math.random() - 0.5);
+        const dirs: [number, number][] = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+        dirs.sort(() => Math.random() - 0.5);
         for (const [dx, dy] of dirs) {
             const nx = base.gx + dx;
             const ny = base.gy + dy;

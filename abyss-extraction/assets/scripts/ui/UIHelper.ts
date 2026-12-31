@@ -1,4 +1,4 @@
-import { Color, Graphics, Label, Node, UITransform, Layers } from 'cc';
+import { Color, Graphics, Label, Node, UITransform, Layers, view } from 'cc';
 
 export function hexColor(hex: string, alpha = 255): Color {
     const clean = hex.replace('#', '');
@@ -102,9 +102,22 @@ export function createButton(
     return btn;
 }
 
+/** 全屏遮罩随浏览器可见区域变化，内部面板仍使用原来的设计坐标。 */
+export function createViewportNode(name: string, parent: Node): Node {
+    const { width, height } = view.getVisibleSize();
+    const node = createUINode(name, parent, width, height);
+    const transform = node.getComponent(UITransform)!;
+    const resize = () => transform.setContentSize(view.getVisibleSize());
+    view.on('design-resolution-changed', resize);
+    node.once(Node.EventType.NODE_DESTROYED, () => view.off('design-resolution-changed', resize));
+    return node;
+}
+
 export function createModalBackdrop(parent: Node, name = 'Modal'): Node {
-    const bg = createUINode(name, parent, 720, 1280, 0, 0);
-    drawBox(bg, '#05040a', 210, undefined, 0, 0);
+    const bg = createViewportNode(name, parent);
+    const paint = () => drawBox(bg, '#05040a', 210, undefined, 0, 0);
+    paint();
+    bg.on(Node.EventType.SIZE_CHANGED, paint);
     // 吞噬底层触摸事件
     bg.on(Node.EventType.TOUCH_START, (ev: any) => {
         if (ev) ev.propagationStopped = true;

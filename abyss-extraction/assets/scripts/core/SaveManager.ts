@@ -1,4 +1,5 @@
 import { sys } from 'cc';
+import { formatGold } from "../ui/UIHelper";
 import {
     BAG_TIERS,
     BAG_UPGRADE_COSTS,
@@ -73,6 +74,8 @@ export interface PlayerSaveData {
 
     // 新手教程与前 10 分钟流畅引导标记
     isFirstRun: boolean;
+    tutorialHeartClaimed: boolean;
+    reviewGuide: boolean;
     hasSeenBigRedTutorial: boolean;
     totalExtractions: number;
     onboardingStep: number;      // 0..6 (6=完成)
@@ -134,6 +137,8 @@ export class SaveManager {
             appraisalLevel: 1,
             safeBoxUnlocked2x2: true,
             isFirstRun: true,
+            tutorialHeartClaimed: false,
+            reviewGuide: false,
             hasSeenBigRedTutorial: false,
             totalExtractions: 0,
             onboardingStep: 0,
@@ -180,6 +185,11 @@ export class SaveManager {
                             extracts: Math.max(curP?.extracts || 0, ch.conquestExtractGoal),
                         };
                     }
+                }
+                // 旧档从拾取教学和已拥有的树心恢复资格，不能用首局是否结算来推断。
+                if (parsed && parsed.tutorialHeartClaimed === undefined) {
+                    merged.tutorialHeartClaimed = !!(merged.hasSeenBigRedTutorial || merged.warehouse.red_tree_heart ||
+                        merged.codexUnlocked.includes('red_tree_heart') || merged.weaponGodForge.bow_elf || merged.clearedChapters.includes(1));
                 }
                 if (parsed.onboardingStep === undefined && (merged.totalExtractions > 0 || !merged.isFirstRun)) {
                     merged.onboardingStep = 6;
@@ -301,7 +311,7 @@ export class SaveManager {
             rewardMsg = '🎓 学院成长奖励：+2,000 金币 + 精灵甘露×2！';
         } else if (targetStep >= 6) {
             this.data.diamond += 50;
-            rewardMsg = '🎓 恭喜毕业！新手试炼全通奖励：+50 钻石！';
+            rewardMsg = '🎓 恭喜毕业！新手引导奖励 +50 钻石！';
         }
         this.save();
         return { advanced: true, rewardMsg };

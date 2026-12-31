@@ -1,11 +1,14 @@
+import { GameSfx } from '../core/GameSfx';
 import { Color, Component, Graphics, Node, UITransform } from 'cc';
-import { LootConfig, WeaponConfig } from '../config/GameConfig';
-import { SpriteLoader } from '../core/SpriteLoader';
-import { createLabel, createUINode, hexColor } from './UIHelper';
+import { getLootById, LootConfig, WeaponConfig } from '../config/GameConfig';
+import { chapterIcon } from './ChapterOneIcons';
+import { cardLight, ink, riteBackdrop, setFace, wash } from './AcademyArt';
+import { createLabel, createUINode, createViewportNode, hexColor } from './UIHelper';
 
 export interface EpicFusionOptions {
     redCfg: LootConfig;
-    weaponCfg: WeaponConfig;
+    weaponCfg?: WeaponConfig;
+    materials?: string[];
     modeTitle: string;
     subTitle: string;
     accentHex?: string;
@@ -19,12 +22,11 @@ interface ShardItem {
     col: Color;
 }
 
-/**
- * 《深渊秘境：暗黑史诗》全屏【大红融合 / 永久神铸】暗黑手绘史诗演出组件
- * 阶段1 (0~0.34)：旋转六芒星献祭法阵 + 大红圣物原画震颤聚能 + 金色闪电裂纹
- * 阶段2 (0.34~1.0)：圣物碎裂冲击波 + 巨型暗黑双翼展开 + 手绘神话武器爆发登场 + 书法觉醒横幅
- */
+// 前 34% 汇聚实际投入的圣物，随后展示魔核或觉醒武器。仅表现层读取材料。
 export class EpicFusionCinematic extends Component {
+    private _offering!: Node;
+    private _bloom!: Node;
+    private _skip!: Node;
     private _opts!: EpicFusionOptions;
     private _gfx!: Graphics;
     private _redNode!: Node;
@@ -36,7 +38,8 @@ export class EpicFusionCinematic extends Component {
     private _shards: ShardItem[] = [];
 
     public static play(parent: Node, opts: EpicFusionOptions): Node {
-        const root = createUINode('EpicFusionCinematic', parent, 720, 1280, 0, 0);
+        GameSfx.fusion();
+        const root = createViewportNode('EpicFusionCinematic', parent);
         const comp = root.addComponent(EpicFusionCinematic);
         comp.init(opts);
         return root;
@@ -55,24 +58,41 @@ export class EpicFusionCinematic extends Component {
             if (this._elapsed > 0.5) this.finish();
         });
 
+        riteBackdrop(this.node,116);
+        this._bloom=createUINode('Pulse',this.node,720,720,0,116);
+        cardLight(this._bloom,accent,786);
+        cardLight(this._bloom,'#ffcd81',382);
         const gfxNode = createUINode('FxCanvas', this.node, 720, 1280, 0, 0);
         this._gfx = gfxNode.addComponent(Graphics);
 
         // 阶段1 大红圣物手绘原画节点
-        this._redNode = SpriteLoader.createSpriteNode(opts.redCfg.id, this.node, 156, 156, 0, 50);
+        const inputs=opts.materials?.length ? opts.materials : [opts.redCfg.id];
+        this._redNode = createUINode('FusionMaterials',this.node,300,220,0,50);
+        const size=inputs.length===1 ? 222 : 118;
+        inputs.forEach((id,i)=>{
+            const angle=Math.PI/2+i*Math.PI*2/inputs.length;
+            const x=inputs.length===3 ? 83*Math.cos(angle) : (i-(inputs.length-1)/2)*116;
+            const y=inputs.length===3 ? 78*Math.sin(angle) : 0;
+            chapterIcon(this._redNode,id,size,x,y);
+        });
 
-        // 阶段2 神话武器手绘原画节点（初始隐藏）
-        this._weaponNode = SpriteLoader.createSpriteNode(opts.weaponCfg.id, this.node, 220, 220, 0, 60);
+        // 阶段2 展示实际产物。熔炼只产出魔核，不改变当前主武。
+        this._weaponNode = chapterIcon(this.node,opts.weaponCfg?.id ?? opts.redCfg.id,opts.weaponCfg?334:258,0,116)!;
         this._weaponNode.active = false;
 
-        // 底部觉醒横幅
-        this._bannerNode = createUINode('Banner', this.node, 660, 168, 0, -255);
-        createLabel(opts.modeTitle, this._bannerNode, 24, '#ff6b81', 620, 36, 0, 50, 'center', true);
-        createLabel(`【${opts.weaponCfg.mythicName}】`, this._bannerNode, 40, '#fde047', 620, 54, 0, 2, 'center', true);
-        createLabel(opts.subTitle, this._bannerNode, 21, '#f4f4f5', 620, 44, 0, -48, 'center');
-        this._bannerNode.active = false;
-
-        createLabel('点击屏幕可跳过演出', this.node, 18, '#a1a1aa', 360, 28, 0, -595, 'center');
+        const caption=(id:string,title:string,name:string)=>{
+            const n=createUINode(id,this.node,660,200,0,-255);
+            for(const side of [-1,1])wash(n,118,2,side*238,68,'line');
+            ink(n,title,0,68,30,355,'#ffc8ad');
+            ink(n,name,0,-3,46,627,'#ffe5a8');
+            return n;
+        };
+        this._offering=caption('Offering','圣物共鸣',inputs.length===1?getLootById(inputs[0]).name:'大红圣物 × '+inputs.length);
+        this._bannerNode=caption('Banner',opts.modeTitle.replace(/^🔥\s*/,''),opts.weaponCfg?.mythicName??opts.redCfg.name);
+        setFace(createLabel(opts.subTitle,this._bannerNode,26,'#f8e8eb',600,105,0,-99));
+        this._bannerNode.active=false;
+        this._skip=ink(this.node,'轻触跳过',0,-Math.min(760,this.node.getComponent(UITransform)!.height*.44),24,360,'#c5b5ca','sans').node;
+        this._skip.active=false;
 
         for (let i = 0; i < 36; i++) {
             const a = (i / 36) * Math.PI * 2 + Math.random() * 0.15;
@@ -96,133 +116,68 @@ export class EpicFusionCinematic extends Component {
     private renderFrame(t: number): void {
         const g = this._gfx;
         g.clear();
-        const cy = 50;
+        const cy=116;
+        const pull=Math.min(1,t/.34),reveal=Math.max(0,Math.min(1,(t-.34)/.25));
+        const burst=Math.sin(Math.PI*reveal),rise=1-(1-reveal)**3;
+        const r=236*(1-.21*pull+.21*rise+.07*burst);
+        const glow=1+.1*pull+.36*burst;
+        this._bloom.setScale(glow,glow,1);
+        this._skip.active=this._elapsed>.5;
+        this._offering.active=t<.34;
+        this._redNode.active=t<.34;
+        this._weaponNode.active=t>=.34;
+        this._bannerNode.active=t>.40;
+        if(t<.34){
+            const shake=pull*6;
+            this._redNode.setPosition((Math.random()-.5)*shake,cy+(Math.random()-.5)*shake,0);
+            const s=1+.06*pull-.53*pull**5;
+            this._redNode.setScale(s,s,1);
+        }else{
+            const s=.60+.40*rise+.055*burst;
+            this._weaponNode.setScale(s,s,1);
+            this._weaponNode.angle=-9*(1-rise);
+            this._bannerNode.setPosition(0,-255-24*(1-rise),0);
+        }
 
-        // 深邃暗黑背景 + 猩红脉冲核心
-        g.fillColor = hexColor('#07030a', 248);
-        g.rect(-360, -640, 720, 1280);
-        g.fill();
-
-        g.fillColor = hexColor(t < 0.34 ? '#9f1239' : '#e11d48', t < 0.34 ? 95 : 135);
-        g.circle(0, cy, t < 0.34 ? 260 : 340);
-        g.fill();
-
-        if (t < 0.34) {
-            const p = t / 0.34;
-            const shake = p * 14;
-            const ox = (Math.random() - 0.5) * shake;
-            const oy = (Math.random() - 0.5) * shake;
-
-            this._redNode.active = true;
-            this._weaponNode.active = false;
-            this._bannerNode.active = false;
-            this._redNode.setPosition(ox, cy + oy, 0);
-            const s = 0.88 + p * 0.32;
-            this._redNode.setScale(s, s, 1);
-
-            // 旋转六芒星献祭法阵
-            const rad = 210 - p * 60;
-            g.strokeColor = hexColor('#e8b84b', 235);
-            g.lineWidth = 4;
-            g.circle(ox, cy + oy, rad);
-            g.stroke();
-
-            g.strokeColor = hexColor('#ff3352', 230);
-            g.lineWidth = 3;
-            const rot = p * 3.5;
-            for (let k = 0; k < 6; k++) {
-                const a1 = rot + (k * Math.PI) / 3;
-                const a2 = rot + ((k + 2) * Math.PI) / 3;
-                g.moveTo(ox + Math.cos(a1) * rad * 0.92, cy + oy + Math.sin(a1) * rad * 0.92);
-                g.lineTo(ox + Math.cos(a2) * rad * 0.92, cy + oy + Math.sin(a2) * rad * 0.92);
+        // 细金环与十二刻度围绕实物，闪光只在法阵内展开。
+        const ring=(radius:number,width:number,alpha:number)=>{
+            g.strokeColor=hexColor('#ffcf87',alpha);g.lineWidth=width;
+            g.circle(0,cy,radius);g.stroke();
+        };
+        ring(r*1.03,1.5,107);ring(r,2.8,227);ring(r*.82,1.5,115);
+        if(burst>0)ring(r*(1+.39*reveal),4,Math.round(197*burst));
+        const rotation=.22*pull-.44*rise-.09*t;
+        for(let k=0;k<12;k++){
+            const a=rotation+k*Math.PI/6,dx=Math.cos(a),dy=Math.sin(a);
+            g.strokeColor=hexColor('#ffce8a',182);g.lineWidth=2;
+            g.arc(0,cy,r*.9,a+.04,a+Math.PI/6-.04,false);g.stroke();
+            g.fillColor=hexColor('#ffe6b3');
+            g.moveTo(dx*r*.855,cy+dy*r*.855);
+            g.lineTo(dx*r*.9-4*dy,cy+dy*r*.9+4*dx);
+            g.lineTo(dx*r*.945,cy+dy*r*.945);
+            g.lineTo(dx*r*.9+4*dy,cy+dy*r*.9-4*dx);
+            g.close();g.fill();
+        }
+        for(let k=0;k<4;k++){
+            const x=Math.cos(k*Math.PI/2)*r,y=cy+Math.sin(k*Math.PI/2)*r;
+            g.fillColor=hexColor('#863438');g.strokeColor=hexColor('#ffe1a2');g.lineWidth=3;
+            for(let j=0;j<8;j++){
+                const a=j*Math.PI/4,d=j%2?9:28;
+                const u=x+Math.cos(a)*d,v=y+Math.sin(a)*d;
+                if(j)g.lineTo(u,v);else g.moveTo(u,v);
             }
-            g.stroke();
-
-            // 裂纹闪电
-            g.strokeColor = hexColor('#fde047', 240);
-            g.lineWidth = 4;
-            for (let c = 0; c < 4; c++) {
-                const ca = c * 1.57 + 0.4;
-                g.moveTo(ox, cy + oy);
-                g.lineTo(ox + Math.cos(ca) * 52 * p, cy + oy + Math.sin(ca) * 52 * p);
-                g.lineTo(ox + Math.cos(ca + 0.3) * 105 * p, cy + oy + Math.sin(ca + 0.3) * 105 * p);
-            }
-            g.stroke();
-        } else {
-            const p = (t - 0.34) / 0.66;
-            const flash = Math.max(0, 1 - p * 4.5);
-
-            this._redNode.active = false;
-            this._weaponNode.active = true;
-            const wScale = Math.min(1.15, 0.45 + p * 2.2);
-            this._weaponNode.setScale(wScale, wScale, 1);
-            this._weaponNode.angle = -14 + Math.sin(p * 12) * 3;
-            this._weaponNode.setPosition(0, cy + 10, 0);
-
-            this._bannerNode.active = p > 0.16;
-
-            // 双环冲击波
-            const a1 = Math.max(0, Math.round((1 - p * 1.35) * 255));
-            g.strokeColor = hexColor('#ff4d6d', a1);
-            g.lineWidth = Math.max(1, 14 * (1 - p));
-            g.circle(0, cy, 70 + p * 560);
-            g.stroke();
-
-            const a2 = Math.max(0, Math.round((1 - p * 1.15) * 255));
-            g.strokeColor = hexColor('#fde047', a2);
-            g.lineWidth = Math.max(1, 7 * (1 - p));
-            g.circle(0, cy, 40 + p * 420);
-            g.stroke();
-
-            // 巨型暗黑血翼展开
-            const span = Math.min(1, p * 3.0);
-            g.fillColor = hexColor('#be1234', 110);
-            g.strokeColor = hexColor('#ff4d6d', 240);
-            g.lineWidth = 4;
-            [-1, 1].forEach(side => {
-                g.moveTo(0, cy);
-                g.lineTo(side * 285 * span, cy + 145 * span);
-                g.lineTo(side * 235 * span, cy - 35 * span);
-                g.lineTo(side * 145 * span, cy - 105 * span);
-                g.lineTo(0, cy - 45 * span);
-                g.close();
-            });
-            g.fill();
-            g.stroke();
-
-            // 中央金红圆环底座
-            g.fillColor = hexColor('#1b0710', 235);
-            g.strokeColor = hexColor('#fde047', 255);
-            g.lineWidth = 6;
-            g.circle(0, cy + 10, 118);
-            g.fill();
-            g.stroke();
-
-            // 飞溅碎片
-            for (const sh of this._shards) {
-                const dist = sh.spd * p;
-                const sa = Math.max(0, Math.round((1 - p * 1.1) * 255));
-                g.fillColor = new Color(sh.col.r, sh.col.g, sh.col.b, sa);
-                g.rect(Math.cos(sh.a) * dist - sh.sz / 2, cy + Math.sin(sh.a) * dist - sh.sz / 2, sh.sz, sh.sz * 0.65);
-                g.fill();
-            }
-
-            // 卷轴横幅背景
-            if (p > 0.16) {
-                const slide = Math.min(1, (p - 0.16) * 4.5);
-                const bw = 660 * slide;
-                g.fillColor = hexColor('#120414', 236);
-                g.strokeColor = hexColor('#e8b84b', 255);
-                g.lineWidth = 4;
-                g.roundRect(-bw / 2, -338, bw, 168, 16);
-                g.fill();
-                g.stroke();
-            }
-
-            if (flash > 0) {
-                g.fillColor = new Color(255, 240, 220, Math.round(flash * 210));
-                g.rect(-360, -640, 720, 1280);
-                g.fill();
+            g.close();g.fill();g.stroke();
+            g.fillColor=hexColor('#fff4cb');g.circle(x,y,4);g.fill();
+        }
+        if(t>=.34){
+            const p=(t-.34)/.66;
+            for(const sh of this._shards){
+                const d=121+sh.spd*p,x=Math.cos(sh.a),y=Math.sin(sh.a);
+                const alpha=Math.max(0,Math.round((1-p*1.16)*235));
+                if(!alpha)break;
+                g.strokeColor=new Color(sh.col.r,sh.col.g,sh.col.b,alpha);
+                g.lineWidth=2.8;g.moveTo(x*d,cy+y*d);
+                g.lineTo(x*(d+sh.sz),cy+y*(d+sh.sz));g.stroke();
             }
         }
     }
