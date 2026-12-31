@@ -37,14 +37,16 @@ export function battleMotif(parent:Node,id:keyof typeof motifs,size:number,x=0,y
     return node;
 }
 
-// 上下边缘只在进场时绘制，中央战斗区域不铺遮罩。
-export function hudWash(parent:Node,top:boolean) {
-    const g=createUINode('HudWash',parent,720,360).addComponent(Graphics);
+// 进场和安全区变化时重绘，中央战斗区域不铺遮罩。
+export function hudWash(parent:Node,top:boolean,width:number,inset:number) {
+    const g=parent.getChildByName('HudWash')?.getComponent(Graphics) ?? createUINode('HudWash',parent,720,360).addComponent(Graphics);
+    g.clear();
     const height=top?320:376;
     for(let i=0;i<64;i++){
         const k=i/64;
         g.fillColor=hexColor(top?'#0c0b1e':'#110c21',Math.round((top?232:216)*(1-k*k)));
-        g.rect(-360,top?640-(i+1)*height/64:-640+i*height/64,720,height/64);
+        const extra=i===0?inset:0;
+        g.rect(-width/2,top?640-(i+1)*height/64:-640+i*height/64-extra,width,height/64+extra);
         g.fill();
     }
 }

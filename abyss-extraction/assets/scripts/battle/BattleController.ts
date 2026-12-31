@@ -702,10 +702,6 @@ export class BattleController extends Component {
             this.fitHud();
             view.on('design-resolution-changed',this.fitHud,this);
         }
-        if(forest){
-            hudWash(this._hudTop,true);
-            hudWash(this._hudBottom,false);
-        }
         const topPanel = createUINode('TopPanel', this._hudTop, 700, 134, 0, 568);
         if(!forest)drawBox(topPanel, '#110d1a', 238, '#d4af37', 2, 16);
         if (forest) {
@@ -873,6 +869,12 @@ export class BattleController extends Component {
         this._hudBottom.setScale(k,k);
         this._hudTop.setPosition(cx,safe.y+safe.height-height/2-640*k);
         this._hudBottom.setPosition(cx,safe.y-height/2+640*k);
+        // 按钮留在安全区，底色延伸至屏幕边缘。
+        if (k>0) {
+            const span=(width+2*Math.abs(cx))/k;
+            hudWash(this._hudTop,true,span,Math.max(0,height-safe.y-safe.height)/k);
+            hudWash(this._hudBottom,false,span,Math.max(0,safe.y)/k);
+        }
     }
 
     private buildBiomeDungeon(): void {
@@ -4859,6 +4861,10 @@ export class BattleController extends Component {
         // 与实际结算顺序一致。离圈后只计算仍能继续的卷轴读条。
         const guarding=this._ambush.active;
         const duration=guarding?this._ambush.duration:this._chapter.extractSec/this._extractSpeedMult;
+        // 站满才算完成。最后几十毫秒也不能提前显示 100% 或 0.0 秒。
+        const progressPct=Math.min(100,Math.floor(100*this._extractProgress/duration));
+        const bossAlive=this._bossSpawned && !this._bossKilled;
+        const throneFight=bossAlive && nearGateBtn?.roomId===this._bossRoom.id;
         const inside=guarding ? Math.hypot(this._px-this._ambush.gateX,this._py-this._ambush.gateY)<=122
             : !!nearGateBtn && this._gateCharged && this._bag.items.length>0;
         const scroll=this._escapeScrollTimer>0 && (!inside || this._escapeScrollTimer<=duration-this._extractProgress);
@@ -4879,7 +4885,7 @@ export class BattleController extends Component {
         if (this._arenaTrial) {
             this._statusBanner.string = `角斗厅 ${this._arenaTrial.wave}/3 · 坚守 ${Math.max(0, this._arenaTrial.timer).toFixed(1)} 秒`;
         } else if (this._ambush.active) {
-            const leftS = Math.max(0, this._ambush.duration - this._extractProgress);
+            const leftS = Math.ceil(Math.max(0, duration-this._extractProgress)*10)/10;
             const dAmb = Math.hypot(this._px - this._ambush.gateX, this._py - this._ambush.gateY);
             if(this._forestArt) {
                 const wave=this._ambush.wavesSpawned;
@@ -4887,10 +4893,9 @@ export class BattleController extends Component {
                     : dAmb<=220 ? `返回红圈 · 还需 ${leftS.toFixed(1)} 秒` : '已离开红圈 · 可更换撤离点';
             } else this._statusBanner.string = dAmb <= 122 ? `🚨 死守星门伏击！还剩 ${leftS.toFixed(1)}s` : dAmb <= 220 ? `⚠️ 快回星门防御圈继续守点！(${leftS.toFixed(1)}s)` : '🌌 已离开原星门 · 可前往任意撤离点切换';
         } else if (this._extractProgress > 0) {
-            const pct = Math.min(100, Math.round((this._extractProgress / (this._chapter.extractSec / this._extractSpeedMult)) * 100));
             this._statusBanner.string = this._forestArt
-                ? `${nearGateBtn?'正在撤离':'进度回退'}  ${pct}%`
-                : `🌌 星门吟唱中... ${pct}%`;
+                ? `${throneFight?'领主未败 · 正在撤离':nearGateBtn?'正在撤离':'进度回退'}  ${progressPct}%`
+                : `🌌 星门吟唱中... ${progressPct}%`;
         } else if (!this._forestArt) {
             const sealTxt = this._bossKilled ? '领主已败，待撤离' : this._bossSpawned ? '👹领主已醒' : `🔑血印:${this._bossSealsBroken}/${this._bossSealsTotal}`;
             this._statusBanner.string = `${sealTxt} | 💠符石:${this._runestones} | ✨${this._manaDust}`;
@@ -5010,17 +5015,20 @@ export class BattleController extends Component {
                     : `🔒 星门休眠 · 石碑${this._wildRunesLit}/2 或斩1精英`;
             } else if (this._ambush.active) {
                 const dAmb = Math.hypot(this._px - this._ambush.gateX, this._py - this._ambush.gateY);
-                const pct = Math.min(100, Math.round((this._extractProgress / this._ambush.duration) * 100));
+                const pct = progressPct;
                 if(this._forestArt && dAmb<=220) {
                     const a=Math.atan2(this._ambush.gateY-this._py,this._ambush.gateX-this._px);
                     const back=dirs[(Math.round(a*4/Math.PI)+8)%8];
                     this._extractCompassLabel.string=dAmb<=122 ? `${this._ambush.gateName} · 已坚守 ${pct}%` : `${this._extractProgress>0?'进度回退':'重新守点'}  ${back}  回到原星门`;
                 } else this._extractCompassLabel.string = dAmb <= 220 ? `🚨 星门伏击战 ${pct}% · 坚守红色法阵圈！` : `🌌 ${bestG.name} ${arrow} ${meters}m · 可切换任意星门撤离`;
             } else if (this._extractProgress > 0) {
-                const pct = Math.min(100, Math.round((this._extractProgress / (this._chapter.extractSec / this._extractSpeedMult)) * 100));
-                this._extractCompassLabel.string = this._forestArt
-                    ? (nearGateBtn ? `${nearGateBtn.name} · 留在光圈内` : `${bestG.name}  ${arrow}  ${meters}米 · 回到光圈`)
-                    : `🌌 正在撤离 ${pct}% · 保持站在光圈内！`;
+                if (this._forestArt && bossAlive && bestG.roomId===this._bossRoom.id) {
+                    this._extractCompassLabel.string=throneFight?'走出光圈可继续挑战领主':'已离圈 · 站回星门可继续撤离';
+                } else {
+                    this._extractCompassLabel.string = this._forestArt
+                        ? (nearGateBtn ? `${nearGateBtn.name} · 留在光圈内` : `${bestG.name}  ${arrow}  ${meters}米 · 回到光圈`)
+                        : `🌌 正在撤离 ${progressPct}% · 保持站在光圈内！`;
+                }
             } else if (bestD < 75) {
                 this._extractCompassLabel.string = this._bag.items.length > 0 ? (carry.count > 0 ? '🚨 携红站入星门将触发守点伏击！' : '🌌 撤离点就在脚下！站立撤离') : `🌌 ${bestG.name} · 摸1件宝即可撤离`;
             } else {
